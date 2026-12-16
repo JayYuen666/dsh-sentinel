@@ -1,0 +1,553 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     id='rt-sheet'
+     data-theme='auto'
+     width='1280' height='1536'
+     viewBox='0 0 1280 1536'
+     preserveAspectRatio='xMidYMid meet'
+     style='display:block;max-width:100%;height:auto;-webkit-text-size-adjust:100%;text-size-adjust:100%'
+     role='img'
+     aria-labelledby='rt-title rt-desc'
+     font-family='Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, DejaVu Sans, sans-serif'
+     font-size='17'>
+
+  <title id='rt-title'>Yielding, moving over, and retiring the old packages</title>
+  <desc id='rt-desc'>Yielding is decided per segment at assembly; a yielded segment skips wiring entirely, and resuming it needs a re-assembly; migration is install-then-remove; deprecation is a maintainer command run after publishing.</desc>
+
+  <defs>
+    <style>
+      /* ==========================================
+         01. Light theme / 默认浅色主题
+         ========================================== */
+      #rt-sheet .rt-page   { fill: #F3F6FA; }
+      #rt-sheet .rt-card   { fill: #FFFFFF; stroke: #D5DFEB; }
+      #rt-sheet .rt-well   { fill: #F2F6FA; }
+      #rt-sheet .rt-rule   { stroke: #D5DFEB; }
+      #rt-sheet .rt-ink    { fill: #102139; }
+      #rt-sheet .rt-body   { fill: #293C54; }
+      #rt-sheet .rt-muted  { fill: #4B6079; }
+      #rt-sheet .rt-teal   { color: #006858; }
+      #rt-sheet .rt-blue   { color: #2054B5; }
+      #rt-sheet .rt-violet { color: #6938AF; }
+
+      /* ==========================================
+         02. Auto dark theme / 跟随系统深色模式
+         ========================================== */
+      @media (prefers-color-scheme: dark) {
+        #rt-sheet[data-theme='auto'] .rt-page   { fill: #0B111B; }
+        #rt-sheet[data-theme='auto'] .rt-card   { fill: #141D2B; stroke: #334359; }
+        #rt-sheet[data-theme='auto'] .rt-well   { fill: #0D1522; }
+        #rt-sheet[data-theme='auto'] .rt-rule   { stroke: #334359; }
+        #rt-sheet[data-theme='auto'] .rt-ink    { fill: #F1F6FF; }
+        #rt-sheet[data-theme='auto'] .rt-body   { fill: #D4E0EF; }
+        #rt-sheet[data-theme='auto'] .rt-muted  { fill: #ACBFD6; }
+        #rt-sheet[data-theme='auto'] .rt-teal   { color: #62E1C2; }
+        #rt-sheet[data-theme='auto'] .rt-blue   { color: #91BEFF; }
+        #rt-sheet[data-theme='auto'] .rt-violet { color: #C9AEFF; }
+      }
+
+      /* ==========================================
+         03. Forced dark theme / 手动深色模式
+         ========================================== */
+      #rt-sheet[data-theme='dark'] .rt-page   { fill: #0B111B; }
+      #rt-sheet[data-theme='dark'] .rt-card   { fill: #141D2B; stroke: #334359; }
+      #rt-sheet[data-theme='dark'] .rt-well   { fill: #0D1522; }
+      #rt-sheet[data-theme='dark'] .rt-rule   { stroke: #334359; }
+      #rt-sheet[data-theme='dark'] .rt-ink    { fill: #F1F6FF; }
+      #rt-sheet[data-theme='dark'] .rt-body   { fill: #D4E0EF; }
+      #rt-sheet[data-theme='dark'] .rt-muted  { fill: #ACBFD6; }
+      #rt-sheet[data-theme='dark'] .rt-teal   { color: #62E1C2; }
+      #rt-sheet[data-theme='dark'] .rt-blue   { color: #91BEFF; }
+      #rt-sheet[data-theme='dark'] .rt-violet { color: #C9AEFF; }
+
+      /* ==========================================
+         04. Typography / 字体层级
+         ========================================== */
+      #rt-sheet .rt-h1 {
+        font-size: 40px;
+        font-weight: 750;
+        letter-spacing: -1.2px;
+      }
+
+      #rt-sheet .rt-h2 {
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.45px;
+      }
+
+      #rt-sheet .rt-subtitle {
+        font-size: 18px;
+        font-weight: 400;
+      }
+
+      #rt-sheet .rt-strong {
+        font-weight: 700;
+      }
+
+      #rt-sheet .rt-mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
+                     Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace;
+        font-size: 16px;
+        font-variant-ligatures: none;
+        font-kerning: none;
+        letter-spacing: 0;
+      }
+
+      #rt-sheet .rt-note {
+        font-size: 16px;
+      }
+
+      #rt-sheet .rt-label {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.1px;
+      }
+
+      /* ==========================================
+         05. Components / 公共组件
+         ========================================== */
+      #rt-sheet .rt-teal,
+      #rt-sheet .rt-blue,
+      #rt-sheet .rt-violet {
+        fill: currentColor;
+      }
+
+      #rt-sheet .rt-card {
+        stroke-width: 1.25;
+      }
+
+      #rt-sheet .rt-rule {
+        fill: none;
+        stroke-width: 1;
+      }
+
+      #rt-sheet .rt-rail {
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+
+      #rt-sheet .rt-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      #rt-sheet .rt-icon-bg {
+        fill: currentColor;
+        fill-opacity: 0.115;
+      }
+
+      #rt-sheet .rt-tint {
+        fill: currentColor;
+        fill-opacity: 0.085;
+      }
+
+      #rt-sheet .rt-route {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-opacity: 0.68;
+      }
+    </style>
+  </defs>
+
+  <!-- ==========================================
+       Background / 页面背景
+       ========================================== -->
+  <rect class='rt-page' width='1280' height='1536'/>
+
+  <g class='rt-body'>
+
+    <!-- ==========================================
+         Header / 主标题区域
+         优化：副标题拆分为两行，避免碰撞右侧图标
+         ========================================== -->
+    <g id='rt-header'>
+
+      <text class='rt-h1 rt-ink' x='40' y='57'>Coexisting now, retiring later</text>
+
+      <text class='rt-subtitle rt-muted' x='40' y='89'>
+        <tspan x='40' y='89'>Nothing here is an install-time exclusion,</tspan>
+        <tspan x='40' y='114'>and this package never writes profiles or changes the host.</tspan>
+      </text>
+
+      <!-- Four independent paths merging into one shield -->
+      <g transform='translate(1008 30)' aria-hidden='true'>
+
+        <g class='rt-teal'>
+          <path class='rt-route' d='M8 6H48C88 6 80 36 120 36H147'/>
+          <circle cx='8' cy='6' r='10' fill-opacity='0.12'/>
+          <circle cx='8' cy='6' r='5'/>
+        </g>
+
+        <g class='rt-blue'>
+          <path class='rt-route' d='M8 30H54C88 30 90 40 120 40H147'/>
+          <circle cx='8' cy='30' r='10' fill-opacity='0.12'/>
+          <circle cx='8' cy='30' r='5'/>
+
+          <path class='rt-route' d='M8 54H54C88 54 90 44 120 44H147'/>
+          <circle cx='8' cy='54' r='10' fill-opacity='0.12'/>
+          <circle cx='8' cy='54' r='5'/>
+        </g>
+
+        <g class='rt-violet'>
+          <path class='rt-route' d='M8 78H48C88 78 80 48 120 48H147'/>
+          <circle cx='8' cy='78' r='10' fill-opacity='0.12'/>
+          <circle cx='8' cy='78' r='5'/>
+        </g>
+
+        <g class='rt-teal' transform='translate(188 42)'>
+          <circle r='42' class='rt-icon-bg'/>
+          <circle r='34' fill='none' stroke='currentColor'
+                  stroke-width='1.25' stroke-opacity='0.22'/>
+          <path fill-rule='evenodd'
+                d='M0 -24L21 -16V-2C21 11 11 20 0 25C-11 20 -21 11 -21 -2V-16Z
+                   M-12 0L-8 -4L-2 2L9 -9L13 -5L-2 10Z'/>
+        </g>
+
+      </g>
+    </g>
+
+    <!-- ==========================================
+         Main workflow / 三阶段流程
+         总尺寸：1200 × 736
+         第一阶段：278
+         第二阶段：228
+         第三阶段：230
+         左栏：x=92 至 672
+         分隔线：x=696
+         右栏：x=720 至 1172
+         ========================================== -->
+    <g id='rt-workflow' transform='translate(40 144)'>
+
+      <rect class='rt-card' width='1200' height='736' rx='24'/>
+
+      <!-- Timeline and section dividers -->
+      <g aria-hidden='true'>
+        <path class='rt-rule rt-rail'
+              d='M50 74V292M50 352V520'/>
+        <path class='rt-rule'
+              d='M92 278H1172M92 506H1172'/>
+      </g>
+
+      <!-- ========================================
+           01. Runtime coexistence
+           优化：公共条件独立成行，避免跨栏
+           ======================================== -->
+      <g id='rt-runtime'>
+
+        <!-- Section icon -->
+        <g class='rt-teal' transform='translate(50 44)' aria-hidden='true'>
+          <rect class='rt-icon-bg'
+                x='-22' y='-22' width='44' height='44' rx='14'/>
+          <g class='rt-icon'>
+            <circle cx='-7' cy='-8' r='3'/>
+            <circle cx='-7' cy='8' r='3'/>
+            <circle cx='7' cy='-8' r='3'/>
+            <path d='M-7 -5V5M-7 5C-7 -2 7 3 7 -5'/>
+          </g>
+        </g>
+
+        <!-- Section heading -->
+        <text class='rt-h2 rt-ink' x='92' y='52'><tspan class='rt-teal'>1 ·</tspan> Yield per segment, at assembly</text>
+
+        <!-- Shared condition: full-width line -->
+        <text x='92' y='86'>At assembly each segment reads its service key:</text>
+
+        <!-- Column separator -->
+        <path class='rt-rule' d='M696 104V196'/>
+
+        <!-- Left column: readable -->
+        <g id='rt-readable'>
+
+          <text x='92' y='119'><tspan class='rt-teal rt-strong'>Readable</tspan> → it skips wiring and logs</text>
+
+          <rect class='rt-well'
+                x='92' y='130' width='580' height='38' rx='8'/>
+
+          <text class='rt-mono rt-ink'
+                x='108' y='155'
+                textLength='508.8'
+                lengthAdjust='spacingAndGlyphs'><tspan class='rt-teal rt-strong'>[sentinel]</tspan> &lt;seg&gt; yields to a coexisting plugin &lt;pkg&gt;;</text>
+
+          <text x='92' y='190'><tspan class='rt-mono rt-strong rt-ink'>state.yielded</tspan> reflects it live.</text>
+
+        </g>
+
+        <!-- Right column: unreadable -->
+        <g id='rt-unreadable'>
+
+          <text x='720' y='119'><tspan class='rt-ink rt-strong'>Unreadable</tspan> → that segment does its own work.</text>
+
+          <text x='720' y='154'>With only <tspan class='rt-mono rt-strong rt-ink'>dsh-quality-gate</tspan> present, gate yields;</text>
+
+          <text x='720' y='190'>guard, rescue and lessons keep working.</text>
+
+        </g>
+
+        <!-- Refresh notice -->
+        <g class='rt-teal' transform='translate(92 210)'>
+
+          <rect class='rt-tint' width='1080' height='44' rx='11'/>
+
+          <g class='rt-icon' transform='translate(24 22)' aria-hidden='true'>
+            <path d='M8 -3A8.5 8.5 0 0 0 -6 -6L-9 -3M-9 -9V-3H-3
+                     M-8 3A8.5 8.5 0 0 0 6 6L9 3M9 9V3H3'/>
+          </g>
+
+          <text class='rt-note' x='48' y='28'><tspan class='rt-strong'>Decided once at assembly:</tspan> a yielded segment needs a re-assembly (restart or entry reload) to work again.</text>
+
+        </g>
+
+      </g>
+
+      <!-- ========================================
+           02. Move over
+           优化：统一分栏宽度及段落间距
+           ======================================== -->
+      <g id='rt-migration' transform='translate(0 278)'>
+
+        <!-- Section icon -->
+        <g class='rt-blue' transform='translate(50 44)' aria-hidden='true'>
+          <rect class='rt-icon-bg'
+                x='-22' y='-22' width='44' height='44' rx='14'/>
+          <path class='rt-icon'
+                d='M0 -11V4M-6 -2L0 4L6 -2M-10 3V8Q-10 10 -8 10H8Q10 10 10 8V3'/>
+        </g>
+
+        <!-- Section heading -->
+        <text class='rt-h2 rt-ink' x='92' y='52'><tspan class='rt-blue'>2 ·</tspan> Move over: install first</text>
+
+        <!-- Column separator -->
+        <path class='rt-rule' d='M696 74V153'/>
+
+        <!-- Left column: installation order -->
+        <g id='rt-install-order'>
+
+          <text x='92' y='99'><tspan class='rt-blue rt-strong'>Install</tspan> <tspan class='rt-mono rt-blue rt-strong'>dsh-sentinel</tspan> and confirm all four segments are working.</text>
+
+          <text x='92' y='135'><tspan class='rt-blue rt-strong'>Then remove</tspan> the four same-capability plugins from the profile.</text>
+
+        </g>
+
+        <!-- Right column: explanation -->
+        <g id='rt-install-explanation'>
+
+          <text x='720' y='89'>Doing it the other way round leaves both copies</text>
+          <text x='720' y='117'>of the settings alive, while the card's counters</text>
+          <text x='720' y='145'>come from whichever is still in.</text>
+
+        </g>
+
+        <!-- Information notice -->
+        <g class='rt-blue' transform='translate(92 164)'>
+
+          <rect class='rt-tint' width='1080' height='44' rx='11'/>
+
+          <g class='rt-icon' aria-hidden='true'>
+            <circle cx='24' cy='22' r='9'/>
+            <path d='M24 21V26M24 17.5V18'/>
+          </g>
+
+          <text class='rt-note rt-strong' x='48' y='28'>This package does not uninstall anything for you.</text>
+
+        </g>
+
+      </g>
+
+      <!-- ========================================
+           03. Retirement
+           优化：统一正文基线及提示框位置
+           ======================================== -->
+      <g id='rt-retirement' transform='translate(0 506)'>
+
+        <!-- Section icon -->
+        <g class='rt-violet' transform='translate(50 44)' aria-hidden='true'>
+          <rect class='rt-icon-bg'
+                x='-22' y='-22' width='44' height='44' rx='14'/>
+          <path class='rt-icon'
+                d='M-11 -10H11V-4H-11ZM-9 -4V8Q-9 10 -7 10H7Q9 10 9 8V-4M-3 1H3'/>
+        </g>
+
+        <!-- Section heading -->
+        <text class='rt-h2 rt-ink' x='92' y='52'><tspan class='rt-violet'>3 ·</tspan> Retire: publish first, then deprecate</text>
+
+        <!-- Column separator -->
+        <path class='rt-rule' d='M696 74V153'/>
+
+        <!-- Left column: publishing instructions -->
+        <g id='rt-publishing'>
+
+          <text x='92' y='89'>Retirement is not part of install, and this package does not do it.</text>
+
+          <text x='92' y='117'><tspan class='rt-violet rt-strong'>After publishing,</tspan> the maintainer runs one <tspan class='rt-mono rt-ink'>deprecate</tspan></text>
+
+          <text x='92' y='145'>per released version (see the four commands below).</text>
+
+        </g>
+
+        <!-- Right column: scope of deprecation -->
+        <g id='rt-deprecation-scope'>
+
+          <text x='720' y='89'>Deprecation only affects installation and what</text>
+
+          <text x='720' y='117'><tspan class='rt-mono rt-ink'>npm view</tspan> prints; it does not change artifacts</text>
+
+          <text x='720' y='145'>already in an installed profile.</text>
+
+        </g>
+
+        <!-- Timing notice -->
+        <g class='rt-violet' transform='translate(92 164)'>
+
+          <rect class='rt-tint' width='1080' height='44' rx='11'/>
+
+          <g class='rt-icon' aria-hidden='true'>
+            <circle cx='24' cy='22' r='9'/>
+            <path d='M24 16.5V22L28 24.5'/>
+          </g>
+
+          <text class='rt-note rt-strong' x='48' y='28'>Running it before the version is on the registry fails.</text>
+
+        </g>
+
+      </g>
+
+    </g>
+
+    <!-- ==========================================
+         Deprecation commands / 命令区域
+         总尺寸：1200 × 296
+         代码背景宽度：1144
+         左右安全边距：24
+         代码可用宽度：1096
+         最长命令宽度：1065.6
+         ========================================== -->
+    <g id='rt-commands' transform='translate(40 904)'>
+
+      <rect class='rt-card' width='1200' height='296' rx='24'/>
+
+      <!-- Terminal icon -->
+      <g class='rt-violet' transform='translate(50 46)' aria-hidden='true'>
+        <rect class='rt-icon-bg'
+              x='-22' y='-22' width='44' height='44' rx='14'/>
+        <path class='rt-icon' d='M-10 -8L-2 0L-10 8M1 8H10'/>
+      </g>
+
+      <!-- Heading -->
+      <text class='rt-h2 rt-ink' x='92' y='54'>The four deprecation commands</text>
+
+      <!-- Maintainer-only badge -->
+      <g class='rt-violet'>
+        <rect class='rt-tint'
+              x='978' y='28' width='194' height='36' rx='18'/>
+        <text class='rt-label'
+              x='1075' y='51' text-anchor='middle'>(maintainer only)</text>
+      </g>
+
+      <!-- Code surface -->
+      <rect class='rt-well'
+            x='28' y='86' width='1144' height='184' rx='14'/>
+
+      <!-- Row separators -->
+      <path class='rt-rule'
+            d='M52 132H1148M52 178H1148M52 224H1148'/>
+
+      <!--
+        固定等宽字符的显示宽度为约 9.6 个用户单位。
+        使用 textLength 避免不同等宽字体造成长命令溢出。
+        保持每条命令为完整单行，不插入额外换行字符。
+      -->
+      <g class='rt-mono rt-ink' xml:space='preserve'>
+
+        <text x='52' y='115'
+              textLength='1046.4'
+              lengthAdjust='spacingAndGlyphs'><tspan class='rt-violet rt-strong'>npm deprecate</tspan> @jayyuen66/dsh-danger-guard<tspan class='rt-blue'>@0.1.27</tspan> <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+
+        <text x='52' y='161'
+              textLength='1046.4'
+              lengthAdjust='spacingAndGlyphs'><tspan class='rt-violet rt-strong'>npm deprecate</tspan> @jayyuen66/dsh-quality-gate<tspan class='rt-blue'>@0.1.18</tspan> <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+
+        <text x='52' y='207'
+              textLength='1065.6'
+              lengthAdjust='spacingAndGlyphs'><tspan class='rt-violet rt-strong'>npm deprecate</tspan> @jayyuen66/dsh-session-rescue<tspan class='rt-blue'>@0.1.22</tspan> <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+
+        <text x='52' y='253'
+              textLength='1036.8'
+              lengthAdjust='spacingAndGlyphs'><tspan class='rt-violet rt-strong'>npm deprecate</tspan> @jayyuen66/dsh-lesson-loop<tspan class='rt-blue'>@0.1.21</tspan> <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+
+      </g>
+
+    </g>
+
+    <!-- ==========================================
+         Assembly surface / 组件表格
+         总尺寸：1200 × 272
+         标识符列宽度：340
+         描述列宽度：804
+         优化：增加标识符列宽度，平衡最后一行文字
+         ========================================== -->
+    <g id='rt-assembly' transform='translate(40 1224)'>
+
+      <rect class='rt-card' width='1200' height='272' rx='24'/>
+
+      <!-- Layers icon -->
+      <g class='rt-teal' transform='translate(50 46)' aria-hidden='true'>
+        <rect class='rt-icon-bg'
+              x='-22' y='-22' width='44' height='44' rx='14'/>
+        <path class='rt-icon'
+              d='M0 -11L12 -5L0 1L-12 -5ZM-12 0L0 6L12 0M-12 5L0 11L12 5'/>
+      </g>
+
+      <!-- Heading -->
+      <text class='rt-h2 rt-ink' x='92' y='54'>The assembly surface: three rows the patch inserts</text>
+
+      <!-- Table background -->
+      <rect class='rt-well'
+            x='28' y='86' width='1144' height='160' rx='14'/>
+
+      <!-- Identifier column background -->
+      <path class='rt-teal' fill-opacity='0.065'
+            d='M42 86H368V246H42Q28 246 28 232V100Q28 86 42 86Z'/>
+
+      <!-- Table separators -->
+      <path class='rt-rule'
+            d='M368 86V246M28 130H1172M28 174H1172'/>
+
+      <!-- Left column: identifiers -->
+      <g class='rt-mono rt-teal rt-strong'>
+
+        <text x='52' y='114'>sentinel-settings</text>
+
+        <text x='52' y='158'>sentinel</text>
+
+        <text x='52' y='216'
+              textLength='268.8'
+              lengthAdjust='spacingAndGlyphs'>@jayyuen66/dsh-plugin-shared</text>
+
+      </g>
+
+      <!-- Right column: descriptions -->
+      <g id='rt-assembly-descriptions'>
+
+        <!-- Row 1 -->
+        <text x='392' y='114'>holds the strict schema; its <tspan class='rt-mono rt-strong rt-ink'>Config</tspan> is the settings row's <tspan class='rt-mono rt-ink'>config:</tspan> block</text>
+
+        <!-- Row 2 -->
+        <text x='392' y='158'>the runtime half, holding no <tspan class='rt-mono rt-strong rt-ink'>Config</tspan> of its own</text>
+
+        <!-- Row 3: balanced two-line layout -->
+        <text x='392' y='202'><tspan class='rt-strong rt-ink'>fixed id, must stay enabled;</tspan> disabling and reloading</text>
+
+        <text x='392' y='230'>leaves the setting card inactive and reports <tspan class='rt-mono rt-ink'>missed the module table</tspan></text>
+
+      </g>
+
+    </g>
+
+  </g>
+</svg>

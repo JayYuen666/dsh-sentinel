@@ -1,0 +1,541 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     width='1280' height='1024'
+     viewBox='0 0 1280 1024'
+     preserveAspectRatio='xMidYMid meet'
+     class='gw-art'
+     data-theme='auto'
+     role='img'
+     xml:lang='zh-CN'
+     aria-labelledby='gw-title gw-desc'>
+
+  <title id='gw-title'>守卫在哪里判定、在哪里让出</title>
+  <desc id='gw-desc'>一次工具调用到一个结论的四步；四档预设对五类规则的矩阵，其中完全权限分三个出口；沙箱负责文件效应，守卫保留网络、进程与 git。</desc>
+
+  <style>
+    /* ═══════════ 01 · 主题色与基础排版 ═══════════ */
+
+    .gw-art {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      color-scheme: light dark;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
+        'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+        'Noto Sans CJK SC', sans-serif;
+      font-size: 16px;
+      text-rendering: optimizeLegibility;
+
+      /* 浅色主题 */
+      --gw-bg: #EFF3F9;
+      --gw-paper: #FFFFFF;
+      --gw-ink: #14233F;
+      --gw-body: #33465F;
+      --gw-muted: #53657F;
+      --gw-line: #D9E2EF;
+      --gw-grid: #E5EBF4;
+      --gw-head: #F1F5FA;
+      --gw-full: #F6F8FF;
+      --gw-band: #E6EDFF;
+      --gw-blue: #3156BE;
+      --gw-teal: #00736B;
+      --gw-red: #B02345;
+      --gw-green: #006D50;
+      --gw-gold: #8A5100;
+      --gw-shade: 0;
+      --gw-shadow: .045;
+
+      fill: var(--gw-ink);
+    }
+
+    /* 自动深色主题 */
+    @media (prefers-color-scheme: dark) {
+      .gw-art:not([data-theme='light']) {
+        --gw-bg: #0A101C;
+        --gw-paper: #131D2D;
+        --gw-ink: #F0F5FF;
+        --gw-body: #D0DCEE;
+        --gw-muted: #ACBED8;
+        --gw-line: #2E405A;
+        --gw-grid: #26364C;
+        --gw-head: #1B293E;
+        --gw-full: #16243B;
+        --gw-band: #24385E;
+        --gw-blue: #ABC1FF;
+        --gw-teal: #72E1D3;
+        --gw-red: #FF9EB4;
+        --gw-green: #73E7C0;
+        --gw-gold: #FFD17C;
+        --gw-shade: .25;
+        --gw-shadow: .20;
+      }
+    }
+
+    /* 手动强制深色主题 */
+    .gw-art[data-theme='dark'] {
+      color-scheme: dark;
+      --gw-bg: #0A101C;
+      --gw-paper: #131D2D;
+      --gw-ink: #F0F5FF;
+      --gw-body: #D0DCEE;
+      --gw-muted: #ACBED8;
+      --gw-line: #2E405A;
+      --gw-grid: #26364C;
+      --gw-head: #1B293E;
+      --gw-full: #16243B;
+      --gw-band: #24385E;
+      --gw-blue: #ABC1FF;
+      --gw-teal: #72E1D3;
+      --gw-red: #FF9EB4;
+      --gw-green: #73E7C0;
+      --gw-gold: #FFD17C;
+      --gw-shade: .25;
+      --gw-shadow: .20;
+    }
+
+    .gw-art[data-theme='light'] { color-scheme: light; }
+
+    /* ═══════════ 02 · 公共样式 ═══════════ */
+
+    .gw-bg { fill: var(--gw-bg); }
+    .gw-paper {
+      fill: var(--gw-paper);
+      stroke: var(--gw-line);
+      stroke-width: 1;
+    }
+    .gw-shadow { fill: #081A38; opacity: var(--gw-shadow); }
+    .gw-shade { opacity: var(--gw-shade); }
+    .gw-line { fill: none; stroke: var(--gw-line); stroke-width: 1; }
+    .gw-grid { fill: none; stroke: var(--gw-grid); stroke-width: 1; }
+    .gw-head-bg { fill: var(--gw-head); }
+    .gw-full-bg { fill: var(--gw-full); }
+    .gw-full-head { fill: var(--gw-band); }
+
+    .gw-blue { color: var(--gw-blue); }
+    .gw-teal { color: var(--gw-teal); }
+    .gw-red { color: var(--gw-red); }
+    .gw-green { color: var(--gw-green); }
+    .gw-gold { color: var(--gw-gold); }
+    .gw-color { fill: currentColor; }
+    .gw-wash { fill: currentColor; fill-opacity: .11; }
+
+    .gw-title {
+      font-size: 35px;
+      font-weight: 750;
+      letter-spacing: .5px;
+      fill: #FFFFFF;
+    }
+    .gw-subtitle {
+      font-size: 16.5px;
+      font-weight: 400;
+      fill: #E0EAFF;
+    }
+    .gw-section { font-size: 22px; font-weight: 750; }
+    .gw-card-title { font-size: 20px; font-weight: 700; }
+    .gw-step { font-size: 20px; font-weight: 700; }
+    .gw-copy { font-size: 15.5px; fill: var(--gw-body); }
+    .gw-flow-copy { font-size: 16px; fill: var(--gw-body); }
+    .gw-note { font-size: 15px; fill: var(--gw-muted); }
+    .gw-th { font-size: 15px; font-weight: 650; fill: var(--gw-body); }
+    .gw-label {
+      font-size: 15px;
+      font-weight: 700;
+      text-anchor: middle;
+      fill: currentColor;
+    }
+    .gw-mono, .gw-key, .gw-code, .gw-status {
+      font-family: ui-monospace, 'SFMono-Regular', Consolas,
+        'Liberation Mono', monospace;
+      font-variant-ligatures: none;
+    }
+    .gw-key { font-size: 15px; font-weight: 550; }
+    .gw-code { font-size: 14.5px; font-weight: 500; }
+    .gw-em { fill: var(--gw-blue); font-weight: 650; }
+    .gw-status {
+      font-size: 15.5px;
+      font-weight: 650;
+      fill: currentColor;
+    }
+    .gw-icon, .gw-mark {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .gw-mark { stroke-width: 2.15; }
+  </style>
+
+  <defs>
+    <!-- 标题渐变 -->
+    <linearGradient id='gw-hero-gradient' x1='0%' y1='0%' x2='100%' y2='80%'>
+      <stop offset='0%' stop-color='#152A59'/>
+      <stop offset='53%' stop-color='#304AA7'/>
+      <stop offset='100%' stop-color='#126883'/>
+    </linearGradient>
+
+    <linearGradient id='gw-shield-gradient' x1='0%' y1='0%' x2='80%' y2='100%'>
+      <stop offset='0%' stop-color='#FFFFFF'/>
+      <stop offset='100%' stop-color='#C2DEFF'/>
+    </linearGradient>
+
+    <pattern id='gw-dots' width='16' height='16' patternUnits='userSpaceOnUse'>
+      <circle cx='8' cy='8' r='.9' fill='#FFFFFF' opacity='.19'/>
+    </pattern>
+
+    <path id='gw-banner'
+          d='M52 24H1228A20 20 0 0 1 1248 44V132H32V44A20 20 0 0 1 52 24Z'/>
+
+    <!-- 状态符号：不依赖颜色区分 -->
+    <path id='gw-check' class='gw-mark' d='M-5 0L-1.5 3.5L5-4'/>
+    <path id='gw-cross' class='gw-mark' d='M-4-4L4 4M4-4L-4 4'/>
+    <path id='gw-question' class='gw-mark'
+          d='M-3.2-2.8C-3.2-6.6 3.3-6.6 3.3-2.8C3.3-.6 0-.6 0 1.6M0 5V5.1'/>
+
+    <!-- 矩阵状态组件 -->
+    <g id='gw-negative-icon'>
+      <rect x='-34.5' y='-10.5' width='21' height='21' rx='6'
+            fill='currentColor' fill-opacity='.14'/>
+      <use xlink:href='#gw-cross' x='-24'/>
+    </g>
+
+    <g id='gw-deny' class='gw-status gw-red'>
+      <use xlink:href='#gw-negative-icon'/>
+      <text x='-6' y='5.5'>deny</text>
+    </g>
+
+    <g id='gw-deny-star' class='gw-status gw-red'>
+      <use xlink:href='#gw-negative-icon'/>
+      <text x='-6' y='5.5'>deny*</text>
+    </g>
+
+    <g id='gw-allow' class='gw-status gw-green'>
+      <circle cx='-24' r='10.5' fill='currentColor' fill-opacity='.15'/>
+      <use xlink:href='#gw-check' x='-24'/>
+      <text x='-6' y='5.5'>allow</text>
+    </g>
+
+    <g id='gw-ask' class='gw-status gw-gold'>
+      <rect x='-9' y='-9' width='18' height='18' rx='4'
+            transform='translate(-24 0) rotate(45)'
+            fill='currentColor' fill-opacity='.16'/>
+      <use xlink:href='#gw-question' x='-24'/>
+      <text x='-6' y='5.5'>ask</text>
+    </g>
+
+    <!-- 流程组件 -->
+    <rect id='gw-tile' width='36' height='36' rx='11' class='gw-wash'/>
+
+    <g id='gw-next' class='gw-blue'>
+      <path d='M0 0H117' stroke='currentColor' stroke-width='1.5'
+            stroke-opacity='.30' fill='none'/>
+      <path d='M109-5L115 0L109 5' class='gw-icon' opacity='.8'/>
+      <circle r='2.5' fill='currentColor' opacity='.45'/>
+    </g>
+
+    <!-- 面板标题图标 -->
+    <g id='gw-table-icon' class='gw-icon'>
+      <rect x='1' y='2' width='22' height='20' rx='4'/>
+      <path d='M1 9H23M9 9V22M1 15.5H23'/>
+    </g>
+
+    <g id='gw-lock-icon' class='gw-icon'>
+      <rect x='3' y='10' width='18' height='13' rx='3.5'/>
+      <path d='M7 10V7A5 5 0 0 1 17 7V10M12 15V18'/>
+    </g>
+
+    <g id='gw-cube-icon' class='gw-icon'>
+      <path d='M12 1.5L22 7V17L12 22.5L2 17V7Z'/>
+      <path d='M2 7L12 12.5L22 7M12 12.5V22.5M7 4.5L17 10'/>
+    </g>
+  </defs>
+
+  <!-- ═══════════ 03 · 画布 ═══════════ -->
+  <rect width='1280' height='1024' fill='#EFF3F9' class='gw-bg'/>
+
+  <!-- ═══════════ 04 · 标题与流程面板 ═══════════ -->
+  <rect x='32' y='28' width='1216' height='240' rx='20' class='gw-shadow'/>
+  <rect x='32' y='24' width='1216' height='240' rx='20' class='gw-paper'/>
+
+  <g id='gw-heading'>
+    <use xlink:href='#gw-banner' fill='url(#gw-hero-gradient)'/>
+    <use xlink:href='#gw-banner' fill='#07132E' opacity='0' class='gw-shade'/>
+
+    <!-- 装饰网格与电路 -->
+    <g aria-hidden='true'>
+      <rect x='592' y='28' width='640' height='100' fill='url(#gw-dots)'/>
+
+      <g fill='none' stroke='#C4DBFF' stroke-width='1.6'
+         stroke-linecap='round' stroke-linejoin='round' opacity='.64'>
+        <path d='M746 78H903M993 78H1188'/>
+        <path d='M792 48H820C850 48 842 78 872 78'/>
+        <path d='M792 108H820C850 108 842 78 872 78'/>
+        <path d='M1028 78C1058 78 1050 47 1080 47H1132'/>
+        <path d='M1028 78C1058 78 1050 109 1080 109H1132'/>
+      </g>
+
+      <g fill='#D7E8FF'>
+        <circle cx='792' cy='48' r='3.5'/>
+        <circle cx='792' cy='108' r='3.5'/>
+        <circle cx='814' cy='78' r='3' opacity='.75'/>
+        <circle cx='1028' cy='78' r='3' opacity='.8'/>
+      </g>
+
+      <!-- 输入终端 -->
+      <g transform='translate(694 57)'>
+        <rect width='52' height='42' rx='11' fill='#FFFFFF' fill-opacity='.1'
+              stroke='#D7E8FF' stroke-opacity='.62'/>
+        <path d='M14 13L22 21L14 29M28 29H38'
+              fill='none' stroke='#F2F7FF' stroke-width='2.4'
+              stroke-linecap='round' stroke-linejoin='round'/>
+      </g>
+
+      <!-- 守卫盾牌 -->
+      <g transform='translate(948 78)'>
+        <circle r='44' fill='#FFFFFF' fill-opacity='.055'
+                stroke='#D8ECFF' stroke-opacity='.32'/>
+        <circle r='36.5' fill='#FFFFFF' fill-opacity='.11'/>
+        <path d='M0-29Q11-22 24-19V-5Q24 17 0 29Q-24 17-24-5V-19Q-11-22 0-29Z'
+              fill='url(#gw-shield-gradient)' stroke='#FFFFFF' stroke-width='1.4'/>
+        <path d='M0-28Q11-21 23-18V-5Q23 16 0 28Z'
+              fill='#95CAFF' opacity='.30'/>
+        <path d='M-10 0L-3 7L11-8' fill='none' stroke='#244DA6'
+              stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/>
+      </g>
+
+      <!-- 三个处置出口 -->
+      <g transform='translate(1132 47)' color='#075D49'>
+        <circle r='12.5' fill='#9AF2D4'/>
+        <use xlink:href='#gw-check' transform='scale(1.12)'/>
+      </g>
+      <g transform='translate(1188 78)' color='#932240'>
+        <rect x='-12' y='-12' width='24' height='24' rx='7' fill='#FFB9CA'/>
+        <use xlink:href='#gw-cross' transform='scale(1.12)'/>
+      </g>
+      <g transform='translate(1132 109)' color='#764300'>
+        <rect x='-10' y='-10' width='20' height='20' rx='5'
+              transform='rotate(45)' fill='#FFDB91'/>
+        <use xlink:href='#gw-question' transform='scale(1.08)'/>
+      </g>
+    </g>
+
+    <text x='60' y='73' class='gw-title'>守卫在派发之前判定</text>
+    <text x='60' y='107' class='gw-subtitle'>只读权限事实的纯函数，四档预设，一张规则类别的矩阵</text>
+  </g>
+
+  <!-- ═══════════ 05 · 四步判定流程 ═══════════ -->
+  <g id='gw-flow'>
+    <g aria-hidden='true'>
+      <use xlink:href='#gw-next' x='217' y='169'/>
+      <use xlink:href='#gw-next' x='521' y='169'/>
+      <use xlink:href='#gw-next' x='825' y='169'/>
+    </g>
+
+    <!-- 第一步：归一化 -->
+    <g transform='translate(56 151)' class='gw-blue'>
+      <use xlink:href='#gw-tile'/>
+      <path class='gw-icon'
+            d='M18 7L7 12.5L18 18L29 12.5Z M7 18L18 23.5L29 18 M7 23.5L18 29L29 23.5'/>
+      <text x='48' y='25' class='gw-step'>1 · 归一化</text>
+      <text x='0' y='60' class='gw-flow-copy'>shell 文本、解释器代码与终端工具<tspan x='0' y='85'>归一成同一张命令清单</tspan></text>
+    </g>
+
+    <!-- 第二步：归类 -->
+    <g transform='translate(360 151)' class='gw-blue'>
+      <use xlink:href='#gw-tile'/>
+      <g class='gw-icon'>
+        <rect x='8' y='8' width='8' height='8' rx='2'/>
+        <rect x='8' y='20' width='8' height='8' rx='2'/>
+        <rect x='20' y='20' width='8' height='8' rx='2'/>
+        <path d='M24 7L29 12L24 17L19 12Z'/>
+      </g>
+      <text x='48' y='25' class='gw-step'>2 · 归类</text>
+      <text x='0' y='60' class='gw-flow-copy'>逐条命令匹配规则键；<tspan x='0' y='85'>规则键加权限事实决定处置</tspan></text>
+    </g>
+
+    <!-- 第三步：处置 -->
+    <g transform='translate(664 151)' class='gw-blue'>
+      <use xlink:href='#gw-tile'/>
+      <g class='gw-icon'>
+        <rect x='9' y='7.5' width='18' height='21' rx='4'/>
+        <path d='M13 13H23M13 20L16.5 23.5L23 17'/>
+      </g>
+      <text x='48' y='25' class='gw-step'>3 · 处置</text>
+      <text x='0' y='60' class='gw-flow-copy'>allow、deny 或 ask——纯函数，<tspan x='0' y='85'>每个键与每档预设都由用例锁定</tspan></text>
+    </g>
+
+    <!-- 第四步：让出 -->
+    <g transform='translate(968 151)' class='gw-teal'>
+      <use xlink:href='#gw-tile'/>
+      <path class='gw-icon'
+            d='M18 8H11A3 3 0 0 0 8 11V25A3 3 0 0 0 11 28H18M15 18H29M24 13L29 18L24 23'/>
+      <text x='48' y='25' class='gw-step'>4 · 让出</text>
+      <text x='0' y='60' class='gw-flow-copy'>沙箱已经拦得住的写规则，<tspan x='0' y='85'>这里不再判第二遍</tspan></text>
+    </g>
+  </g>
+
+  <!-- ═══════════ 06 · 规则处置矩阵 ═══════════ -->
+  <g id='gw-matrix'>
+    <rect x='32' y='288' width='1216' height='456' rx='20' class='gw-shadow'/>
+    <rect x='32' y='284' width='1216' height='456' rx='20' class='gw-paper'/>
+
+    <!-- 标题 -->
+    <g class='gw-blue'>
+      <use xlink:href='#gw-table-icon' x='56' y='305'/>
+    </g>
+    <text x='92' y='325' class='gw-section'>四档预设 × 五类规则</text>
+    <text x='1224' y='322' text-anchor='end' class='gw-note'>格子是 <tspan class='gw-code'>decideRule</tspan> 的处置；被沙箱覆盖的 <tspan class='gw-code'>rmrf</tspan> 在只读与工作区档放行</text>
+
+    <!-- 表头与完全权限分区 -->
+    <rect x='32.5' y='350' width='1215' height='50' class='gw-head-bg'/>
+    <rect x='768' y='350' width='479.5' height='50' class='gw-full-head'/>
+    <rect x='768' y='400' width='479.5' height='288' class='gw-full-bg'/>
+
+    <!-- 表格线 -->
+    <path class='gw-line'
+          d='M32 350.5H1248M32 400.5H1248M32 688.5H1248M320.5 350V688M768.5 350V688'/>
+    <path class='gw-grid'
+          d='M32 448.5H1248M32 496.5H1248M32 544.5H1248M32 592.5H1248M32 640.5H1248'/>
+    <path class='gw-line' d='M456.5 365V385M632.5 365V385M928.5 365V385M1088.5 365V385'/>
+    <path d='M769 351H1247' class='gw-blue' stroke='currentColor'
+          stroke-width='2' stroke-opacity='.62'/>
+
+    <!-- 列标题 -->
+    <g class='gw-th' text-anchor='middle'>
+      <text x='56' y='381' text-anchor='start'>规则类别</text>
+      <text x='388' y='380' class='gw-mono'>read-only</text>
+      <text x='544' y='380' class='gw-mono'>workspace-write</text>
+      <text x='700' y='380' class='gw-mono'>unknown</text>
+      <g class='gw-blue gw-color'>
+        <text x='848' y='381'>完全权限：自动审查</text>
+        <text x='1008' y='381'>完全权限：问不了</text>
+        <text x='1168' y='381'>完全权限：能问</text>
+      </g>
+    </g>
+
+    <!-- 第一行 -->
+    <g transform='translate(0 424)'>
+      <text x='56' y='5' class='gw-key'>--no-verify</text>
+      <use xlink:href='#gw-deny' x='388'/>
+      <use xlink:href='#gw-deny' x='544'/>
+      <use xlink:href='#gw-deny' x='700'/>
+      <use xlink:href='#gw-deny' x='848'/>
+      <use xlink:href='#gw-deny' x='1008'/>
+      <use xlink:href='#gw-deny' x='1168'/>
+    </g>
+
+    <!-- 第二行 -->
+    <g transform='translate(0 472)'>
+      <text x='56' y='5' class='gw-key'>rmrf</text>
+      <use xlink:href='#gw-deny-star' x='388'/>
+      <use xlink:href='#gw-deny-star' x='544'/>
+      <use xlink:href='#gw-deny' x='700'/>
+      <use xlink:href='#gw-deny' x='848'/>
+      <use xlink:href='#gw-allow' x='1008'/>
+      <use xlink:href='#gw-deny' x='1168'/>
+    </g>
+
+    <!-- 第三行 -->
+    <g transform='translate(0 520)'>
+      <text x='56' y='5' class='gw-key'>pipeShell</text>
+      <use xlink:href='#gw-ask' x='388'/>
+      <use xlink:href='#gw-deny' x='544'/>
+      <use xlink:href='#gw-deny' x='700'/>
+      <use xlink:href='#gw-deny' x='848'/>
+      <use xlink:href='#gw-allow' x='1008'/>
+      <use xlink:href='#gw-deny' x='1168'/>
+    </g>
+
+    <!-- 第四行 -->
+    <g transform='translate(0 568)'>
+      <text x='56' y='5' class='gw-key'>nestedShellUnconfirmed</text>
+      <use xlink:href='#gw-ask' x='388'/>
+      <use xlink:href='#gw-allow' x='544'/>
+      <use xlink:href='#gw-ask' x='700'/>
+      <use xlink:href='#gw-allow' x='848'/>
+      <use xlink:href='#gw-allow' x='1008'/>
+      <use xlink:href='#gw-ask' x='1168'/>
+    </g>
+
+    <!-- 第五行 -->
+    <g transform='translate(0 616)'>
+      <text x='56' y='5' class='gw-key'>findDelete / secretDelete</text>
+      <use xlink:href='#gw-deny' x='388'/>
+      <use xlink:href='#gw-ask' x='544'/>
+      <use xlink:href='#gw-ask' x='700'/>
+      <use xlink:href='#gw-allow' x='848'/>
+      <use xlink:href='#gw-allow' x='1008'/>
+      <use xlink:href='#gw-ask' x='1168'/>
+    </g>
+
+    <!-- 第六行 -->
+    <g transform='translate(0 664)'>
+      <text x='56' y='5.5' font-size='15.5' font-weight='550'>其余 16 键</text>
+      <use xlink:href='#gw-ask' x='388'/>
+      <use xlink:href='#gw-ask' x='544'/>
+      <use xlink:href='#gw-ask' x='700'/>
+      <use xlink:href='#gw-allow' x='848'/>
+      <use xlink:href='#gw-allow' x='1008'/>
+      <use xlink:href='#gw-ask' x='1168'/>
+    </g>
+
+    <!-- 矩阵脚注 -->
+    <text x='56' y='720' class='gw-note'><tspan class='gw-em'>* rmrf</tspan> 在沙箱覆盖目标且预设不是 <tspan class='gw-code'>unknown</tspan> 时放行；非完全权限又无法询问时，每个 <tspan class='gw-code'>ask</tspan> 都降成 <tspan class='gw-code'>deny</tspan>（策略降级）。</text>
+  </g>
+
+  <!-- ═══════════ 07 · 密钥路径与取证 ═══════════ -->
+  <g id='gw-evidence'>
+    <rect x='32' y='764' width='672' height='240' rx='20' class='gw-shadow'/>
+    <rect x='32' y='760' width='672' height='240' rx='20' class='gw-paper'/>
+
+    <g class='gw-blue'>
+      <use xlink:href='#gw-lock-icon' x='56' y='782'/>
+    </g>
+    <text x='92' y='802' class='gw-card-title'>密钥路径与首次编辑取证门</text>
+
+    <g class='gw-copy'>
+      <text x='56' y='839'><tspan class='gw-code gw-em'>secretRead / secretDelete</tspan> 命中凭据路径：.env*、.ssh、.aws、.npmrc、</text>
+      <text x='56' y='866'>.pypirc、id_rsa、*.pem 与 *.key；<tspan class='gw-code gw-em'>guardExtraSecretPatterns</tspan> 追加正则源串。</text>
+    </g>
+
+    <path class='gw-line' d='M56 886.5H680'/>
+
+    <g class='gw-copy'>
+      <text x='56' y='916'>首次编辑需要引用证据，并在 test、e2e、docs 层目录存在时补上对应层级证据；</text>
+      <text x='56' y='943'>.md / .markdown / .rst / .adoc 免取证。取证不可判定时放行并记录。</text>
+      <text x='56' y='970'>未读先改归官方的 <tspan class='gw-code gw-em'>fs-observation-policy</tspan>，本门只读本会话自己的工具调用记录。</text>
+    </g>
+  </g>
+
+  <!-- ═══════════ 08 · 沙箱与守卫职责 ═══════════ -->
+  <g id='gw-boundary'>
+    <rect x='724' y='764' width='524' height='240' rx='20' class='gw-shadow'/>
+    <rect x='724' y='760' width='524' height='240' rx='20' class='gw-paper'/>
+
+    <g class='gw-teal'>
+      <use xlink:href='#gw-cube-icon' x='748' y='782'/>
+    </g>
+    <text x='784' y='802' class='gw-card-title'>沙箱负责什么，守卫保留什么</text>
+
+    <!-- 沙箱 -->
+    <g transform='translate(748 822)' class='gw-teal'>
+      <rect width='58' height='31' rx='9' class='gw-wash'/>
+      <text x='29' y='21' class='gw-label'>沙箱</text>
+    </g>
+    <text x='820' y='843' class='gw-copy'>只管文件效应：可写根之外的写入被拒</text>
+
+    <!-- 守卫 -->
+    <g transform='translate(748 864)' class='gw-blue'>
+      <rect width='58' height='31' rx='9' class='gw-wash'/>
+      <text x='29' y='21' class='gw-label'>守卫</text>
+    </g>
+    <text x='820' y='885' class='gw-copy'>网络、进程、git 与基础设施——没有哪档预设覆盖</text>
+
+    <path class='gw-line' d='M748 910.5H1224'/>
+
+    <g class='gw-note'>
+      <text x='748' y='941'>没有长驻服务器规则：超时的前台命令由宿主 shell 提升为后台作业</text>
+      <text x='748' y='968'>（<tspan class='gw-code gw-em'>promoteOnTimeout</tspan>），这里再加一条等于给同一件事第二张意见</text>
+    </g>
+  </g>
+</svg>

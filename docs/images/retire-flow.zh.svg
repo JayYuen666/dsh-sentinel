@@ -1,0 +1,370 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     id='rt-sheet'
+     data-theme='auto'
+     width='1280' height='1104'
+     viewBox='0 0 1280 1104'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='rt-title rt-desc'
+     style='display:block;max-width:100%;height:auto'>
+
+  <title id='rt-title'>让出、迁移与旧包的退役</title>
+  <desc id='rt-desc'>让出是在装配时按段判定的；被让出的段整段不接线，恢复该段需重新装配；迁移是先装后卸；退役是发布后由维护者执行的命令。</desc>
+
+  <defs>
+    <style>
+      /* ================================
+         浅色主题 · 默认配色
+         ================================ */
+      #rt-sheet {
+        --rt-bg:      #F3F6FB;
+        --rt-panel:   #FFFFFF;
+        --rt-code:    #F0F4F9;
+        --rt-border:  #D8E1ED;
+        --rt-title:   #10213A;
+        --rt-text:    #30445D;
+        --rt-muted:   #50647E;
+        --rt-teal:    #006F62;
+        --rt-blue:    #205ABB;
+        --rt-purple:  #6D40B8;
+
+        font-family: Inter, system-ui, -apple-system,
+          BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+          'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+        font-size: 16px;
+        font-weight: 400;
+        fill: #30445D;
+        fill: var(--rt-text);
+      }
+
+      /* ================================
+         深色主题 · 自动跟随环境
+         ================================ */
+      @media (prefers-color-scheme: dark) {
+        #rt-sheet:not([data-theme='light']) {
+          --rt-bg:      #0B1220;
+          --rt-panel:   #131F31;
+          --rt-code:    #0D1727;
+          --rt-border:  #30425C;
+          --rt-title:   #F1F6FF;
+          --rt-text:    #D3DFF0;
+          --rt-muted:   #A8BBD4;
+          --rt-teal:    #5EE4CE;
+          --rt-blue:    #8CB9FF;
+          --rt-purple:  #C5ABFF;
+        }
+      }
+
+      /* 强制深色主题 */
+      #rt-sheet[data-theme='dark'] {
+        --rt-bg:      #0B1220;
+        --rt-panel:   #131F31;
+        --rt-code:    #0D1727;
+        --rt-border:  #30425C;
+        --rt-title:   #F1F6FF;
+        --rt-text:    #D3DFF0;
+        --rt-muted:   #A8BBD4;
+        --rt-teal:    #5EE4CE;
+        --rt-blue:    #8CB9FF;
+        --rt-purple:  #C5ABFF;
+      }
+
+      /* ================================
+         基础组件
+         ================================ */
+      #rt-sheet .rt-bg {
+        fill: #F3F6FB;
+        fill: var(--rt-bg);
+      }
+
+      #rt-sheet .rt-panel {
+        fill: #FFFFFF;
+        fill: var(--rt-panel);
+        stroke: #D8E1ED;
+        stroke: var(--rt-border);
+        stroke-width: 1.2;
+      }
+
+      #rt-sheet .rt-code-bg {
+        fill: #F0F4F9;
+        fill: var(--rt-code);
+      }
+
+      #rt-sheet .rt-line {
+        fill: none;
+        stroke: #D8E1ED;
+        stroke: var(--rt-border);
+        stroke-width: 1;
+      }
+
+      #rt-sheet .rt-heading {
+        fill: #10213A;
+        fill: var(--rt-title);
+        font-weight: 700;
+      }
+
+      #rt-sheet .rt-section {
+        fill: #10213A;
+        fill: var(--rt-title);
+        font-size: 21px;
+        font-weight: 700;
+      }
+
+      #rt-sheet .rt-muted {
+        fill: #50647E;
+        fill: var(--rt-muted);
+      }
+
+      #rt-sheet .rt-teal {
+        color: #006F62;
+        color: var(--rt-teal);
+        fill: currentColor;
+      }
+
+      #rt-sheet .rt-blue {
+        color: #205ABB;
+        color: var(--rt-blue);
+        fill: currentColor;
+      }
+
+      #rt-sheet .rt-purple {
+        color: #6D40B8;
+        color: var(--rt-purple);
+        fill: currentColor;
+      }
+
+      #rt-sheet .rt-mono {
+        font-family: 'SFMono-Regular', Consolas,
+          'Liberation Mono', Menlo, 'DejaVu Sans Mono',
+          'Courier New', monospace;
+        font-variant-ligatures: none;
+        letter-spacing: 0;
+      }
+
+      #rt-sheet .rt-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      #rt-sheet .rt-bold {
+        font-weight: 650;
+      }
+    </style>
+
+    <!-- 顶部汇聚线路渐变 -->
+    <linearGradient id='rt-flow' x1='0%' y1='0%' x2='100%' y2='0%'>
+      <stop offset='0%' stop-color='#14B8A6'/>
+      <stop offset='55%' stop-color='#399BCF'/>
+      <stop offset='100%' stop-color='#6684ED'/>
+    </linearGradient>
+  </defs>
+
+  <!-- ================================
+       整体背景
+       ================================ -->
+  <rect class='rt-bg' width='1280' height='1104'/>
+
+  <!-- ================================
+       顶部标题
+       ================================ -->
+  <g>
+    <text x='40' y='68' class='rt-heading' font-size='38'>先共存，后退役</text>
+    <text x='40' y='105' class='rt-muted' font-size='17'>这里没有任何安装期互斥，本包也从不写 profile、不改宿主</text>
+  </g>
+
+  <!-- 四条线路汇聚为一个守卫 -->
+  <g transform='translate(958 72)' aria-hidden='true'>
+    <path d='M0 -33H65C108 -33 107 0 151 0H207
+             M24 -11H91C121 -11 121 0 151 0
+             M24 11H91C121 11 121 0 151 0
+             M0 33H65C108 33 107 0 151 0'
+          fill='none' stroke='url(#rt-flow)'
+          stroke-width='2.5' stroke-linecap='round'/>
+
+    <g class='rt-teal'>
+      <circle cx='0' cy='-33' r='8' opacity='.12'/>
+      <circle cx='0' cy='-33' r='4'/>
+      <circle cx='24' cy='-11' r='8' opacity='.12'/>
+      <circle cx='24' cy='-11' r='4'/>
+      <circle cx='24' cy='11' r='8' opacity='.12'/>
+      <circle cx='24' cy='11' r='4'/>
+      <circle cx='0' cy='33' r='8' opacity='.12'/>
+      <circle cx='0' cy='33' r='4'/>
+    </g>
+
+    <g class='rt-blue' transform='translate(238 0)'>
+      <circle r='40' opacity='.10'/>
+      <circle r='31' class='rt-panel'/>
+      <path d='M0 -18L15 -12V-1C15 10 7 16 0 19
+               C-7 16 -15 10 -15 -1V-12Z'
+            fill='currentColor' opacity='.10'/>
+      <g class='rt-icon'>
+        <path d='M0 -18L15 -12V-1C15 10 7 16 0 19
+                 C-7 16 -15 10 -15 -1V-12Z'/>
+        <path d='M-7 0L-2 5L8 -6' stroke-width='2.6'/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================================
+       01 · 按段让出
+       ================================ -->
+  <g transform='translate(40 136)'>
+    <rect class='rt-panel' width='560' height='412' rx='20'/>
+
+    <!-- 分支图标 -->
+    <g class='rt-teal' transform='translate(24 20)' aria-hidden='true'>
+      <rect width='36' height='36' rx='10' opacity='.11'/>
+      <g class='rt-icon'>
+        <circle cx='11' cy='11' r='3'/>
+        <circle cx='11' cy='25' r='3'/>
+        <circle cx='25' cy='11' r='3'/>
+        <path d='M11 14V22M11 21C11 16 25 20 25 14'/>
+      </g>
+    </g>
+
+    <text x='74' y='45' class='rt-section'>1 · 装配时按段让出</text>
+
+    <text x='24' y='87'>装配时每段读同名服务键：<tspan class='rt-teal rt-bold'>读得到 →</tspan> 整段不接线并打一条</text>
+
+    <!-- 日志区域 -->
+    <rect x='24' y='102' width='512' height='42' rx='9' class='rt-code-bg'/>
+    <text x='38' y='128' class='rt-mono' font-size='14.5'>[sentinel] &lt;seg&gt; yields to a coexisting plugin &lt;pkg&gt;；</text>
+
+    <text x='24' y='170'><tspan class='rt-teal rt-mono' font-size='15.5'>state.yielded</tspan> 实时反映让出。</text>
+
+    <text x='24' y='204'><tspan class='rt-teal rt-bold'>读不到 →</tspan> 那一段自己干活。</text>
+
+    <path class='rt-line' d='M24 230H536'/>
+
+    <text x='24' y='266'>只装了 <tspan class='rt-mono rt-heading' font-size='15.5'>dsh-quality-gate</tspan> 时，gate 让出，</text>
+    <text x='24' y='294'>守卫、中断恢复、经验照常。</text>
+
+    <!-- 动态重算提示 -->
+    <rect x='24' y='318' width='512' height='74' rx='12'
+          class='rt-teal' opacity='.085'/>
+
+    <g transform='translate(50 355)' class='rt-teal' aria-hidden='true'>
+      <path class='rt-icon' d='M8 -3A8.5 8.5 0 0 0 -7 -5
+                              M8 -9V-3H2
+                              M-8 3A8.5 8.5 0 0 0 7 5
+                              M-8 9V3H-2'/>
+    </g>
+
+    <text x='76' y='347'>这是装配时的一次判定：被让出的段恢复运转</text>
+    <text x='76' y='373'>需要重新装配（<tspan class='rt-teal rt-bold'>重启或重载条目</tspan>）。</text>
+  </g>
+
+  <!-- ================================
+       02 · 迁移
+       ================================ -->
+  <g transform='translate(620 136)'>
+    <rect class='rt-panel' width='620' height='196' rx='20'/>
+
+    <!-- 双向迁移图标 -->
+    <g class='rt-blue' transform='translate(24 20)' aria-hidden='true'>
+      <rect width='36' height='36' rx='10' opacity='.11'/>
+      <g class='rt-icon'>
+        <path d='M8 13H28M22 7L28 13L22 19'/>
+        <path d='M28 23H8M14 17L8 23L14 29'/>
+      </g>
+    </g>
+
+    <text x='74' y='45' class='rt-section'>2 · 迁移：先装后卸</text>
+
+    <text x='24' y='87'><tspan class='rt-blue rt-bold'>先装</tspan> <tspan class='rt-mono rt-heading' font-size='15.5'>dsh-sentinel</tspan>，确认四段都在干活。</text>
+    <text x='24' y='114'><tspan class='rt-blue rt-bold'>再从</tspan> profile 移除那四个同能力插件。</text>
+    <text x='24' y='141'>反过来做，两边各自留着一份设置，卡片计数却来自仍在册的那个。</text>
+    <text x='24' y='168' class='rt-heading' font-size='16'>本包不会替你卸载任何东西。</text>
+  </g>
+
+  <!-- ================================
+       03 · 旧包退役
+       ================================ -->
+  <g transform='translate(620 352)'>
+    <rect class='rt-panel' width='620' height='196' rx='20'/>
+
+    <!-- 归档图标 -->
+    <g class='rt-purple' transform='translate(24 20)' aria-hidden='true'>
+      <rect width='36' height='36' rx='10' opacity='.11'/>
+      <g class='rt-icon'>
+        <rect x='7' y='8' width='22' height='6' rx='2'/>
+        <path d='M9 14V26Q9 28 11 28H25Q27 28 27 26V14'/>
+        <path d='M15 19H21'/>
+      </g>
+    </g>
+
+    <text x='74' y='45' class='rt-section'>3 · 退役：先发布，后 deprecate</text>
+
+    <text x='24' y='87'>退役不在安装步骤里，也不由本包执行。</text>
+    <text x='24' y='114'>发布之后，<tspan class='rt-purple rt-bold'>维护者</tspan>对每个已发布版本跑一次 deprecate（见下方四条命令）。</text>
+    <text x='24' y='141'>deprecate 只影响安装与 npm view 的输出，不改已装 profile 里的产物；</text>
+    <text x='24' y='168'>对还没上 registry 的版本执行<tspan class='rt-purple rt-bold'>会失败。</tspan></text>
+  </g>
+
+  <!-- ================================
+       维护者命令
+       ================================ -->
+  <g transform='translate(40 568)'>
+    <rect class='rt-panel' width='1200' height='264' rx='20'/>
+
+    <!-- 终端图标 -->
+    <g class='rt-purple' transform='translate(24 20)' aria-hidden='true'>
+      <rect width='36' height='36' rx='10' opacity='.11'/>
+      <g class='rt-icon'>
+        <path d='M9 11L16 18L9 25'/>
+        <path d='M19 25H28'/>
+      </g>
+    </g>
+
+    <text x='74' y='45' class='rt-section'>四条 deprecate 命令<tspan class='rt-purple' font-size='16' font-weight='600'>（仅维护者执行）</tspan></text>
+
+    <!-- 代码面板 -->
+    <rect x='24' y='72' width='1152' height='172' rx='12' class='rt-code-bg'/>
+    <path class='rt-line' d='M42 115H1158M42 158H1158M42 201H1158'/>
+
+    <g class='rt-mono' font-size='16'>
+      <text x='42' y='99'><tspan class='rt-purple rt-bold'>npm deprecate</tspan> @jayyuen66/dsh-danger-guard@0.1.27 <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+      <text x='42' y='142'><tspan class='rt-purple rt-bold'>npm deprecate</tspan> @jayyuen66/dsh-quality-gate@0.1.18 <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+      <text x='42' y='185'><tspan class='rt-purple rt-bold'>npm deprecate</tspan> @jayyuen66/dsh-session-rescue@0.1.22 <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+      <text x='42' y='228'><tspan class='rt-purple rt-bold'>npm deprecate</tspan> @jayyuen66/dsh-lesson-loop@0.1.21 <tspan class='rt-teal'>"Merged into @jayyuen66/dsh-sentinel. Install that instead."</tspan></text>
+    </g>
+  </g>
+
+  <!-- ================================
+       装配面 · 模块说明表格
+       ================================ -->
+  <g transform='translate(40 852)'>
+    <rect class='rt-panel' width='1200' height='216' rx='20'/>
+
+    <!-- 图层图标 -->
+    <g class='rt-teal' transform='translate(24 20)' aria-hidden='true'>
+      <rect width='36' height='36' rx='10' opacity='.11'/>
+      <g class='rt-icon'>
+        <path d='M18 7L29 13L18 19L7 13Z'/>
+        <path d='M7 18L18 24L29 18'/>
+        <path d='M7 23L18 29L29 23'/>
+      </g>
+    </g>
+
+    <text x='74' y='45' class='rt-section'>装配面：补丁插入的三行</text>
+
+    <!-- 表格分隔线 -->
+    <path class='rt-line' d='M1 72H1199M1 120H1199M1 168H1199M324 72V215'/>
+
+    <!-- 第一行 -->
+    <text x='24' y='102' class='rt-mono rt-teal rt-bold'>sentinel-settings</text>
+    <text x='350' y='102'>持严格 schema；它的 Config 就是设置行的 config: 块</text>
+
+    <!-- 第二行 -->
+    <text x='24' y='150' class='rt-mono rt-teal rt-bold'>sentinel</text>
+    <text x='350' y='150'>运行条目，不持有自己的 Config</text>
+
+    <!-- 第三行 -->
+    <text x='24' y='198' class='rt-mono rt-teal rt-bold'>@jayyuen66/dsh-plugin-shared</text>
+    <text x='350' y='198'>固定 id，<tspan class='rt-heading'>必须保持开启</tspan>；停用后重载页面，设置卡不激活并报 <tspan class='rt-mono rt-purple' font-size='15.5'>missed the module table</tspan></text>
+  </g>
+</svg>

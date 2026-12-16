@@ -1,0 +1,1181 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     id="ky40"
+     data-theme="auto"
+     width="1200"
+     height="2400"
+     viewBox="0 0 1200 2400"
+     preserveAspectRatio="xMidYMid meet"
+     style="display:block;max-width:100%;height:auto"
+     role="img"
+     aria-labelledby="ky-title ky-desc"
+     xml:lang="en">
+
+  <title id="ky-title">The forty settings keys: default, segment, and whether it is a deployment value</title>
+  <desc id="ky-desc">Five of the forty are deployment values — the rest are form knobs in their own section; each submits only its own whitelist through the sentinel-settings namespace.</desc>
+
+  <defs>
+    <style>
+      /* ==========================================
+         01 · Typography
+         ========================================== */
+
+      #ky40 {
+        font-family: Inter, -apple-system, BlinkMacSystemFont,
+                     'Segoe UI', 'Helvetica Neue', Arial,
+                     'Liberation Sans', 'DejaVu Sans', sans-serif;
+        font-size: 16px;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        text-rendering: geometricPrecision;
+      }
+
+      #ky40 .hero {
+        font-size: 38px;
+        font-weight: 750;
+        letter-spacing: -1.1px;
+      }
+
+      #ky40 .subtitle {
+        font-size: 16.5px;
+        letter-spacing: -.1px;
+      }
+
+      #ky40 .section {
+        font-size: 23px;
+        font-weight: 700;
+        letter-spacing: -.45px;
+      }
+
+      #ky40 .count {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+        fill: currentColor;
+      }
+
+      #ky40 .k,
+      #ky40 .v,
+      #ky40 .code {
+        font-family: 'SFMono-Regular', Consolas,
+                     'Liberation Mono', Menlo,
+                     'DejaVu Sans Mono', 'Courier New', monospace;
+        font-variant-ligatures: none;
+        font-weight: 600;
+      }
+
+      #ky40 .k {
+        font-size: 15.5px;
+      }
+
+      #ky40 .v {
+        font-size: 15.5px;
+        fill: currentColor;
+      }
+
+      #ky40 .n,
+      #ky40 .yes {
+        font-size: 14.5px;
+        text-anchor: middle;
+      }
+
+      #ky40 .n {
+        font-weight: 500;
+      }
+
+      #ky40 .yes {
+        font-weight: 700;
+        fill: currentColor;
+      }
+
+      #ky40 .accent {
+        fill: currentColor;
+      }
+
+      #ky40 .column-title {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: .15px;
+      }
+
+      #ky40 .foot-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -.25px;
+      }
+
+      #ky40 .foot-body {
+        font-size: 15.5px;
+        font-weight: 400;
+      }
+
+      #ky40 .foot-body .code {
+        font-size: 15px;
+      }
+
+      /* ==========================================
+         02 · Common graphics
+         ========================================== */
+
+      #ky40 .icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      #ky40 .rail {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 5;
+        stroke-dasharray: 6 4;
+      }
+
+      #ky40 .card {
+        stroke: #8196b0;
+        stroke-opacity: .27;
+        stroke-width: 1;
+      }
+
+      #ky40 .divider {
+        fill: none;
+        stroke: #8094ae;
+        stroke-width: 1;
+        stroke-opacity: .30;
+      }
+
+      #ky40 .foot-divider {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1;
+        stroke-opacity: .14;
+      }
+
+      /* ==========================================
+         03 · Light theme
+         ========================================== */
+
+      #ky40 {
+        fill: #35455c;
+      }
+
+      #ky40 .paper {
+        fill: #f2f5fa;
+      }
+
+      #ky40 .card {
+        fill: #ffffff;
+      }
+
+      #ky40 .ink,
+      #ky40 .k {
+        fill: #15243b;
+      }
+
+      #ky40 .muted,
+      #ky40 .n {
+        fill: #53657e;
+      }
+
+      #ky40 .guard {
+        color: #205bc4;
+      }
+
+      #ky40 .gate {
+        color: #7042bd;
+      }
+
+      #ky40 .rescue {
+        color: #ad365e;
+      }
+
+      #ky40 .lessons {
+        color: #007363;
+      }
+
+      #ky40 .hot {
+        color: #914c06;
+      }
+
+      /* ==========================================
+         04 · Automatic dark theme
+         ========================================== */
+
+      @media (prefers-color-scheme: dark) {
+        #ky40[data-theme='auto'] {
+          fill: #d0dbea;
+        }
+
+        #ky40[data-theme='auto'] .paper {
+          fill: #0b111c;
+        }
+
+        #ky40[data-theme='auto'] .card {
+          fill: #141e2e;
+        }
+
+        #ky40[data-theme='auto'] .ink,
+        #ky40[data-theme='auto'] .k {
+          fill: #f0f5ff;
+        }
+
+        #ky40[data-theme='auto'] .muted,
+        #ky40[data-theme='auto'] .n {
+          fill: #a8b9d0;
+        }
+
+        #ky40[data-theme='auto'] .guard {
+          color: #89b8ff;
+        }
+
+        #ky40[data-theme='auto'] .gate {
+          color: #c7a7ff;
+        }
+
+        #ky40[data-theme='auto'] .rescue {
+          color: #ff9bb8;
+        }
+
+        #ky40[data-theme='auto'] .lessons {
+          color: #65ddbf;
+        }
+
+        #ky40[data-theme='auto'] .hot {
+          color: #ffc474;
+        }
+      }
+
+      /* ==========================================
+         05 · Manual dark theme
+         ========================================== */
+
+      #ky40[data-theme='dark'] {
+        fill: #d0dbea;
+      }
+
+      #ky40[data-theme='dark'] .paper {
+        fill: #0b111c;
+      }
+
+      #ky40[data-theme='dark'] .card {
+        fill: #141e2e;
+      }
+
+      #ky40[data-theme='dark'] .ink,
+      #ky40[data-theme='dark'] .k {
+        fill: #f0f5ff;
+      }
+
+      #ky40[data-theme='dark'] .muted,
+      #ky40[data-theme='dark'] .n {
+        fill: #a8b9d0;
+      }
+
+      #ky40[data-theme='dark'] .guard {
+        color: #89b8ff;
+      }
+
+      #ky40[data-theme='dark'] .gate {
+        color: #c7a7ff;
+      }
+
+      #ky40[data-theme='dark'] .rescue {
+        color: #ff9bb8;
+      }
+
+      #ky40[data-theme='dark'] .lessons {
+        color: #65ddbf;
+      }
+
+      #ky40[data-theme='dark'] .hot {
+        color: #ffc474;
+      }
+    </style>
+
+    <!-- ==========================================
+         06 · Reusable icons
+         ========================================== -->
+
+    <g id="ky-shield">
+      <path d="M12 2 21 6v5c0 5-3.5 8.5-9 11-5.5-2.5-9-6-9-11V6Z"/>
+      <path d="m8 12 3 3 5-6"/>
+    </g>
+
+    <g id="ky-door">
+      <path d="M10 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-9"/>
+      <path d="M3 12h12m-5-5 5 5-5 5"/>
+    </g>
+
+    <g id="ky-buoy">
+      <circle cx="12" cy="12" r="9.5"/>
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M5.3 5.3 9.2 9.2
+               M18.7 5.3 14.8 9.2
+               M5.3 18.7 9.2 14.8
+               M18.7 18.7 14.8 14.8"/>
+    </g>
+
+    <g id="ky-book">
+      <path d="M12 6C9 4 6 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2Z"/>
+      <path d="M12 6v15"/>
+    </g>
+
+    <g id="ky-lock"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="1.65"
+       stroke-linejoin="round"
+       stroke-linecap="round">
+      <rect x="2.5" y="7" width="11" height="8" rx="2"/>
+      <path d="M5 7V5a3 3 0 0 1 6 0v2M8 10v2"/>
+    </g>
+
+    <path id="ky-braces"
+          d="M9 2H7a2 2 0 0 0-2 2v5
+             a3 3 0 0 1-3 3
+             a3 3 0 0 1 3 3v5
+             a2 2 0 0 0 2 2h2
+             M15 2h2a2 2 0 0 1 2 2v5
+             a3 3 0 0 0 3 3
+             a3 3 0 0 0-3 3v5
+             a2 2 0 0 1-2 2h-2"/>
+
+    <!-- ==========================================
+         07 · Key distribution visualization
+         ========================================== -->
+
+    <path id="ky-one"
+          fill="currentColor"
+          fill-rule="evenodd"
+          d="M4 0h8a4 4 0 0 1 4 4v8
+             a4 4 0 0 1-4 4H4
+             a4 4 0 0 1-4-4V4
+             a4 4 0 0 1 4-4Z
+             M5 10.5h6V12H5Z"/>
+
+    <g id="ky-two">
+      <use xlink:href="#ky-one"/>
+      <use xlink:href="#ky-one" x="20"/>
+    </g>
+
+    <g id="ky-four">
+      <use xlink:href="#ky-two"/>
+      <use xlink:href="#ky-two" x="40"/>
+    </g>
+
+    <g id="ky-eight">
+      <use xlink:href="#ky-four"/>
+      <use xlink:href="#ky-four" x="80"/>
+    </g>
+
+    <g id="ky-locked">
+      <rect width="16"
+            height="16"
+            rx="4"
+            fill="currentColor"
+            fill-opacity=".16"/>
+      <use xlink:href="#ky-lock"
+           transform="translate(1 1) scale(.875)"/>
+    </g>
+
+    <!-- ==========================================
+         08 · Shared table header
+
+         Card width       : 1136
+         Key start        :   24
+         Default start    :  304
+         Deploy center    :  450
+         Description start:  516
+         Right padding    :   24
+         Description width:  596
+         ========================================== -->
+
+    <g id="ky-head">
+
+      <!-- Section icon background -->
+      <rect x="20"
+            y="11"
+            width="38"
+            height="38"
+            rx="11"
+            fill="currentColor"
+            fill-opacity=".115"/>
+
+      <!-- Forty position ticks -->
+      <path d="M716 30h400"
+            fill="none"
+            stroke="#8497b0"
+            stroke-opacity=".26"
+            stroke-width="5"
+            stroke-dasharray="6 4"/>
+
+      <!-- Column background -->
+      <rect x="1"
+            y="60"
+            width="1134"
+            height="36"
+            fill="currentColor"
+            fill-opacity=".075"/>
+
+      <!-- Horizontal separators -->
+      <path d="M1 60.5H1135M1 95.5H1135"
+            stroke="currentColor"
+            stroke-opacity=".10"
+            fill="none"/>
+
+      <!-- Vertical separators -->
+      <path d="M288.5 69v18
+               M400.5 69v18
+               M500.5 69v18"
+            stroke="currentColor"
+            stroke-opacity=".22"
+            fill="none"/>
+
+      <g class="column-title">
+        <text x="24" y="83">key</text>
+        <text x="304" y="83">default</text>
+        <text x="450" y="83" text-anchor="middle">deploy</text>
+        <text x="516" y="83">what it does (range where bounded)</text>
+      </g>
+    </g>
+
+    <!-- ==========================================
+         09 · Shared table row backgrounds
+         ========================================== -->
+
+    <!-- Normal row: 36px -->
+    <rect id="ky-alt"
+          x="8"
+          width="1120"
+          height="36"
+          rx="6"
+          fill="#8097b5"
+          fill-opacity=".075"/>
+
+    <!-- Multiline row: 56px -->
+    <rect id="ky-alt-double"
+          x="8"
+          width="1120"
+          height="56"
+          rx="6"
+          fill="#8097b5"
+          fill-opacity=".075"/>
+
+    <!-- Deployment value row: 36px -->
+    <g id="ky-deploy">
+
+      <rect x="8"
+            y="1"
+            width="1120"
+            height="34"
+            rx="7"
+            fill="currentColor"
+            fill-opacity=".09"/>
+
+      <rect x="8"
+            y="6"
+            width="4"
+            height="24"
+            rx="2"
+            fill="currentColor"
+            fill-opacity=".85"/>
+
+      <rect x="414"
+            y="5"
+            width="72"
+            height="26"
+            rx="13"
+            fill="currentColor"
+            fill-opacity=".15"/>
+
+      <use xlink:href="#ky-lock" x="425" y="10"/>
+
+    </g>
+
+  </defs>
+
+  <!-- ============================================
+       Canvas
+       Fixed size: 1200 × 2400
+       ============================================ -->
+
+  <rect class="paper"
+        width="1200"
+        height="2400"/>
+
+  <!-- ============================================
+       01 · Header
+       Allocated area: y = 0 to 164
+       ============================================ -->
+
+  <g id="ky-header">
+
+    <!-- Settings icon -->
+    <g transform="translate(32 20)" aria-hidden="true">
+
+      <rect width="48"
+            height="48"
+            rx="14"
+            fill="#315ed0"/>
+
+      <g fill="none"
+         stroke="#ffffff"
+         stroke-width="2.3"
+         stroke-linecap="round">
+
+        <path d="M11 14h26M11 24h26M11 34h26"/>
+
+        <g fill="#315ed0">
+          <circle cx="19" cy="14" r="3.4"/>
+          <circle cx="29" cy="24" r="3.4"/>
+          <circle cx="20" cy="34" r="3.4"/>
+        </g>
+
+      </g>
+    </g>
+
+    <!-- Main title -->
+    <text class="hero ink" x="96" y="57">Settings keys: <tspan font-weight="500">what each one is</tspan></text>
+
+    <!-- Subtitle: explicit three-line layout -->
+    <text class="subtitle muted">
+      <tspan x="32" y="92"><tspan class="ink" font-weight="700">four segments, forty keys;</tspan> a deployment value is read from the <tspan class="code ink">config:</tspan> block,</tspan>
+      <tspan x="32" y="114">shown read-only, never in a form whitelist — hot-reloaded;</tspan>
+      <tspan x="32" y="136">out-of-range warnings fall back to the built-in default</tspan>
+    </text>
+
+    <!-- Divider between title and distribution -->
+    <path class="divider" d="M784 22V140"/>
+
+    <!-- Distribution: 3 + 7 + 14 + 16 = 40 -->
+    <g aria-hidden="true">
+
+      <!-- Guard: 3 -->
+      <g class="guard" transform="translate(812 24)">
+        <use xlink:href="#ky-shield" class="icon"/>
+        <use xlink:href="#ky-two" x="40" y="4"/>
+        <use xlink:href="#ky-one" x="80" y="4"/>
+      </g>
+
+      <!-- Gate: 5 regular + 2 deployment -->
+      <g class="gate" transform="translate(812 54)">
+        <use xlink:href="#ky-door" class="icon"/>
+        <use xlink:href="#ky-four" x="40" y="4"/>
+        <use xlink:href="#ky-one" x="120" y="4"/>
+
+        <g class="hot">
+          <use xlink:href="#ky-locked" x="140" y="4"/>
+          <use xlink:href="#ky-locked" x="160" y="4"/>
+        </g>
+      </g>
+
+      <!-- Rescue: 14 -->
+      <g class="rescue" transform="translate(812 84)">
+        <use xlink:href="#ky-buoy" class="icon"/>
+        <use xlink:href="#ky-eight" x="40" y="4"/>
+        <use xlink:href="#ky-four" x="200" y="4"/>
+        <use xlink:href="#ky-two" x="280" y="4"/>
+      </g>
+
+      <!-- Lessons: 13 regular + 3 deployment -->
+      <g class="lessons" transform="translate(812 114)">
+        <use xlink:href="#ky-book" class="icon"/>
+        <use xlink:href="#ky-eight" x="40" y="4"/>
+        <use xlink:href="#ky-four" x="200" y="4"/>
+        <use xlink:href="#ky-one" x="280" y="4"/>
+
+        <g class="hot">
+          <use xlink:href="#ky-locked" x="300" y="4"/>
+          <use xlink:href="#ky-locked" x="320" y="4"/>
+          <use xlink:href="#ky-locked" x="340" y="4"/>
+        </g>
+      </g>
+
+    </g>
+
+  </g>
+
+  <!-- ============================================
+       02 · GUARD · 3 keys
+       Position: y = 164 to 380
+       Height: 96 + 3 × 36 + 12 = 216
+       ============================================ -->
+
+  <g id="ky-guard"
+     class="guard"
+     transform="translate(32 164)">
+
+    <rect class="card"
+          width="1136"
+          height="216"
+          rx="18"/>
+
+    <use xlink:href="#ky-head" class="muted"/>
+    <use xlink:href="#ky-shield" class="icon" x="27" y="18"/>
+
+    <path class="rail"
+          d="M716 30h30"
+          aria-hidden="true"/>
+
+    <text class="section ink" x="72" y="38">Guard <tspan class="count">(3)</tspan></text>
+
+    <!-- Alternating background -->
+    <use xlink:href="#ky-alt" y="132"/>
+
+    <!-- Row 01 -->
+    <text y="120">
+      <tspan class="k" x="24">guardEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">master switch; off means every command passes</tspan>
+    </text>
+
+    <!-- Row 02 -->
+    <text y="156">
+      <tspan class="k" x="24">guardJudgeStats</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">whether judging cost is sampled; off changes no verdict</tspan>
+    </text>
+
+    <!-- Row 03 -->
+    <text y="192">
+      <tspan class="k" x="24">guardExtraSecretPatterns</tspan>
+      <tspan class="v" x="304">[]</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">extra secret and credential regex sources, unioned with built-ins</tspan>
+    </text>
+
+  </g>
+
+  <!-- ============================================
+       03 · GATE · 7 keys
+       Position: y = 400 to 800
+       Height: 96 + 5 × 36 + 2 × 56 + 12 = 400
+       ============================================ -->
+
+  <g id="ky-gate"
+     class="gate"
+     transform="translate(32 400)">
+
+    <rect class="card"
+          width="1136"
+          height="400"
+          rx="18"/>
+
+    <use xlink:href="#ky-head" class="muted"/>
+    <use xlink:href="#ky-door" class="icon" x="27" y="18"/>
+
+    <path class="rail"
+          d="M746 30h70"
+          aria-hidden="true"/>
+
+    <text class="section ink" x="72" y="38">Gate <tspan class="count">(7)</tspan></text>
+
+    <!-- Alternating backgrounds -->
+    <use xlink:href="#ky-alt" y="132"/>
+    <use xlink:href="#ky-alt-double" y="224"/>
+
+    <!-- Row 01 -->
+    <text y="120">
+      <tspan class="k" x="24">gateEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">master switch for the turn-end gate</tspan>
+    </text>
+
+    <!-- Row 02 -->
+    <text y="156">
+      <tspan class="k" x="24">gateMaxInjectsPerTurn</tspan>
+      <tspan class="v" x="304">2</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">repair chains reopened per turn; 1..5; a passing batch clears it</tspan>
+    </text>
+
+    <!-- Row 03: multiline description -->
+    <text y="202">
+      <tspan class="k" x="24">gateBudgetMs</tspan>
+      <tspan class="v" x="304">300000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516" y="192">one budget pool per batch;</tspan>
+      <tspan x="516" y="212">each same-turn retry takes a fresh one; 10000..600000 ms</tspan>
+    </text>
+
+    <!-- Row 04: multiline description -->
+    <text y="258">
+      <tspan class="k" x="24">gatePnpmScripts</tspan>
+      <tspan class="v" x="304">&quot;&quot;</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516" y="248">comma-separated pnpm scripts;</tspan>
+      <tspan x="516" y="268">only names existing in the same root package.json scripts</tspan>
+    </text>
+
+    <!-- Row 05 -->
+    <text y="304">
+      <tspan class="k" x="24">gateSecurityAudit</tspan>
+      <tspan class="v" x="304">false</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">also appends supply-chain audit commands (possibly several)</tspan>
+    </text>
+
+    <!-- Deployment values -->
+    <g class="hot">
+
+      <use xlink:href="#ky-deploy" y="316"/>
+      <use xlink:href="#ky-deploy" y="352"/>
+
+      <!-- Row 06 -->
+      <text y="340">
+        <tspan class="k" x="24">maxRootDepth</tspan>
+        <tspan class="v" x="304">10</tspan>
+        <tspan class="yes" x="460">yes</tspan>
+        <tspan x="516">levels up from cwd to look for a project root; 0 = do not walk up</tspan>
+      </text>
+
+      <!-- Row 07 -->
+      <text y="376">
+        <tspan class="k" x="24">gateStdoutMaxBytes</tspan>
+        <tspan class="v" x="304">65536</tspan>
+        <tspan class="yes" x="460">yes</tspan>
+        <tspan x="516">captured output byte cap; tail kept beyond it; 4096..1048576</tspan>
+      </text>
+
+    </g>
+
+  </g>
+
+  <!-- ============================================
+       04 · RESCUE · 14 keys
+       Position: y = 820 to 1432
+       Height: 96 + 14 × 36 + 12 = 612
+       ============================================ -->
+
+  <g id="ky-rescue"
+     class="rescue"
+     transform="translate(32 820)">
+
+    <rect class="card"
+          width="1136"
+          height="612"
+          rx="18"/>
+
+    <use xlink:href="#ky-head" class="muted"/>
+    <use xlink:href="#ky-buoy" class="icon" x="27" y="18"/>
+
+    <path class="rail"
+          d="M816 30h140"
+          aria-hidden="true"/>
+
+    <text class="section ink" x="72" y="38">Rescue <tspan class="count">(14)</tspan></text>
+
+    <!-- Alternating backgrounds -->
+    <use xlink:href="#ky-alt" y="132"/>
+    <use xlink:href="#ky-alt" y="204"/>
+    <use xlink:href="#ky-alt" y="276"/>
+    <use xlink:href="#ky-alt" y="348"/>
+    <use xlink:href="#ky-alt" y="420"/>
+    <use xlink:href="#ky-alt" y="492"/>
+    <use xlink:href="#ky-alt" y="564"/>
+
+    <!-- Row 01 -->
+    <text y="120">
+      <tspan class="k" x="24">rescueEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">master rescue switch</tspan>
+    </text>
+
+    <!-- Row 02 -->
+    <text y="156">
+      <tspan class="k" x="24">rescueProviderExcludes</tspan>
+      <tspan class="v" x="304">[]</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">providers excluded from rescue</tspan>
+    </text>
+
+    <!-- Row 03 -->
+    <text y="192">
+      <tspan class="k" x="24">rescueResumeDelayMs</tspan>
+      <tspan class="v" x="304">10000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">delay before the first resume; 1000..300000 ms</tspan>
+    </text>
+
+    <!-- Row 04 -->
+    <text y="228">
+      <tspan class="k" x="24">rescueResumeCooldownMs</tspan>
+      <tspan class="v" x="304">120000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">cooldown between resumes; 5000..3600000 ms</tspan>
+    </text>
+
+    <!-- Row 05 -->
+    <text y="264">
+      <tspan class="k" x="24">rescueMaxResumes</tspan>
+      <tspan class="v" x="304">3</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">resume cap per session; 0..20</tspan>
+    </text>
+
+    <!-- Row 06 -->
+    <text y="300">
+      <tspan class="k" x="24">rescueChainResumeDelayMs</tspan>
+      <tspan class="v" x="304">60000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">chain backoff: max(base delay, this), skips cooldown; 1000..300000 ms</tspan>
+    </text>
+
+    <!-- Row 07 -->
+    <text y="336">
+      <tspan class="k" x="24">rescueContinueDelayMs</tspan>
+      <tspan class="v" x="304">3000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">delay before continuing output; 500..300000 ms</tspan>
+    </text>
+
+    <!-- Row 08 -->
+    <text y="372">
+      <tspan class="k" x="24">rescueContinueCooldownMs</tspan>
+      <tspan class="v" x="304">60000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">cooldown between continues; 5000..3600000 ms</tspan>
+    </text>
+
+    <!-- Row 09 -->
+    <text y="408">
+      <tspan class="k" x="24">rescueMaxContinues</tspan>
+      <tspan class="v" x="304">3</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">continue cap per session; 0..20</tspan>
+    </text>
+
+    <!-- Row 10 -->
+    <text y="444">
+      <tspan class="k" x="24">rescueResumeOnOpenTodos</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">whether open todos also count as rescuable</tspan>
+    </text>
+
+    <!-- Row 11 -->
+    <text y="480">
+      <tspan class="k" x="24">rescueUnfinishedDelayMs</tspan>
+      <tspan class="v" x="304">5000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">delay before the unfinished-todo resume injection; 1000..300000 ms</tspan>
+    </text>
+
+    <!-- Row 12 -->
+    <text y="516">
+      <tspan class="k" x="24">rescueUnfinishedCooldownMs</tspan>
+      <tspan class="v" x="304">120000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">cooldown between unfinished-todo resume injections; 5000..3600000 ms</tspan>
+    </text>
+
+    <!-- Row 13 -->
+    <text y="552">
+      <tspan class="k" x="24">rescueMaxUnfinished</tspan>
+      <tspan class="v" x="304">2</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">unfinished-todo resume injections per session; 0..20</tspan>
+    </text>
+
+    <!-- Row 14 -->
+    <text y="588">
+      <tspan class="k" x="24">rescueUnfinishedSteerMode</tspan>
+      <tspan class="v" x="304">false</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">deliver the todo list with steer instead of followup</tspan>
+    </text>
+
+  </g>
+
+  <!-- ============================================
+       05 · LESSONS · 16 keys
+       Position: y = 1452 to 2156
+       Height: 96 + 15 × 36 + 56 + 12 = 704
+       ============================================ -->
+
+  <g id="ky-lessons"
+     class="lessons"
+     transform="translate(32 1452)">
+
+    <rect class="card"
+          width="1136"
+          height="704"
+          rx="18"/>
+
+    <use xlink:href="#ky-head" class="muted"/>
+    <use xlink:href="#ky-book" class="icon" x="27" y="18"/>
+
+    <path class="rail"
+          d="M956 30h160"
+          aria-hidden="true"/>
+
+    <text class="section ink" x="72" y="38">Lessons <tspan class="count">(16)</tspan></text>
+
+    <!-- Alternating backgrounds -->
+    <use xlink:href="#ky-alt" y="132"/>
+    <use xlink:href="#ky-alt-double" y="204"/>
+    <use xlink:href="#ky-alt" y="296"/>
+    <use xlink:href="#ky-alt" y="368"/>
+    <use xlink:href="#ky-alt" y="440"/>
+    <use xlink:href="#ky-alt" y="512"/>
+
+    <!-- Row 01 -->
+    <text y="120">
+      <tspan class="k" x="24">lessonsEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">master switch for the lessons loop</tspan>
+    </text>
+
+    <!-- Row 02 -->
+    <text y="156">
+      <tspan class="k" x="24">lessonsReportEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">recognise lessons in a turn and write them to disk</tspan>
+    </text>
+
+    <!-- Row 03 -->
+    <text y="192">
+      <tspan class="k" x="24">lessonsInjectEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">inject confirmed rules at the first step of each turn</tspan>
+    </text>
+
+    <!-- Row 04: multiline description -->
+    <text y="238">
+      <tspan class="k" x="24">lessonsSectionEnabled</tspan>
+      <tspan class="v" x="304">true</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516" y="228">standing prompt section carries the lesson-loop introduction;</tspan>
+      <tspan x="516" y="248">off changes neither capture nor rule injection</tspan>
+    </text>
+
+    <!-- Row 05 -->
+    <text y="284">
+      <tspan class="k" x="24">lessonsPromoteThreshold</tspan>
+      <tspan class="v" x="304">3</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">confirmations before a pattern becomes a candidate; 1..20</tspan>
+    </text>
+
+    <!-- Row 06 -->
+    <text y="320">
+      <tspan class="k" x="24">lessonsDemoteThreshold</tspan>
+      <tspan class="v" x="304">3</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">violations for demotion (also needs min evidence and ratio); 1..50</tspan>
+    </text>
+
+    <!-- Row 07 -->
+    <text y="356">
+      <tspan class="k" x="24">lessonsDemoteMinSamples</tspan>
+      <tspan class="v" x="304">5</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">minimum evidence (violation + suppressed) before demotion; 1..100</tspan>
+    </text>
+
+    <!-- Row 08 -->
+    <text y="392">
+      <tspan class="k" x="24">lessonsDemoteRatio</tspan>
+      <tspan class="v" x="304">0.5</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">violation ratio needed for demotion; 0.05..1, step 0.05</tspan>
+    </text>
+
+    <!-- Row 09 -->
+    <text y="428">
+      <tspan class="k" x="24">lessonsDecayDays</tspan>
+      <tspan class="v" x="304">30</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">days without a clean hit before re-evaluating; 1..365</tspan>
+    </text>
+
+    <!-- Row 10 -->
+    <text y="464">
+      <tspan class="k" x="24">lessonsReviveThreshold</tspan>
+      <tspan class="v" x="304">3</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">recurrences a rejected rule needs to return to candidate; 2..20</tspan>
+    </text>
+
+    <!-- Row 11 -->
+    <text y="500">
+      <tspan class="k" x="24">lessonsMaxLessonsBytes</tspan>
+      <tspan class="v" x="304">0</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">rule-card byte cap; evicts by status; 0 = no cap; max 1 GiB</tspan>
+    </text>
+
+    <!-- Row 12 -->
+    <text y="536">
+      <tspan class="k" x="24">lessonsMaxStatementChars</tspan>
+      <tspan class="v" x="304">4000</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">character cap on a rule statement; 1..100000</tspan>
+    </text>
+
+    <!-- Row 13 -->
+    <text y="572">
+      <tspan class="k" x="24">lessonsEvidencePageSize</tspan>
+      <tspan class="v" x="304">20</tspan>
+      <tspan class="n" x="450">no</tspan>
+      <tspan x="516">page size of the evidence timeline; 5..100</tspan>
+    </text>
+
+    <!-- Deployment values -->
+    <g class="hot">
+
+      <use xlink:href="#ky-deploy" y="584"/>
+      <use xlink:href="#ky-deploy" y="620"/>
+      <use xlink:href="#ky-deploy" y="656"/>
+
+      <!-- Row 14 -->
+      <text y="608">
+        <tspan class="k" x="24">digestTimeoutMs</tspan>
+        <tspan class="v" x="304">120000</tspan>
+        <tspan class="yes" x="460">yes</tspan>
+        <tspan x="516">wall-clock cap on one manual distillation; min 1000</tspan>
+      </text>
+
+      <!-- Row 15 -->
+      <text y="644">
+        <tspan class="k" x="24">decayIntervalMs</tspan>
+        <tspan class="v" x="304">86400000</tspan>
+        <tspan class="yes" x="460">yes</tspan>
+        <tspan x="516">interval of the decay timer; min 1000</tspan>
+      </text>
+
+      <!-- Row 16 -->
+      <text y="680">
+        <tspan class="k" x="24">maxInjectedRules</tspan>
+        <tspan class="v" x="304">50</tspan>
+        <tspan class="yes" x="460">yes</tspan>
+        <tspan x="516">rules injected per turn; 0 = no cap; max 1000</tspan>
+      </text>
+
+    </g>
+
+  </g>
+
+  <!-- ============================================
+       06 · Footer / Deployment values
+       Position: x = 32 to 580
+                 y = 2176 to 2368
+       Size: 548 × 192
+       ============================================ -->
+
+  <g id="ky-footer-deployment"
+     class="hot"
+     transform="translate(32 2176)">
+
+    <!-- Card background -->
+    <rect class="card"
+          width="548"
+          height="192"
+          rx="18"/>
+
+    <rect width="548"
+          height="192"
+          rx="18"
+          fill="currentColor"
+          fill-opacity=".065"
+          stroke="currentColor"
+          stroke-opacity=".22"/>
+
+    <!-- Icon -->
+    <rect x="20"
+          y="14"
+          width="38"
+          height="38"
+          rx="11"
+          fill="currentColor"
+          fill-opacity=".13"/>
+
+    <use xlink:href="#ky-lock"
+         transform="translate(28 21) scale(1.375)"/>
+
+    <!-- Independent title -->
+    <text class="foot-title accent"
+          x="72"
+          y="39">Deployment values</text>
+
+    <!-- First paragraph -->
+    <text class="foot-body">
+      <tspan x="24" y="72">The <tspan class="code ink">config:</tspan> block hot-reloads; out-of-range values</tspan>
+      <tspan x="24" y="94">warn and fall back to the built-in default.</tspan>
+    </text>
+
+    <!-- Paragraph separator -->
+    <path class="foot-divider" d="M24 106H524"/>
+
+    <!-- Second paragraph -->
+    <text class="foot-body">
+      <tspan x="24" y="126">They describe how much this machine can take,</tspan>
+      <tspan x="24" y="148">not one segment's policy. <tspan class="code ink">gateStdoutMaxBytes</tspan> does</tspan>
+      <tspan x="24" y="170">start with gate, but that is its name, not a stacked prefix.</tspan>
+    </text>
+
+  </g>
+
+  <!-- ============================================
+       07 · Footer / Why prefixes exist
+       Position: x = 600 to 1168
+                 y = 2176 to 2368
+       Size: 568 × 192
+       ============================================ -->
+
+  <g id="ky-footer-prefixes"
+     class="guard"
+     transform="translate(600 2176)">
+
+    <!-- Card background -->
+    <rect class="card"
+          width="568"
+          height="192"
+          rx="18"/>
+
+    <!-- Icon -->
+    <rect x="20"
+          y="14"
+          width="38"
+          height="38"
+          rx="11"
+          fill="currentColor"
+          fill-opacity=".115"/>
+
+    <use xlink:href="#ky-braces"
+         class="icon"
+         x="27"
+         y="21"/>
+
+    <!-- Independent title -->
+    <text class="foot-title ink"
+          x="72"
+          y="39">Why prefixes exist</text>
+
+    <!-- First paragraph -->
+    <text class="foot-body">
+      <tspan x="24" y="72">Every segment needs an on/off switch. Without prefixes</tspan>
+      <tspan x="24" y="94">four enabled keys could not coexist in one configuration object.</tspan>
+    </text>
+
+    <!-- Paragraph separator -->
+    <path class="foot-divider" d="M24 106H544"/>
+
+    <!-- Second paragraph -->
+    <text class="foot-body">
+      <tspan x="24" y="126">A key filed under another segment is visible on the card</tspan>
+      <tspan x="24" y="148">and never saved, because each section submits</tspan>
+      <tspan x="24" y="170">only its own whitelist.</tspan>
+    </text>
+
+  </g>
+
+</svg>

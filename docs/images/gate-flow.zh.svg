@@ -1,0 +1,621 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='gt-map'
+     data-theme='auto'
+     width='1248' height='1560'
+     viewBox='0 0 1248 1560'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='gt-title gt-desc'
+     xml:lang='zh-CN'
+     fill='#30415B' color='#3656C9'
+     style='max-width:100%;height:auto'>
+
+  <title id='gt-title'>门禁跑什么，以及它在哪里停止下结论</title>
+  <desc id='gt-desc'>回合结束门禁优先用项目自己的声明，没有声明才轮到九条语言族，另加 Bazel 与 Makefile test 入口；每条结果只折成通过、代码失败、没跑成三态，另有八条边界。失败时用 agent.steer 在同一回合续跑并重试批次。</desc>
+
+  <defs>
+    <style>
+      /* ==================== 主题配置 ==================== */
+      #gt-map {
+        color-scheme: light dark;
+
+        --gt-bg: #F4F6FB;
+        --gt-card: #FFFFFF;
+        --gt-line: #D8E0ED;
+        --gt-ink: #15213A;
+        --gt-body: #30415B;
+        --gt-muted: #536681;
+        --gt-accent: #3656C9;
+        --gt-soft: #E8EDFF;
+
+        --gt-pass: #087653;
+        --gt-fail: #B52649;
+        --gt-skip: #905108;
+        --gt-pass-bg: #EAF9F2;
+        --gt-fail-bg: #FFF1F4;
+        --gt-skip-bg: #FFF7E7;
+
+        font-family: Inter, -apple-system, BlinkMacSystemFont,
+          'Segoe UI', Arial, 'PingFang SC', 'Microsoft YaHei',
+          'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+        font-size: 17px;
+        font-weight: 400;
+        fill: var(--gt-body);
+        color: var(--gt-accent);
+        text-rendering: optimizeLegibility;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+
+      @media screen and (prefers-color-scheme: dark) {
+        #gt-map:not([data-theme='light']) {
+          --gt-bg: #0B1120;
+          --gt-card: #141F32;
+          --gt-line: #304059;
+          --gt-ink: #F1F5FF;
+          --gt-body: #D2DDEE;
+          --gt-muted: #ABBBD3;
+          --gt-accent: #A2BAFF;
+          --gt-soft: #25385D;
+          --gt-pass: #63E3B3;
+          --gt-fail: #FF99AC;
+          --gt-skip: #FFD180;
+          --gt-pass-bg: #102D2B;
+          --gt-fail-bg: #321F2D;
+          --gt-skip-bg: #302719;
+        }
+      }
+
+      #gt-map[data-theme='dark'] {
+        color-scheme: dark;
+        --gt-bg: #0B1120;
+        --gt-card: #141F32;
+        --gt-line: #304059;
+        --gt-ink: #F1F5FF;
+        --gt-body: #D2DDEE;
+        --gt-muted: #ABBBD3;
+        --gt-accent: #A2BAFF;
+        --gt-soft: #25385D;
+        --gt-pass: #63E3B3;
+        --gt-fail: #FF99AC;
+        --gt-skip: #FFD180;
+        --gt-pass-bg: #102D2B;
+        --gt-fail-bg: #321F2D;
+        --gt-skip-bg: #302719;
+      }
+
+      #gt-map[data-theme='light'] { color-scheme: light; }
+
+      /* ==================== 基础容器 ==================== */
+      .gt-bg {
+        fill: #F4F6FB;
+        fill: var(--gt-bg);
+      }
+      .gt-soft {
+        fill: #E8EDFF;
+        fill: var(--gt-soft);
+      }
+      .gt-panel {
+        fill: #FFFFFF;
+        stroke: #D8E0ED;
+        fill: var(--gt-card);
+        stroke: var(--gt-line);
+        stroke-width: 1.3;
+      }
+      .gt-rule {
+        fill: none;
+        stroke: #D8E0ED;
+        stroke: var(--gt-line);
+        stroke-width: 1.2;
+      }
+      .gt-wire {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* ==================== 文字层级 ==================== */
+      .gt-title, .gt-heading, .gt-strong, .gt-label,
+      .gt-source, .gt-language {
+        fill: #15213A;
+        fill: var(--gt-ink);
+        font-weight: 700;
+      }
+      .gt-title {
+        font-size: 41px;
+        letter-spacing: .5px;
+      }
+      .gt-heading { font-size: 25px; }
+      .gt-label { font-size: 18px; }
+      .gt-language { font-size: 17px; }
+      .gt-small { font-size: 16.5px; }
+      .gt-muted, .gt-file {
+        fill: #536681;
+        fill: var(--gt-muted);
+      }
+      .gt-accent {
+        fill: currentColor;
+        font-weight: 700;
+      }
+      .gt-source, .gt-file, .gt-code,
+      .gt-term, .gt-index {
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono',
+          'DejaVu Sans Mono', monospace;
+        font-variant-ligatures: none;
+      }
+      .gt-source { font-size: 19.5px; }
+      .gt-file {
+        font-size: 15px;
+        font-weight: 400;
+      }
+      .gt-code { font-size: 15.5px; }
+      .gt-key {
+        fill: #3656C9;
+        fill: var(--gt-accent);
+        font-weight: 700;
+      }
+      .gt-index {
+        fill: currentColor;
+        font-size: 15px;
+        font-weight: 700;
+        text-anchor: middle;
+      }
+
+      /* ==================== 三态结果 ==================== */
+      .gt-pass { color: #087653; color: var(--gt-pass); }
+      .gt-fail { color: #B52649; color: var(--gt-fail); }
+      .gt-skip { color: #905108; color: var(--gt-skip); }
+      .gt-state {
+        fill: currentColor;
+        font-size: 17px;
+        font-weight: 700;
+      }
+      .gt-term { font-size: 20px; }
+      .gt-state-card {
+        stroke: currentColor;
+        stroke-opacity: .27;
+        stroke-width: 1.3;
+      }
+      .gt-pass-card { fill: #EAF9F2; fill: var(--gt-pass-bg); }
+      .gt-fail-card { fill: #FFF1F4; fill: var(--gt-fail-bg); }
+      .gt-skip-card { fill: #FFF7E7; fill: var(--gt-skip-bg); }
+      .gt-nr {
+        fill: #905108;
+        fill: var(--gt-skip);
+        font-weight: 700;
+      }
+      .gt-defect {
+        fill: #B52649;
+        fill: var(--gt-fail);
+        font-weight: 700;
+      }
+
+      /* ==================== 图标 ==================== */
+      .gt-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .gt-cut {
+        fill: none;
+        stroke: #FFFFFF;
+        stroke: var(--gt-card);
+        stroke-width: 2.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+    </style>
+
+    <!-- 渐变与点阵装饰 -->
+    <linearGradient id='gt-brand' x1='0' y1='0' x2='1' y2='1'>
+      <stop offset='0' stop-color='#4779F5'/>
+      <stop offset='1' stop-color='#5141CD'/>
+    </linearGradient>
+
+    <linearGradient id='gt-wash' x1='0' y1='0' x2='0' y2='1'>
+      <stop offset='0' stop-color='#627FF0' stop-opacity='.085'/>
+      <stop offset='1' stop-color='#627FF0' stop-opacity='0'/>
+    </linearGradient>
+
+    <pattern id='gt-dots' width='14' height='14'
+             patternUnits='userSpaceOnUse'>
+      <circle cx='7' cy='7' r='1.15' fill='#8297C3'/>
+    </pattern>
+
+    <!-- 项目声明图标 -->
+    <rect id='gt-icon-tile' class='gt-soft'
+          x='-18' y='-18' width='36' height='36' rx='10'/>
+
+    <g id='gt-json'>
+      <use xlink:href='#gt-icon-tile'/>
+      <path class='gt-icon'
+            d='M-3-9H-5Q-7-9-7-7V-3Q-7 0-10 0Q-7 0-7 3V7Q-7 9-5 9H-3
+               M3-9H5Q7-9 7-7V-3Q7 0 10 0Q7 0 7 3V7Q7 9 5 9H3'/>
+    </g>
+
+    <g id='gt-terminal'>
+      <use xlink:href='#gt-icon-tile'/>
+      <g class='gt-icon'>
+        <rect x='-10.5' y='-8.5' width='21' height='17' rx='3'/>
+        <path d='M-6-4L-2 0-6 4M1 4H6'/>
+      </g>
+    </g>
+
+    <g id='gt-document'>
+      <use xlink:href='#gt-icon-tile'/>
+      <path class='gt-icon'
+            d='M-7-10H2L8-4V10H-7ZM2-10V-4H8M-3 0H4M-3 4H2'/>
+    </g>
+
+    <!-- 三种状态图标 -->
+    <g id='gt-check' class='gt-pass'>
+      <circle r='14' fill='currentColor'/>
+      <path class='gt-cut' d='M-6 0L-2 4 6-5'/>
+    </g>
+
+    <g id='gt-cross' class='gt-fail'>
+      <path fill='currentColor'
+            d='M-6-14H6L14-6V6L6 14H-6L-14 6V-6Z'/>
+      <path class='gt-cut'
+            d='M-4.5-4.5L4.5 4.5M4.5-4.5L-4.5 4.5'/>
+    </g>
+
+    <g id='gt-minus' class='gt-skip'>
+      <rect x='-13.5' y='-13.5' width='27' height='27'
+            rx='6' fill='currentColor'/>
+      <path class='gt-cut' d='M-5.5 0H5.5'/>
+    </g>
+
+    <!-- 可复用容器 -->
+    <rect id='gt-source-card' class='gt-panel'
+          width='372' height='104' rx='17'/>
+
+    <rect id='gt-index-bg' class='gt-soft'
+          x='68' y='-16' width='38' height='32' rx='9'/>
+
+    <path id='gt-track' class='gt-wire'
+          d='M-144-38H-104C-77-38-92 0-66 0
+             M-144 0H-35
+             M-144 38H-104C-77 38-92 0-66 0'/>
+  </defs>
+
+  <!-- ==================== 画布 ==================== -->
+  <rect class='gt-bg' width='1248' height='1560'/>
+  <rect width='1248' height='250' fill='url(#gt-wash)'/>
+
+  <!-- ==================================================
+       00 页头：副标题拆行，避开右侧装饰区域
+       ================================================== -->
+  <g id='gt-header'>
+    <text class='gt-title' x='48' y='58'>回合结束时的那道门禁</text>
+
+    <text class='gt-muted' x='49' y='92' font-size='18'>先读项目声明，没有声明才用九条语言族，另加 Bazel 与 Makefile test 入口。</text>
+    <text class='gt-accent' x='49' y='120' font-size='17.5'>没有真正跑完的检查，不记通过。</text>
+
+    <!-- 右侧声明汇聚与结果分流图 -->
+    <g transform='translate(995 75)' aria-hidden='true'>
+      <rect x='-205' y='-63' width='410' height='126'
+            rx='22' fill='url(#gt-dots)' opacity='.32'/>
+
+      <g opacity='.52'>
+        <use xlink:href='#gt-track'/>
+        <use xlink:href='#gt-track' transform='scale(-1 1)'/>
+      </g>
+
+      <g fill='currentColor'>
+        <circle cx='-66' cy='0' r='3.6'/>
+        <circle cx='66' cy='0' r='3.6'/>
+      </g>
+
+      <use xlink:href='#gt-json'
+           transform='translate(-158 -38) scale(.82)'/>
+      <use xlink:href='#gt-terminal'
+           transform='translate(-158 0) scale(.82)'/>
+      <use xlink:href='#gt-document'
+           transform='translate(-158 38) scale(.82)'/>
+
+      <rect x='-43' y='-43' width='86' height='86'
+            rx='27' fill='currentColor' opacity='.10'/>
+      <rect x='-35' y='-35' width='70' height='70'
+            rx='21' fill='url(#gt-brand)'/>
+
+      <g fill='none' stroke='#FFFFFF' stroke-width='3.1'
+         stroke-linejoin='round' stroke-linecap='round'>
+        <path d='M0-21L17-14V-2Q17 13 0 22Q-17 13-17-2V-14Z'/>
+        <path d='M-7-1L-2 4 8-7'/>
+      </g>
+
+      <use xlink:href='#gt-check' x='158' y='-38'/>
+      <use xlink:href='#gt-cross' x='158' y='0'/>
+      <use xlink:href='#gt-minus' x='158' y='38'/>
+    </g>
+
+    <path class='gt-rule' d='M48 143H1200'/>
+    <path d='M48 143H119' stroke='currentColor'
+          stroke-width='4' stroke-linecap='round'/>
+  </g>
+
+  <!-- ==================================================
+       01 检查来源：统一双行卡片及文件列表列宽
+       ================================================== -->
+  <g id='gt-sources'>
+    <text class='gt-heading' x='48' y='187'><tspan class='gt-accent'>1 · </tspan>跑什么</text>
+    <path class='gt-rule' d='M180 166V191M570 179H1200'/>
+    <text class='gt-muted' x='202' y='186'>先读项目自己的声明；声明了哪个就用哪个</text>
+
+    <!-- 三张项目声明卡片：正文统一两行，行距 24px -->
+    <g class='gt-small'>
+
+      <!-- package.json -->
+      <g transform='translate(48 206)'>
+        <use xlink:href='#gt-source-card'/>
+        <use xlink:href='#gt-json' x='38' y='28'/>
+        <text class='gt-source' x='68' y='35'>package.json</text>
+        <text x='20' y='65'>运行 <tspan class='gt-code'>check</tspan> 脚本；</text>
+        <text x='20' y='89'>将 <tspan class='gt-code'>test</tspan> 追加为一道测试门。</text>
+      </g>
+
+      <!-- gatePnpmScripts -->
+      <g transform='translate(438 206)'>
+        <use xlink:href='#gt-source-card'/>
+        <use xlink:href='#gt-terminal' x='38' y='28'/>
+        <text class='gt-source' x='68' y='35'>gatePnpmScripts</text>
+        <text x='20' y='65'>只运行被点名的 <tspan class='gt-code'>pnpm</tspan> 脚本，</text>
+        <text x='20' y='89'>且须在 <tspan class='gt-code'>package.json scripts</tspan> 中。</text>
+      </g>
+
+      <!-- Makefile / Rakefile -->
+      <g transform='translate(828 206)'>
+        <use xlink:href='#gt-source-card'/>
+        <use xlink:href='#gt-document' x='38' y='28'/>
+        <text class='gt-source' x='68' y='35'>Makefile / Rakefile</text>
+        <text x='20' y='65'>运行 <tspan class='gt-code'>check</tspan> 目标；</text>
+        <text x='20' y='89'>将 <tspan class='gt-code'>test</tspan> 追加为一道测试门。</text>
+      </g>
+    </g>
+
+    <!-- 回退标签：原宽度 276px，优化为 440px -->
+    <g>
+      <path class='gt-wire' opacity='.48'
+            d='M234 310V322Q234 336 248 336H1000Q1014 336 1014 322V310
+               M624 310V362'/>
+      <rect class='gt-soft' x='404' y='319'
+            width='440' height='34' rx='17'/>
+      <text class='gt-accent' x='624' y='342'
+            text-anchor='middle' font-size='17'>完全没有声明 → 九条语言族 + Bazel/Make</text>
+    </g>
+
+    <!-- 语言族与标记文件列表 -->
+    <rect class='gt-panel' x='48' y='362'
+          width='1152' height='181' rx='18'/>
+
+    <!-- 优化后的三栏分隔线 -->
+    <path class='gt-rule'
+          d='M422 381V475M800 381V475M48 492H1200'/>
+
+    <g class='gt-language'>
+      <!-- 第一行 -->
+      <g transform='translate(0 396)'>
+        <text x='70'>JS / TS</text>
+        <text class='gt-file' x='168'>package.json</text>
+
+        <text x='444'>Rust</text>
+        <text class='gt-file' x='548'>Cargo.toml</text>
+
+        <text x='822'>Go</text>
+        <text class='gt-file' x='956'>go.mod</text>
+      </g>
+
+      <!-- 第二行 -->
+      <g transform='translate(0 434)'>
+        <text x='70'>Python</text>
+        <text class='gt-file' x='168'>pyproject.toml</text>
+
+        <text x='444'>Ruby</text>
+        <text class='gt-file' x='548'>Gemfile</text>
+
+        <text x='822'>Java / Kotlin</text>
+        <text class='gt-file' x='956'
+              textLength='198' lengthAdjust='spacingAndGlyphs'>pom.xml / build.gradle</text>
+      </g>
+
+      <!-- 第三行：为长文件名预留确定的排版宽度 -->
+      <g transform='translate(0 472)'>
+        <text x='70'>C / C++</text>
+        <text class='gt-file' x='168'
+              textLength='225' lengthAdjust='spacingAndGlyphs'>CMakeLists.txt / Makefile</text>
+
+        <text x='444'>C# / PHP</text>
+        <text class='gt-file' x='548'
+              textLength='216' lengthAdjust='spacingAndGlyphs'>*.csproj / composer.json</text>
+
+        <text x='822'>Bazel</text>
+        <text class='gt-file' x='956'
+              textLength='216' lengthAdjust='spacingAndGlyphs'>MODULE.bazel / WORKSPACE</text>
+      </g>
+    </g>
+
+    <!-- 补充说明 -->
+    <path d='M49 493H1199V525Q1199 542 1182 542H66Q49 542 49 525Z'
+          fill='currentColor' opacity='.038'/>
+
+    <g transform='translate(81 518)'>
+      <circle r='10' class='gt-icon'/>
+      <circle cy='-4' r='1.25' fill='currentColor'/>
+      <path class='gt-icon' d='M0 0V5'/>
+    </g>
+
+    <text class='gt-muted' x='104' y='524' font-size='16.5'>每条语言族只在该语言自己的<tspan class='gt-strong'>标记文件存在</tspan>时才发命令；一条每次都会失败的凭空检查比没有检查更糟</text>
+  </g>
+
+  <!-- ==================================================
+       02 三态结果：重新分配卡片宽度，正文行距 24px
+       ================================================== -->
+  <g id='gt-results'>
+    <text class='gt-heading' x='48' y='592'><tspan class='gt-accent'>2 · </tspan>每条检查只折成三态之一</text>
+    <path class='gt-rule' d='M386 583H1200'/>
+
+    <g class='gt-small'>
+      <!-- pass：232px -->
+      <g class='gt-pass' transform='translate(48 614)'>
+        <rect class='gt-state-card gt-pass-card'
+              width='232' height='130' rx='17'/>
+        <use xlink:href='#gt-check' x='36' y='28'/>
+
+        <text class='gt-state' x='62' y='35'><tspan class='gt-term'>pass</tspan><tspan dx='12'>通过</tspan></text>
+
+        <text x='22' y='65'>检查确实已运行，</text>
+        <text x='22' y='89'>且退出码为 <tspan class='gt-accent'>0</tspan>。</text>
+      </g>
+
+      <!-- code-failure：464px -->
+      <g class='gt-fail' transform='translate(298 614)'>
+        <rect class='gt-state-card gt-fail-card'
+              width='464' height='130' rx='17'/>
+        <use xlink:href='#gt-cross' x='36' y='28'/>
+
+        <text class='gt-state' x='62' y='35'><tspan class='gt-term'>code-failure</tspan><tspan dx='12'>代码失败</tspan></text>
+
+        <text x='22' y='65'>检查已运行并报告代码错误 → 检查待办；</text>
+        <text x='22' y='89'>用 <tspan class='gt-code' font-weight='700'>agent.steer</tspan> 在同一回合续跑并重试批次；</text>
+        <text x='22' y='113'>将未完成的 <tspan class='gt-code'>todo</tspan> 合并到同一条消息中。</text>
+      </g>
+
+      <!-- not run：420px -->
+      <g class='gt-skip' transform='translate(780 614)'>
+        <rect class='gt-state-card gt-skip-card'
+              width='420' height='130' rx='17'/>
+        <use xlink:href='#gt-minus' x='36' y='28'/>
+
+        <text class='gt-state' x='62' y='35'><tspan class='gt-term'>not run</tspan><tspan dx='12'>没跑成</tspan></text>
+
+        <text x='22' y='65'>沙箱拒绝、<tspan class='gt-code'>runner</tspan> 无法启动、</text>
+        <text x='22' y='89'>超时、取消、工具或依赖缺失，</text>
+        <text x='22' y='113'>或因信号终止且无法归因。</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       03 八条边界：扩大正文区域，按文字行数分配行高
+       索引区：x = 48 至 304
+       正文区：x = 328 至 1176
+       正文可用宽度：848px
+       三行内容：104px 高
+       两行内容：80px 高
+       单行内容：64px 高
+       ================================================== -->
+  <g id='gt-boundaries'>
+    <text class='gt-heading' x='48' y='794'><tspan class='gt-accent'>3 · </tspan>门禁通常在这八处给出错误结论</text>
+    <path class='gt-rule' d='M462 785H1200'/>
+
+    <!-- 对照表外框 -->
+    <rect class='gt-panel' x='48' y='816'
+          width='1152' height='696' rx='18'/>
+
+    <!-- 索引栏底色 -->
+    <path d='M66 817H304V1511H66Q49 1511 49 1494V834Q49 817 66 817Z'
+          fill='currentColor' opacity='.035'/>
+
+    <!-- 根据实际内容行数重新分配表格高度 -->
+    <path class='gt-rule'
+          d='M304 816V1512
+             M48 920H1200
+             M48 1000H1200
+             M48 1080H1200
+             M48 1160H1200
+             M48 1264H1200
+             M48 1344H1200
+             M48 1448H1200'/>
+
+    <!-- 01 预算池：三行，104px -->
+    <g transform='translate(0 868)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>01</text>
+      <text class='gt-label' x='120' y='6'>预算池</text>
+
+      <text x='328' y='-20'><tspan class='gt-code gt-key'>gateBudgetMs</tspan> 是单个批次共享的一份池，不是整趟运行，也不是每条检查各自的超时；</text>
+      <text x='328' y='6'>同回合重试各取新的一份。每条检查预留 <tspan class='gt-strong'>5 秒</tspan>（<tspan class='gt-code'>MIN_USEFUL_GATE_MS</tspan>）；</text>
+      <text x='328' y='32'>始终没拿到预留的那条报 <tspan class='gt-code gt-nr'>did not run</tspan>。</text>
+    </g>
+
+    <!-- 02 环境问题不是缺陷：两行，80px -->
+    <g transform='translate(0 960)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>02</text>
+      <text class='gt-label' x='120' y='6'>环境问题不是缺陷</text>
+
+      <text x='328' y='-7'>缺工具、依赖没装、退出码 <tspan class='gt-code'>126</tspan> 与 <tspan class='gt-code'>127</tspan>、超时、取消、</text>
+      <text x='328' y='19'>无法归因的信号终止，全部算 <tspan class='gt-code gt-nr'>not run</tspan>。</text>
+    </g>
+
+    <!-- 03 头尾都读，有上限：两行，80px -->
+    <g transform='translate(0 1040)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>03</text>
+      <text class='gt-label' x='120' y='6'>头尾都读，有上限</text>
+
+      <text x='328' y='-7'>捕获的输出留尾部，并从落盘文件读回开头 <tspan class='gt-code'>4 KiB</tspan>；</text>
+      <text x='328' y='19'><tspan class='gt-code gt-key'>gateStdoutMaxBytes</tspan> 限 <tspan class='gt-code'>4096..1048576</tspan> 字节。</text>
+    </g>
+
+    <!-- 04 tsc 类型环境：两行，80px -->
+    <g transform='translate(0 1120)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>04</text>
+      <text class='gt-label' x='120' y='6'>tsc 类型环境</text>
+
+      <text x='328' y='-7'>单独出现 <tspan class='gt-code'>TS2688 / TS6305 / TS6306 / TS6307</tspan> 记类型环境未就绪 → <tspan class='gt-code gt-nr'>not run</tspan>；</text>
+      <text x='328' y='19'>同一次输出里还有带文件与行号的真实类型错误，则按<tspan class='gt-defect'>代码失败</tspan>交回并写明混合错误码。</text>
+    </g>
+
+    <!-- 05 审计退出码：三行，104px -->
+    <g transform='translate(0 1212)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>05</text>
+      <text class='gt-label' x='120' y='6'>审计退出码</text>
+
+      <text x='328' y='-20'>命中 <tspan class='gt-code'>findings</tspan> 的下列退出码算<tspan class='gt-defect'>代码失败</tspan>：</text>
+      <text x='328' y='6'><tspan class='gt-code'>npm / pnpm / cargo / pip / bundler</tspan> 的 <tspan class='gt-code'>1</tspan>，<tspan class='gt-code'>govulncheck</tspan> 的 <tspan class='gt-code'>3</tspan>，<tspan class='gt-code'>composer</tspan> 的 <tspan class='gt-code'>1/2/3</tspan>。</text>
+      <text x='328' y='32'>出现网络、<tspan class='gt-code'>registry</tspan> 或鉴权失败特征，或退出码不在表内，记 <tspan class='gt-code gt-nr'>not run</tspan>。</text>
+    </g>
+
+    <!-- 06 pnpm 依赖预检：两行，80px -->
+    <g transform='translate(0 1304)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>06</text>
+      <text class='gt-label' x='120' y='6'>pnpm 依赖预检</text>
+
+      <text x='328' y='-7'>有 <tspan class='gt-code'>lockfile</tspan> 但缺 <tspan class='gt-code'>node_modules</tspan> 时，先解析直接依赖并核对 <tspan class='gt-code'>registry</tspan>；依赖缺失、源不可达、</text>
+      <text x='328' y='19'>私有源不可见都记 <tspan class='gt-code gt-nr'>not run</tspan>；只有核对通过（或确实无法核对）才继续报依赖未安装。</text>
+    </g>
+
+    <!-- 07 workspace-write 门禁根：三行，104px -->
+    <g transform='translate(0 1396)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>07</text>
+
+      <!-- 长索引标题主动分行，避免贴近竖向分隔线 -->
+      <text class='gt-label' x='120' y='-7'><tspan class='gt-code'>workspace-write</tspan></text>
+      <text class='gt-label' x='120' y='19'>门禁根</text>
+
+      <text x='328' y='-20'>越界门禁根只有是会话工作区的祖先（<tspan class='gt-code'>monorepo</tspan> 仓库根）才临时登记；</text>
+      <text x='328' y='6'>兄弟目录、任意清单根与文件系统根都拒绝，整批记 <tspan class='gt-code gt-nr'>not run</tspan>；</text>
+      <text x='328' y='32'>登记后必须重新解析并确认新根进了策略快照才执行，否则释放句柄并记 <tspan class='gt-code gt-nr'>not run</tspan>。</text>
+    </g>
+
+    <!-- 08 编辑取材：单行，64px -->
+    <g transform='translate(0 1480)'>
+      <use xlink:href='#gt-index-bg'/>
+      <text class='gt-index' x='87' y='5'>08</text>
+      <text class='gt-label' x='120' y='6'>编辑取材</text>
+
+      <text x='328' y='6'>只认成功结算的 <tspan class='gt-code gt-key'>tool/result</tspan>；失败、被取消、没有结算或缺少 <tspan class='gt-code gt-key'>callId</tspan> 的编辑都不参与。</text>
+    </g>
+  </g>
+</svg>

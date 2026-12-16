@@ -1,0 +1,722 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='ns12'
+     data-theme='auto'
+     width='1280' height='1776'
+     viewBox='0 0 1280 1776'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     lang='en'
+     xml:lang='en'
+     aria-labelledby='ns12-title'
+     aria-describedby='ns12-desc'
+     fill='#16283e'
+     color='#354fb5'
+     style='display:block;max-width:100%;height:auto'>
+
+  <title id='ns12-title'>One namespace, twelve methods, refusals as data</title>
+  <desc id='ns12-desc'>Every call goes through /api/sentinel/&lt;method&gt;; refusals return {ok:false, code, status}; four same-capability plugins yield per segment at assembly, and resuming a yielded segment needs a re-assembly.</desc>
+
+  <defs>
+    <style>
+      /* ============================================
+         01. Theme tokens · Light
+         ============================================ */
+      #ns12 {
+        color-scheme: light dark;
+
+        --canvas:  #f2f5fa;
+        --surface: #ffffff;
+        --border:  #d5dfeb;
+        --line:    #dfe7f0;
+        --ink:     #16283e;
+        --muted:   #465b73;
+        --brand:   #354fb5;
+
+        --teal:    #006c64;
+        --blue:    #1958b0;
+        --violet:  #6940ac;
+        --green:   #20683e;
+        --red:     #b12847;
+        --amber:   #8c4d05;
+
+        --wash: .065;
+        --tint: .105;
+
+        fill: var(--ink);
+        color: var(--brand);
+
+        font-family: Inter, -apple-system, BlinkMacSystemFont,
+                     'Segoe UI', Arial, sans-serif;
+        font-size: 18px;
+        font-weight: 400;
+        text-rendering: optimizeLegibility;
+        shape-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #ns12[data-theme='light'] {
+        color-scheme: light;
+      }
+
+      /* ============================================
+         02. Theme tokens · Manual dark
+         ============================================ */
+      #ns12[data-theme='dark'] {
+        color-scheme: dark;
+
+        --canvas:  #0b1220;
+        --surface: #131f30;
+        --border:  #314258;
+        --line:    #2a3b50;
+        --ink:     #edf3fc;
+        --muted:   #b5c6dc;
+        --brand:   #a9bbff;
+
+        --teal:    #63dfcf;
+        --blue:    #8fbeff;
+        --violet:  #c8adff;
+        --green:   #80e1ab;
+        --red:     #ff9bb0;
+        --amber:   #ffd08a;
+
+        --wash: .075;
+        --tint: .125;
+      }
+
+      /* ============================================
+         03. Theme tokens · Automatic dark
+         ============================================ */
+      @media (prefers-color-scheme: dark) {
+        #ns12[data-theme='auto'],
+        #ns12:not([data-theme]) {
+          --canvas:  #0b1220;
+          --surface: #131f30;
+          --border:  #314258;
+          --line:    #2a3b50;
+          --ink:     #edf3fc;
+          --muted:   #b5c6dc;
+          --brand:   #a9bbff;
+
+          --teal:    #63dfcf;
+          --blue:    #8fbeff;
+          --violet:  #c8adff;
+          --green:   #80e1ab;
+          --red:     #ff9bb0;
+          --amber:   #ffd08a;
+
+          --wash: .075;
+          --tint: .125;
+        }
+      }
+
+      /* ============================================
+         04. Surfaces and semantic colors
+         ============================================ */
+      #ns12 .canvas {
+        fill: #f2f5fa;
+        fill: var(--canvas);
+      }
+
+      #ns12 .panel {
+        fill: #ffffff;
+        stroke: #d5dfeb;
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.2;
+      }
+
+      #ns12 .rule {
+        fill: none;
+        stroke: #dfe7f0;
+        stroke: var(--line);
+        stroke-width: 1.15;
+      }
+
+      #ns12 .divider {
+        fill: none;
+        stroke: #d5dfeb;
+        stroke: var(--border);
+        stroke-width: 1.2;
+      }
+
+      #ns12 .muted {
+        fill: #465b73;
+        fill: var(--muted);
+      }
+
+      #ns12 .strong {
+        fill: #16283e;
+        fill: var(--ink);
+        font-weight: 700;
+      }
+
+      #ns12 .teal   { color: #006c64; color: var(--teal); }
+      #ns12 .blue   { color: #1958b0; color: var(--blue); }
+      #ns12 .violet { color: #6940ac; color: var(--violet); }
+      #ns12 .green  { color: #20683e; color: var(--green); }
+      #ns12 .red    { color: #b12847; color: var(--red); }
+      #ns12 .amber  { color: #8c4d05; color: var(--amber); }
+
+      #ns12 .wash {
+        fill: currentColor;
+        fill-opacity: .065;
+        fill-opacity: var(--wash);
+      }
+
+      #ns12 .tint {
+        fill: currentColor;
+        fill-opacity: .105;
+        fill-opacity: var(--tint);
+      }
+
+      /* ============================================
+         05. Typography
+         ============================================ */
+      #ns12 .mono {
+        font-family: ui-monospace, 'SFMono-Regular', Menlo,
+                     Monaco, Consolas, 'Liberation Mono',
+                     'DejaVu Sans Mono', 'Courier New', monospace;
+        font-variant-ligatures: none;
+        font-feature-settings: 'liga' 0, 'calt' 0;
+        letter-spacing: 0;
+      }
+
+      #ns12 .title {
+        font-size: 42px;
+        font-weight: 750;
+        letter-spacing: -1.35px;
+      }
+
+      #ns12 .subtitle {
+        font-size: 19px;
+        font-weight: 400;
+      }
+
+      #ns12 .heading {
+        font-size: 25px;
+        font-weight: 700;
+        letter-spacing: -.55px;
+      }
+
+      #ns12 .accent {
+        fill: currentColor;
+        font-weight: 700;
+      }
+
+      #ns12 .category {
+        fill: currentColor;
+        font-size: 18.5px;
+        font-weight: 700;
+        text-anchor: middle;
+        letter-spacing: -.35px;
+      }
+
+      #ns12 .api {
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      #ns12 .api tspan {
+        font-weight: 400;
+      }
+
+      #ns12 .codes {
+        font-size: 17px;
+        font-weight: 500;
+      }
+
+      #ns12 .status {
+        fill: currentColor;
+        font-size: 30px;
+        font-weight: 700;
+        text-anchor: middle;
+      }
+
+      #ns12 .note {
+        font-size: 18px;
+        font-weight: 400;
+      }
+
+      #ns12 .log {
+        fill: currentColor;
+        font-size: 17px;
+        font-weight: 500;
+      }
+
+      #ns12 .privacy-title {
+        font-size: 23px;
+        font-weight: 700;
+        letter-spacing: -.4px;
+      }
+
+      /* ============================================
+         06. Icons and graphics
+         ============================================ */
+      #ns12 .icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      #ns12 .meter {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 8;
+        stroke-linecap: round;
+      }
+
+      #ns12 .branch {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: .40;
+      }
+    </style>
+
+    <!-- ==========================================
+         07. Adaptive decorative gradients
+         ========================================== -->
+    <linearGradient id='ns12-hero'
+                    x1='0%' y1='0%' x2='100%' y2='35%'>
+      <stop offset='0%' stop-color='#5570ec' stop-opacity='.115'/>
+      <stop offset='55%' stop-color='#4389e9' stop-opacity='.055'/>
+      <stop offset='100%' stop-color='#0bab9a' stop-opacity='.13'/>
+    </linearGradient>
+
+    <linearGradient id='ns12-brand'
+                    x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#7766e8'/>
+      <stop offset='52%' stop-color='#495cd8'/>
+      <stop offset='100%' stop-color='#2666c7'/>
+    </linearGradient>
+
+    <!-- ==========================================
+         08. Reusable API geometry
+
+         Category  : 0 – 150
+         Method    : 170
+         Parameter : 336
+         Arrow     : 682 – 700
+         Response  : 716
+         ========================================== -->
+    <g id='ns12-row'
+       fill='none'
+       stroke='currentColor'
+       stroke-linecap='round'
+       stroke-linejoin='round'>
+      <path d='M320 -10V10'
+            stroke-width='1.3' opacity='.30'/>
+      <path d='M682 0H700M694 -6L700 0L694 6'
+            stroke-width='1.8' opacity='.85'/>
+    </g>
+
+    <g id='ns12-rows3'>
+      <use xlink:href='#ns12-row' y='28'/>
+      <use xlink:href='#ns12-row' y='84'/>
+      <use xlink:href='#ns12-row' y='140'/>
+    </g>
+
+    <g id='ns12-rows4'>
+      <use xlink:href='#ns12-rows3'/>
+      <use xlink:href='#ns12-row' y='196'/>
+    </g>
+
+    <rect id='ns12-icon-tile'
+          x='51' width='48' height='48' rx='15'
+          fill='currentColor' fill-opacity='.105'/>
+
+    <!-- ==========================================
+         09. Reusable status card
+         ========================================== -->
+    <g id='ns12-status-card'>
+      <rect width='288' height='128' rx='18'/>
+      <rect x='14' y='38' width='80' height='52' rx='14'
+            fill='currentColor' fill-opacity='.11'
+            stroke='none'/>
+    </g>
+
+    <!-- ==========================================
+         10. Reusable plugin connection
+         ========================================== -->
+    <g id='ns12-plugin-row'>
+      <path d='M148 -10V10'
+            fill='none' stroke='currentColor'
+            stroke-width='1.3' opacity='.28'/>
+
+      <path d='M532 0H588M582 -5L588 0L582 5'
+            fill='none' stroke='currentColor'
+            stroke-width='1.7'
+            stroke-linecap='round'
+            stroke-linejoin='round' opacity='.65'/>
+
+      <rect x='948' y='-17' width='228' height='34' rx='17'
+            fill='currentColor' fill-opacity='.10'/>
+
+      <text x='1062' y='6'
+            fill='currentColor'
+            font-size='17'
+            font-weight='600'
+            text-anchor='middle'>readable → yields</text>
+    </g>
+  </defs>
+
+  <!-- ============================================
+       11. Background
+       ============================================ -->
+  <rect class='canvas' width='1280' height='1776'/>
+
+  <g transform='translate(40 0)'>
+
+    <!-- ==========================================
+         12. Header
+         ========================================== -->
+    <g transform='translate(0 32)'>
+      <rect class='panel' width='1200' height='144' rx='24'/>
+      <rect x='1' y='1' width='1198' height='142' rx='23'
+            fill='url(#ns12-hero)'/>
+
+      <text x='32' y='55' class='title'>The data namespace: <tspan class='mono accent'>sentinel</tspan></text>
+
+      <text x='34' y='90' class='subtitle muted'>twelve methods under one namespace; only <tspan class='mono accent'>POST</tspan> reaches the gateway; <tspan x='34' dy='28'>every refusal is data, not a throw</tspan></text>
+
+      <!-- One namespace, four groups, twelve methods -->
+      <g transform='translate(850 72)' aria-hidden='true'>
+        <path class='branch'
+              d='M58 0H86
+                 M86 0C116 0 114 -42 148 -42H172
+                 M86 0C116 0 122 -14 148 -14H172
+                 M86 0C116 0 122 14 148 14H172
+                 M86 0C116 0 114 42 148 42H172'/>
+
+        <circle cx='86' cy='0' r='5.5'
+                fill='currentColor' opacity='.58'/>
+
+        <rect y='-30' width='60' height='60' rx='18'
+              fill='url(#ns12-brand)'/>
+        <rect x='1' y='-29' width='58' height='58' rx='17'
+              fill='none' stroke='#ffffff' stroke-opacity='.25'/>
+
+        <g transform='translate(30 0)'
+           fill='none' stroke='#ffffff'
+           stroke-width='2.3'
+           stroke-linecap='round' stroke-linejoin='round'>
+          <path d='M0 -19L19 -9L0 1L-19 -9Z'
+                fill='#ffffff' fill-opacity='.18'/>
+          <path d='M-19 0L0 10L19 0'/>
+          <path d='M-19 9L0 19L19 9'/>
+        </g>
+
+        <path class='teal meter'
+              d='M196 -42H214M228 -42H246M260 -42H278M292 -42H310'/>
+        <path class='blue meter'
+              d='M196 -14H214M228 -14H246M260 -14H278'/>
+        <path class='violet meter'
+              d='M196 14H214M228 14H246M260 14H278M292 14H310'/>
+        <path class='green meter' d='M196 42H214'/>
+      </g>
+    </g>
+
+    <!-- ==========================================
+         13. Unified API reference panel
+         ========================================== -->
+    <g transform='translate(0 192)'>
+      <rect class='panel' width='1200' height='704' rx='22'/>
+
+      <!-- Category background strips -->
+      <path class='teal wash'
+            d='M22 0H150V224H0V22A22 22 0 0 1 22 0Z'/>
+      <rect class='blue wash'
+            y='224' width='150' height='168'/>
+      <rect class='violet wash'
+            y='392' width='150' height='224'/>
+      <path class='green wash'
+            d='M0 616H150V704H22A22 22 0 0 1 0 682Z'/>
+
+      <!-- Main separators -->
+      <path class='divider'
+            d='M150 1V703
+               M1 224H1199
+               M1 392H1199
+               M1 616H1199'/>
+
+      <!-- Internal row separators -->
+      <path class='rule'
+            d='M170 56H1176
+               M170 112H1176
+               M170 168H1176
+               M170 280H1176
+               M170 336H1176
+               M170 448H1176
+               M170 504H1176
+               M170 560H1176'/>
+
+      <!-- ========================================
+           13.1 Reads
+           ======================================== -->
+      <g class='teal'>
+        <use xlink:href='#ns12-rows4'/>
+        <use xlink:href='#ns12-icon-tile' y='68'/>
+
+        <g transform='translate(60 77) scale(1.25)' class='icon'>
+          <ellipse cx='12' cy='5' rx='8.5' ry='3'/>
+          <path d='M3.5 5V19C3.5 23 20.5 23 20.5 19V5'/>
+          <path d='M3.5 12C3.5 16 20.5 16 20.5 12'/>
+        </g>
+
+        <text x='75' y='148' class='category'>reads</text>
+
+        <g class='mono api'>
+          <text x='170' y='34'>state<tspan x='336' class='muted'>—</tspan><tspan x='716'>{ok, guard, gate, rescue, lessons, yielded}</tspan></text>
+          <text x='170' y='90'>stats<tspan x='336' class='muted'>—</tspan><tspan x='716'>{ok, lessons, guard, gate, rescue}</tspan></text>
+          <text x='170' y='146'>rules<tspan x='336' class='muted'>{project?}</tspan><tspan x='716'>{ok, rules}</tspan></text>
+          <text x='170' y='202'>lessonDetail<tspan x='336' class='muted'>{id, cursor?}</tspan><tspan x='716'>{ok, id, evidence, nextCursor}</tspan></text>
+        </g>
+      </g>
+
+      <!-- ========================================
+           13.2 Segment control
+           ======================================== -->
+      <g transform='translate(0 224)' class='blue'>
+        <use xlink:href='#ns12-rows3'/>
+        <use xlink:href='#ns12-icon-tile' y='31'/>
+
+        <g transform='translate(60 40) scale(1.25)' class='icon'>
+          <path d='M3 7H7M13 7H21M3 17H12M18 17H21'/>
+          <circle cx='10' cy='7' r='3'/>
+          <circle cx='15' cy='17' r='3'/>
+        </g>
+
+        <text x='75' y='108' class='category'
+              aria-label='segment control'>segment<tspan x='75' dy='24'>control</tspan></text>
+
+        <g class='mono api'>
+          <text x='170' y='34'>run<tspan x='336' class='muted'>{segment:"gate", sessionId?}</tspan><tspan x='716'>{ok, started, cwd, runId}</tspan></text>
+          <text x='170' y='90'>cancel<tspan x='336' class='muted'>{segment:"rescue", sessionId?}</tspan><tspan x='716'>{ok, cancelled}</tspan></text>
+          <text x='170' y='146'>toggle<tspan x='336' class='muted'>{segment, enabled}</tspan><tspan x='716'>{ok, enabled}</tspan></text>
+        </g>
+      </g>
+
+      <!-- ========================================
+           13.3 Rescue and recovery
+           ======================================== -->
+      <g transform='translate(0 392)' class='violet'>
+        <use xlink:href='#ns12-rows4'/>
+        <use xlink:href='#ns12-icon-tile' y='59'/>
+
+        <g transform='translate(60 68) scale(1.25)' class='icon'>
+          <path d='M3 4V10H9'/>
+          <path d='M3.4 10A9 9 0 1 1 5 18'/>
+          <path d='M12 7V12L15.5 14.5'/>
+        </g>
+
+        <text x='75' y='136' class='category'
+              aria-label='rescue and recovery'>rescue and<tspan x='75' dy='24'>recovery</tspan></text>
+
+        <g class='mono api'>
+          <text x='170' y='34'>resume<tspan x='336' class='muted'>{sessionId} | {reconnect:true}</tspan><tspan x='716'>{ok, scheduled} | {ok, restored}</tspan></text>
+          <text x='170' y='90'>reask<tspan x='336' class='muted'>{sessionId, text, requestId}</tspan><tspan x='716'>{ok, duplicate?, warning?}</tspan></text>
+          <text x='170' y='146'>restore<tspan x='336' class='muted'>{op:"watch"} + signal (stream)</tspan><tspan x='716'>official SessionAutoResumeView frames</tspan></text>
+          <text x='170' y='202'>restoreDecide<tspan x='336' class='muted'>{resume, dismiss, acknowledge?}</tspan><tspan x='716'>{ok}</tspan></text>
+        </g>
+      </g>
+
+      <!-- ========================================
+           13.4 Lessons
+           ======================================== -->
+      <g transform='translate(0 616)' class='green'>
+        <use xlink:href='#ns12-row' y='44'/>
+
+        <g transform='translate(61 12) scale(1.17)' class='icon'>
+          <path d='M12 6C9 4 6 3 2 4V19
+                   C6 18 9 19 12 21
+                   C15 19 18 18 22 19V4
+                   C18 3 15 4 12 6Z'/>
+          <path d='M12 6V21'/>
+        </g>
+
+        <text x='75' y='69' class='category'>lessons</text>
+
+        <g class='mono api'>
+          <text x='170' y='50'>lessonAction<tspan x='336' class='muted'>{id, action, statement?}</tspan><tspan x='716'>{ok, state, revision}</tspan></text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ==========================================
+         14. Refusals heading
+         ========================================== -->
+    <g transform='translate(0 922)'>
+      <rect width='36' height='36' rx='11' class='red tint'/>
+
+      <g transform='translate(6 6)' class='red icon'>
+        <path d='M8 2H16L22 8V16L16 22H8L2 16V8Z'/>
+        <path d='M7.5 12H16.5'/>
+      </g>
+
+      <text x='50' y='27' class='heading'><tspan class='red accent'>Refusals:</tspan> data with a fixed code-to-status map</text>
+    </g>
+
+    <!-- ==========================================
+         15. Status cards
+         ========================================== -->
+    <g transform='translate(0 974)' class='mono codes'>
+
+      <!-- 400 -->
+      <g class='red'>
+        <use xlink:href='#ns12-status-card' class='panel'/>
+        <text x='54' y='74' class='status'>400</text>
+        <text x='110' y='56'>BAD_ARGS</text>
+        <text x='110' y='84'>UNKNOWN_SEGMENT</text>
+      </g>
+
+      <!-- 404 -->
+      <g transform='translate(304 0)' class='amber'>
+        <use xlink:href='#ns12-status-card' class='panel'/>
+        <text x='54' y='74' class='status'>404</text>
+        <text x='110' y='70'>NOT_FOUND</text>
+      </g>
+
+      <!-- 409 -->
+      <g transform='translate(608 0)' class='violet'>
+        <use xlink:href='#ns12-status-card' class='panel'/>
+        <text x='54' y='74' class='status'>409</text>
+        <text x='110' y='42'>CONFLICT</text>
+        <text x='110' y='70'>DISABLED</text>
+        <text x='110' y='98'>BUSY</text>
+      </g>
+
+      <!-- 503 -->
+      <g transform='translate(912 0)' class='blue'>
+        <use xlink:href='#ns12-status-card' class='panel'/>
+        <text x='54' y='74' class='status'>503</text>
+        <text x='110' y='56'>NO_SERVICE</text>
+        <text x='110' y='84'>UNAVAILABLE</text>
+      </g>
+    </g>
+
+    <!-- ==========================================
+         16. Coexistence heading
+         ========================================== -->
+    <g transform='translate(0 1128)'>
+      <rect width='36' height='36' rx='11' class='violet tint'/>
+
+      <g transform='translate(6 6)' class='violet icon'>
+        <circle cx='6' cy='5' r='3'/>
+        <circle cx='18' cy='5' r='3'/>
+        <circle cx='12' cy='19' r='3'/>
+        <path d='M6 8V9Q6 12 9 12H15Q18 12 18 9V8M12 12V16'/>
+      </g>
+
+      <text x='50' y='27' class='heading'><tspan class='violet accent'>Coexistence:</tspan> yielding is decided per segment, at assembly</text>
+    </g>
+
+    <!-- ==========================================
+         17. Plugin coexistence panel
+         ========================================== -->
+    <g transform='translate(0 1180)'>
+      <rect class='panel' width='1200' height='400' rx='22'/>
+
+      <!-- Notes background -->
+      <path d='M1 224H1199V378
+               A21 21 0 0 1 1178 399
+               H22A21 21 0 0 1 1 378Z'
+            fill='currentColor' fill-opacity='.045'/>
+
+      <!-- Table and notes separators -->
+      <path class='rule'
+            d='M26 56H1174
+               M26 112H1174
+               M26 168H1174
+               M26 345H606
+               M654 345H1174'/>
+
+      <path class='divider'
+            d='M1 224H1199M630 246V378'/>
+
+      <!-- Service connections -->
+      <g class='mono teal'>
+        <use xlink:href='#ns12-plugin-row' y='28'/>
+        <use xlink:href='#ns12-plugin-row' y='84'/>
+        <use xlink:href='#ns12-plugin-row' y='140'/>
+        <use xlink:href='#ns12-plugin-row' y='196'/>
+      </g>
+
+      <!-- Plugin mappings -->
+      <g class='mono'>
+        <text y='34'><tspan x='26' class='teal accent'>guard</tspan><tspan x='174'>@jayyuen66/dsh-danger-guard</tspan><tspan x='616' class='muted'>dangerGuardStats</tspan></text>
+        <text y='90'><tspan x='26' class='teal accent'>gate</tspan><tspan x='174'>@jayyuen66/dsh-quality-gate</tspan><tspan x='616' class='muted'>qualityGate</tspan></text>
+        <text y='146'><tspan x='26' class='teal accent'>rescue</tspan><tspan x='174'>@jayyuen66/dsh-session-rescue</tspan><tspan x='616' class='muted'>sessionRescue</tspan></text>
+        <text y='202'><tspan x='26' class='teal accent'>lessons</tspan><tspan x='174'>@jayyuen66/dsh-lesson-loop</tspan><tspan x='616' class='muted'>lessonLoop</tspan></text>
+      </g>
+
+      <!-- Left explanatory column -->
+      <g class='note muted'>
+        <text x='26' y='261'><tspan class='strong'>Same-named service at assembly:</tspan> that segment skips wiring</text>
+        <text x='26' y='295' class='mono violet log'>[sentinel] &lt;seg&gt; yields to a coexisting plugin &lt;pkg&gt;,</text>
+        <text x='26' y='329'>and logs it; <tspan class='mono'>state.yielded</tspan> reflects it live.</text>
+        <text x='26' y='375'><tspan class='strong'>Unreadable:</tspan> the segment does its own work.</text>
+      </g>
+
+      <!-- Installation sequence -->
+      <g class='blue' aria-hidden='true'>
+        <path d='M664 255V323'
+              fill='none' stroke='currentColor'
+              stroke-width='1.5' opacity='.28'/>
+        <circle cx='664' cy='255' r='4' fill='currentColor'/>
+        <circle cx='664' cy='289' r='4' fill='currentColor'/>
+        <circle cx='664' cy='323' r='4' fill='currentColor'/>
+      </g>
+
+      <!-- Right explanatory column -->
+      <g class='note muted'>
+        <text x='682' y='261'><tspan class='strong'>To move here:</tspan> install this package first,</text>
+        <text x='682' y='295'>confirm all four segments work,</text>
+        <text x='682' y='329'>then remove the four plugins.</text>
+        <text x='680' y='375'>Resuming it needs a re-assembly; no install-time exclusion.</text>
+      </g>
+    </g>
+
+    <!-- ==========================================
+         18. Storage and privacy
+         ========================================== -->
+    <g transform='translate(0 1600)' class='teal'>
+      <rect class='panel' width='1200' height='144' rx='22'/>
+      <rect x='1' y='1' width='1198' height='142' rx='21'
+            fill='currentColor' fill-opacity='.045'/>
+
+      <!-- Privacy icon background -->
+      <rect x='22' y='28' width='88' height='88' rx='24'
+            class='tint'/>
+
+      <!-- Privacy shield -->
+      <g transform='translate(34 38)'
+         fill='none'
+         stroke='currentColor'
+         stroke-width='2.7'
+         stroke-linecap='round'
+         stroke-linejoin='round'>
+        <path d='M32 2L58 12V31
+                 C58 47 48 58 32 66
+                 C16 58 6 47 6 31V12Z'
+              fill='currentColor' fill-opacity='.065'/>
+        <rect x='20' y='29' width='24' height='18' rx='4'/>
+        <path d='M25 29V24A7 7 0 0 1 39 24V29'/>
+        <circle cx='32' cy='36' r='1.6'
+                fill='currentColor' stroke='none'/>
+        <path d='M32 37V41'/>
+      </g>
+
+      <text x='132' y='44' class='privacy-title'>Everything stays under <tspan class='mono accent'>$DSH_HOME</tspan></text>
+
+      <g class='note muted'>
+        <text x='132' y='82'><tspan class='mono'>lessons.db</tspan>, JSONL event log, <tspan class='mono'>cache/sentinel/gate-spills</tspan> (7 days, max 50 files). <tspan class='accent'>Nothing is uploaded.</tspan></text>
+        <text x='132' y='114'><tspan class='mono'>gateSecurityAudit</tspan> is off by default because it runs a network audit.</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.avif binary
+*.bmp binary
+*.psd binary
+*.sketch binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.pdf binary
+*.mp4 binary
+*.webm binary
+*.mov binary
+*.mp3 binary
+*.m4a binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.7z binary
+*.xz binary
+*.bz2 binary
+*.rar binary
+*.jar binary
+*.wasm binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.node binary
+*.bat text eol=crlf
+*.cmd text eol=crlf

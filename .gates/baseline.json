@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "gates": {
+    "coverage": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "dep-cycles": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "format": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "io-catch": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "relative-escapes": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "runtime-ddl": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "secrets": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "silent-catch": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "silent-skip": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "test-registration": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "type-escapes": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    },
+    "typecheck": {
+      "count": 0,
+      "reason": "初始基线（--init 自动建立）",
+      "items": []
+    }
+  },
+  "unchecked": {
+    ".gitattributes": "352894026adfa9c8",
+    ".github/scripts/normalize-token.sh": "82173526b1ec10cb",
+    ".gitignore": "27fc7a5ddacf2e70",
+    ".npmrc": "1cdcae77a61c7476",
+    "LICENSE": "018a4161b9f91a63",
+    "pnpm-lock.yaml": "3bcc7586f6ade554"
+  }
+}

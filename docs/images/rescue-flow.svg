@@ -1,0 +1,618 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='rs-figure'
+     data-theme='auto'
+     width='1280'
+     height='864'
+     viewBox='0 0 1280 864'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='rs-title'
+     aria-describedby='rs-desc'
+     fill='#12233a'>
+
+  <title id='rs-title'>Where rescue stops, and what it hands back</title>
+  <desc id='rs-desc'>Three in-process delay tables for resume, continue and unfinished todos; a process restart belongs to the host bundle; the request ladder starts only after the host's llm-retry declines.</desc>
+
+  <defs>
+    <style>
+      /* =============================================
+         01. Global typography and sizing
+         ============================================= */
+      #rs-figure {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        font-family: Inter, -apple-system, BlinkMacSystemFont,
+                     'Segoe UI', Arial, 'Liberation Sans',
+                     'DejaVu Sans', sans-serif;
+        font-variant-numeric: tabular-nums;
+        text-rendering: optimizeLegibility;
+      }
+
+      /* =============================================
+         02. Light theme
+         ============================================= */
+      #rs-figure,
+      #rs-figure[data-theme='light'],
+      [data-theme='light'] #rs-figure[data-theme='auto'] {
+        --rs-bg:       #f3f6fa;
+        --rs-panel:    #ffffff;
+        --rs-border:   #d4dfeb;
+        --rs-divider:  #e1e8f0;
+        --rs-track:    #dfe8f0;
+
+        --rs-ink:      #12233a;
+        --rs-body:     #344860;
+        --rs-muted:    #53677f;
+
+        --rs-teal:     #006d60;
+        --rs-blue:     #1d55b4;
+        --rs-violet:   #6840ac;
+      }
+
+      /* =============================================
+         03. Dark theme - system preference
+         ============================================= */
+      @media (prefers-color-scheme: dark) {
+        #rs-figure[data-theme='auto'] {
+          --rs-bg:       #0b1220;
+          --rs-panel:    #142033;
+          --rs-border:   #31435b;
+          --rs-divider:  #2a3c52;
+          --rs-track:    #31465d;
+
+          --rs-ink:      #f1f6fe;
+          --rs-body:     #d3deee;
+          --rs-muted:    #a8bbd3;
+
+          --rs-teal:     #63e1c6;
+          --rs-blue:     #94beff;
+          --rs-violet:   #c9afff;
+        }
+      }
+
+      /* =============================================
+         04. Dark theme - explicit override
+         ============================================= */
+      #rs-figure[data-theme='dark'],
+      [data-theme='dark'] #rs-figure[data-theme='auto'] {
+        --rs-bg:       #0b1220;
+        --rs-panel:    #142033;
+        --rs-border:   #31435b;
+        --rs-divider:  #2a3c52;
+        --rs-track:    #31465d;
+
+        --rs-ink:      #f1f6fe;
+        --rs-body:     #d3deee;
+        --rs-muted:    #a8bbd3;
+
+        --rs-teal:     #63e1c6;
+        --rs-blue:     #94beff;
+        --rs-violet:   #c9afff;
+      }
+
+      /* =============================================
+         05. Static light fallback
+         For renderers without CSS variable support
+         ============================================= */
+      .rs-bg      { fill: #f3f6fa; }
+      .rs-panel   { fill: #ffffff; stroke: #d4dfeb; }
+      .rs-divider { fill: none; stroke: #e1e8f0; }
+      .rs-track   { fill: #dfe8f0; }
+      .rs-ink     { fill: #12233a; }
+      .rs-body    { fill: #344860; }
+      .rs-muted   { fill: #53677f; }
+      .rs-teal    { color: #006d60; }
+      .rs-blue    { color: #1d55b4; }
+      .rs-violet  { color: #6840ac; }
+
+      /* =============================================
+         06. Dynamic theme bindings
+         ============================================= */
+      @supports (color: var(--rs-ink)) {
+        .rs-bg      { fill: var(--rs-bg); }
+        .rs-panel   {
+          fill: var(--rs-panel);
+          stroke: var(--rs-border);
+        }
+        .rs-divider { stroke: var(--rs-divider); }
+        .rs-track   { fill: var(--rs-track); }
+        .rs-ink     { fill: var(--rs-ink); }
+        .rs-body    { fill: var(--rs-body); }
+        .rs-muted   { fill: var(--rs-muted); }
+        .rs-teal    { color: var(--rs-teal); }
+        .rs-blue    { color: var(--rs-blue); }
+        .rs-violet  { color: var(--rs-violet); }
+      }
+
+      /* =============================================
+         07. Shared visual components
+         ============================================= */
+      .rs-panel,
+      .rs-divider {
+        stroke-width: 1;
+      }
+
+      .rs-mono,
+      .rs-key,
+      .rs-value,
+      .rs-code {
+        font-family: ui-monospace, 'SFMono-Regular',
+                     Consolas, 'Liberation Mono',
+                     'DejaVu Sans Mono', monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .rs-hero {
+        font-size: 36px;
+        font-weight: 750;
+        letter-spacing: -1.15px;
+      }
+
+      .rs-subtitle {
+        font-size: 16.5px;
+        font-weight: 400;
+        letter-spacing: -0.1px;
+      }
+
+      .rs-heading {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.45px;
+      }
+
+      .rs-label {
+        font-size: 13.5px;
+        font-weight: 500;
+        letter-spacing: 0.05px;
+      }
+
+      .rs-key {
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: -0.25px;
+      }
+
+      .rs-value {
+        fill: currentColor;
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.45px;
+        text-anchor: end;
+      }
+
+      .rs-note {
+        fill: currentColor;
+        font-size: 14px;
+        font-weight: 500;
+        text-anchor: middle;
+      }
+
+      .rs-note-copy {
+        fill: currentColor;
+        font-size: 13.25px;
+        font-weight: 500;
+        letter-spacing: -0.1px;
+        text-anchor: middle;
+      }
+
+      .rs-copy {
+        font-size: 14.5px;
+        font-weight: 400;
+        letter-spacing: -0.1px;
+      }
+
+      .rs-code {
+        fill: currentColor;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: -0.15px;
+      }
+
+      .rs-strong {
+        font-weight: 700;
+      }
+
+      .rs-accent-strong {
+        fill: currentColor;
+        font-weight: 700;
+      }
+
+      .rs-callout {
+        fill: currentColor;
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.2px;
+      }
+
+      .rs-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .rs-step-label {
+        font-size: 15px;
+        font-weight: 600;
+      }
+
+      .rs-bar {
+        fill: currentColor;
+      }
+    </style>
+
+    <!-- ===========================================
+         08. Decorative signal gradient
+         =========================================== -->
+    <linearGradient id='rs-signal'
+                    x1='0%' y1='0%' x2='100%' y2='0%'>
+      <stop offset='0%' class='rs-teal'
+            stop-color='currentColor' stop-opacity='0'/>
+      <stop offset='20%' class='rs-teal'
+            stop-color='currentColor'/>
+      <stop offset='56%' class='rs-blue'
+            stop-color='currentColor'/>
+      <stop offset='100%' class='rs-violet'
+            stop-color='currentColor'/>
+    </linearGradient>
+
+    <!-- ===========================================
+         09. Reusable icon container
+         =========================================== -->
+    <rect id='rs-icon-box'
+          x='20' y='16'
+          width='36' height='36' rx='11'
+          fill='currentColor' fill-opacity='0.105'/>
+
+    <!-- ===========================================
+         10. Reusable configuration card
+         Dimensions: 392 x 296
+         =========================================== -->
+    <g id='rs-config-card'>
+      <rect class='rs-panel'
+            x='0.5' y='0.5'
+            width='391' height='295' rx='18'/>
+
+      <use href='#rs-icon-box' xlink:href='#rs-icon-box'/>
+
+      <path class='rs-divider'
+            d='M22 67.5H370
+               M22 127.5H370
+               M22 187.5H370'/>
+
+      <g class='rs-label rs-muted'>
+        <text x='22' y='90'>delay</text>
+        <text x='22' y='150'>cooldown</text>
+        <text x='22' y='210'>cap</text>
+      </g>
+
+      <rect x='12' y='246'
+            width='368' height='38' rx='10'
+            fill='currentColor' fill-opacity='0.075'/>
+    </g>
+
+    <!-- ===========================================
+         11. Reusable explanation card
+         Dimensions: 596 x 256
+         =========================================== -->
+    <g id='rs-info-card'>
+      <rect class='rs-panel'
+            x='0.5' y='0.5'
+            width='595' height='255' rx='18'/>
+
+      <use href='#rs-icon-box' xlink:href='#rs-icon-box'/>
+
+      <path class='rs-divider' d='M22 67.5H574'/>
+
+      <!-- Bottom summary area -->
+      <path d='M1 188H595V238
+               A17 17 0 0 1 578 255
+               H18A17 17 0 0 1 1 238Z'
+            fill='currentColor' fill-opacity='0.065'/>
+
+      <path d='M1 188.5H595'
+            fill='none'
+            stroke='currentColor'
+            stroke-opacity='0.16'/>
+    </g>
+
+    <!-- ===========================================
+         12. Reusable retry progress track
+         =========================================== -->
+    <rect id='rs-progress-track'
+          class='rs-track'
+          x='0' y='36'
+          width='210' height='8' rx='4'/>
+  </defs>
+
+  <!-- =============================================
+       13. Canvas
+       ============================================= -->
+  <rect class='rs-bg' width='1280' height='864'/>
+
+  <!-- =============================================
+       14. Header
+       ============================================= -->
+  <g>
+    <text x='36' y='55'
+          class='rs-hero rs-ink'>Rescue after an interruption</text>
+
+    <text x='36' y='85'
+          class='rs-subtitle rs-muted'>one process only: a transient provider failure, a truncated output, an unclosed todo list</text>
+  </g>
+
+  <!-- Interrupted signal and recovery -->
+  <g transform='translate(886 56)' aria-hidden='true'>
+    <path class='rs-divider'
+          d='M0 -22H344 M0 0H344 M0 22H344'
+          stroke-dasharray='2 7'/>
+
+    <path d='M0 0H48L60 -10L72 12L88 -29L105 28L120 0H157
+             M187 0H232L244 -11L256 12L270 -19L284 0H344'
+          fill='none'
+          stroke='url(#rs-signal)'
+          stroke-width='3'
+          stroke-linecap='round'
+          stroke-linejoin='round'/>
+
+    <g class='rs-blue' fill='currentColor'>
+      <circle cx='157' cy='0' r='4'/>
+      <circle cx='187' cy='0' r='4'/>
+    </g>
+
+    <g class='rs-violet' fill='currentColor'>
+      <circle cx='344' cy='0' r='11' opacity='0.13'/>
+      <circle cx='344' cy='0' r='5'/>
+    </g>
+  </g>
+
+  <!-- =============================================
+       15. Resume a turn
+       ============================================= -->
+  <g transform='translate(36 112)' class='rs-teal'>
+    <use href='#rs-config-card' xlink:href='#rs-config-card'/>
+
+    <g transform='translate(26 22)'
+       class='rs-icon' aria-hidden='true'>
+      <path d='M3 4V10H9M3.3 10A9 9 0 1 1 4.4 17'/>
+      <path d='M10 8.5V15.5L16 12Z'
+            fill='currentColor' stroke='none'/>
+    </g>
+
+    <text x='68' y='41'
+          class='rs-heading rs-ink'>resume a turn</text>
+
+    <g class='rs-key rs-body'>
+      <text x='22' y='112'>rescueResumeDelayMs</text>
+      <text x='22' y='172'>rescueResumeCooldownMs</text>
+      <text x='22' y='232'>rescueMaxResumes</text>
+    </g>
+
+    <g class='rs-value' aria-label='10000 / 120000 / 3'>
+      <text x='370' y='112'>10000</text>
+      <text x='370' y='172'>120000</text>
+      <text x='370' y='232'>3</text>
+    </g>
+
+    <text x='196' y='270'
+          class='rs-note rs-mono'>rescueChainResumeDelayMs · 60000</text>
+  </g>
+
+  <!-- =============================================
+       16. Continue output
+       ============================================= -->
+  <g transform='translate(444 112)' class='rs-blue'>
+    <use href='#rs-config-card' xlink:href='#rs-config-card'/>
+
+    <g transform='translate(26 22)'
+       class='rs-icon' aria-hidden='true'>
+      <path d='M5 6L11 12L5 18M13 6L19 12L13 18'/>
+    </g>
+
+    <text x='68' y='41'
+          class='rs-heading rs-ink'>continue output</text>
+
+    <g class='rs-key rs-body'>
+      <text x='22' y='112'>rescueContinueDelayMs</text>
+      <text x='22' y='172'>rescueContinueCooldownMs</text>
+      <text x='22' y='232'>rescueMaxContinues</text>
+    </g>
+
+    <g class='rs-value' aria-label='3000 / 60000 / 3'>
+      <text x='370' y='112'>3000</text>
+      <text x='370' y='172'>60000</text>
+      <text x='370' y='232'>3</text>
+    </g>
+
+    <text x='196' y='270'
+          class='rs-note-copy'>each table carries its own delay, cooldown and cap</text>
+  </g>
+
+  <!-- =============================================
+       17. Close unfinished todos
+       ============================================= -->
+  <g transform='translate(852 112)' class='rs-violet'>
+    <use href='#rs-config-card' xlink:href='#rs-config-card'/>
+
+    <g transform='translate(26 22)'
+       class='rs-icon' aria-hidden='true'>
+      <path d='M3 6L5.5 8.5L9.5 4.5M13 6.5H21
+               M3 16L5.5 18.5L9.5 14.5M13 16.5H21'/>
+    </g>
+
+    <text x='68' y='41'
+          class='rs-heading rs-ink'>close unfinished todos</text>
+
+    <g class='rs-key rs-body'>
+      <text x='22' y='112'>rescueUnfinishedDelayMs</text>
+      <text x='22' y='172'>rescueUnfinishedCooldownMs</text>
+      <text x='22' y='232'>rescueMaxUnfinished</text>
+    </g>
+
+    <g class='rs-value' aria-label='5000 / 120000 / 2'>
+      <text x='370' y='112'>5000</text>
+      <text x='370' y='172'>120000</text>
+      <text x='370' y='232'>2</text>
+    </g>
+
+    <text x='196' y='270'
+          class='rs-note rs-mono'>rescueUnfinishedSteerMode · false</text>
+  </g>
+
+  <!-- =============================================
+       18. Process boundary
+       ============================================= -->
+  <g transform='translate(36 424)' class='rs-violet'>
+    <use href='#rs-info-card' xlink:href='#rs-info-card'/>
+
+    <g transform='translate(26 22)'
+       class='rs-icon' aria-hidden='true'>
+      <rect x='3' y='3' width='18' height='7' rx='2'/>
+      <rect x='3' y='14' width='18' height='7' rx='2'/>
+      <path d='M7 6.5H8M7 17.5H8'/>
+    </g>
+
+    <text x='68' y='41'
+          class='rs-heading rs-ink'>The host owns the process boundary</text>
+
+    <g class='rs-copy rs-body'>
+      <text x='22' y='94'><tspan class='rs-code'>@deepseek-ai/dsh-session-auto-resume</tspan> is an optional bundle.</text>
+
+      <text x='22' y='122'><tspan class='rs-strong rs-ink'>Installed:</tspan> the overview shows its queue and forwards resume / dismiss.</text>
+
+      <text x='22' y='150'><tspan class='rs-strong rs-ink'>Absent:</tspan> the overview keeps the recovery-queue section and says the</text>
+
+      <text x='22' y='172'>official service is not enabled — never a queue this package cannot serve.</text>
+    </g>
+
+    <text x='22' y='228'
+          class='rs-callout'>Rescue only handles what happens inside one process.</text>
+  </g>
+
+  <!-- =============================================
+       19. Request retry
+       ============================================= -->
+  <g transform='translate(648 424)' class='rs-teal'>
+    <use href='#rs-info-card' xlink:href='#rs-info-card'/>
+
+    <g transform='translate(26 22)'
+       class='rs-icon' aria-hidden='true'>
+      <path d='M3 10A9 9 0 0 1 18.5 6L21 9M21 4V9H16
+               M21 14A9 9 0 0 1 5.5 18L3 15M3 20V15H8'/>
+    </g>
+
+    <text x='68' y='41'
+          class='rs-heading rs-ink'>Request retry: host first, then the ladder</text>
+
+    <g class='rs-copy rs-body'>
+      <text x='22' y='98'><tspan class='rs-code'>llm-retry</tspan> is a base line and already covers rate limiting.</text>
+
+      <text x='22' y='133'>Only after it declines does rescue read the error on <tspan class='rs-code'>agent/request-error</tspan>.</text>
+
+      <text x='22' y='168'>Host owns <tspan class='rs-code'>retryPolicy</tspan>; a profile may remove rate-limit codes there.</text>
+
+      <text x='22' y='215'><tspan class='rs-accent-strong'>Rescue ladder:</tspan> 5 steps, 2s · 5s · 10s · 20s · 30s, capped at 30 s;</text>
+
+      <text x='22' y='238'>a provider <tspan class='rs-code'>Retry-After</tspan> wins over the step; above the cap, wait no more.</text>
+    </g>
+  </g>
+
+  <!-- =============================================
+       20. Request-retry visualization
+       Dimensions: 1208 x 132
+       Scale: 210px / 30s = 7px per second
+       ============================================= -->
+  <g transform='translate(36 696)' class='rs-teal'>
+    <rect class='rs-panel'
+          x='0.5' y='0.5'
+          width='1207' height='131' rx='18'/>
+
+    <use href='#rs-icon-box' xlink:href='#rs-icon-box'/>
+
+    <g transform='translate(26 22)'
+       class='rs-icon' aria-hidden='true'>
+      <path d='M3 19V17
+               M7.5 19V14
+               M12 19V11
+               M16.5 19V8
+               M21 19V5'
+            stroke-width='2.5'/>
+    </g>
+
+    <text x='68' y='41'
+          class='rs-heading rs-ink'>The five request-retry steps</text>
+
+    <!-- Step separators -->
+    <path class='rs-divider'
+          d='M247.5 66V110
+             M485.5 66V110
+             M723.5 66V110
+             M961.5 66V110'/>
+
+    <g transform='translate(23 64)' class='rs-mono'>
+
+      <!-- Step 1: 2 / 30 = 6.67% -->
+      <g>
+        <text x='0' y='22'
+              class='rs-step-label rs-muted'>#1</text>
+        <text x='210' y='22' class='rs-value'>2 s</text>
+
+        <use href='#rs-progress-track'
+             xlink:href='#rs-progress-track'/>
+        <rect class='rs-bar'
+              x='0' y='36' width='14' height='8' rx='4'/>
+      </g>
+
+      <!-- Step 2: 5 / 30 = 16.67% -->
+      <g transform='translate(238 0)'>
+        <text x='0' y='22'
+              class='rs-step-label rs-muted'>#2</text>
+        <text x='210' y='22' class='rs-value'>5 s</text>
+
+        <use href='#rs-progress-track'
+             xlink:href='#rs-progress-track'/>
+        <rect class='rs-bar'
+              x='0' y='36' width='35' height='8' rx='4'/>
+      </g>
+
+      <!-- Step 3: 10 / 30 = 33.33% -->
+      <g transform='translate(476 0)'>
+        <text x='0' y='22'
+              class='rs-step-label rs-muted'>#3</text>
+        <text x='210' y='22' class='rs-value'>10 s</text>
+
+        <use href='#rs-progress-track'
+             xlink:href='#rs-progress-track'/>
+        <rect class='rs-bar'
+              x='0' y='36' width='70' height='8' rx='4'/>
+      </g>
+
+      <!-- Step 4: 20 / 30 = 66.67% -->
+      <g transform='translate(714 0)'>
+        <text x='0' y='22'
+              class='rs-step-label rs-muted'>#4</text>
+        <text x='210' y='22' class='rs-value'>20 s</text>
+
+        <use href='#rs-progress-track'
+             xlink:href='#rs-progress-track'/>
+        <rect class='rs-bar'
+              x='0' y='36' width='140' height='8' rx='4'/>
+      </g>
+
+      <!-- Step 5: 30 / 30 = 100% -->
+      <g transform='translate(952 0)'>
+        <text x='0' y='22'
+              class='rs-step-label rs-muted'>#5</text>
+        <text x='210' y='22' class='rs-value'>30 s</text>
+
+        <use href='#rs-progress-track'
+             xlink:href='#rs-progress-track'/>
+        <rect class='rs-bar'
+              x='0' y='36' width='210' height='8' rx='4'/>
+      </g>
+    </g>
+  </g>
+</svg>

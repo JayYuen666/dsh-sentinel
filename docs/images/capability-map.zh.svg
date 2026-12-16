@@ -1,0 +1,419 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1180" height="720"
+     viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet"
+     role="img" aria-labelledby="sc-title sc-desc"
+     class="dss-ink" font-size="15"
+     font-family="Inter, system-ui, -apple-system, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+
+  <title id="sc-title">哨兵四段与它交给的官方基座</title>
+  <desc id="sc-desc">四段能力浮在一条官方基座带之上：守卫、门禁、中断恢复、经验四段由本包自己实现；先读后改策略与重启续跑留在宿主那一侧，请求重试先走宿主，本包只在官方拒绝后接限速阶梯。</desc>
+
+  <style>
+    /* ============================
+       浅色主题
+       ============================ */
+    .dss-bg    { fill: #F4F7FC; }
+    .dss-card  { fill: #FFFFFF; stroke: #DCE4EF; }
+    .dss-base  { fill: #EAF2FD; stroke: #C5D8F1; }
+    .dss-ink   { fill: #18283F; }
+    .dss-muted { fill: #4E6079; }
+    .dss-rule  { stroke: #D8E2EF; fill: none; }
+    .dss-grid  { fill: #A4B5CE; }
+    .dss-base-rule { stroke: #CCDDF2; fill: none; }
+
+    .dss-guard   { color: #7041C8; }
+    .dss-quality { color: #1D60BD; }
+    .dss-rescue  { color: #08766B; }
+    .dss-learn   { color: #AD4D18; }
+
+    /* ============================
+       深色主题
+       ============================ */
+    @media (prefers-color-scheme: dark) {
+      .dss-bg    { fill: #0B1220; }
+      .dss-card  { fill: #141F32; stroke: #2B3A50; }
+      .dss-base  { fill: #11243B; stroke: #304D70; }
+      .dss-ink   { fill: #EAF0FC; }
+      .dss-muted { fill: #B1C0D6; }
+      .dss-rule  { stroke: #30415A; }
+      .dss-grid  { fill: #536887; }
+      .dss-base-rule { stroke: #2C4665; }
+
+      .dss-guard   { color: #BCA5FF; }
+      .dss-quality { color: #8ABEFF; }
+      .dss-rescue  { color: #60DFCB; }
+      .dss-learn   { color: #FFB77E; }
+    }
+
+    /* ============================
+       字体与排版
+       ============================ */
+    .dss-heading {
+      fill: currentColor;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .dss-list {
+      font-size: 16.5px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .dss-note {
+      font-size: 15px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    .dss-icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .dss-code,
+    .dss-mono,
+    .dss-path {
+      font-family: ui-monospace, SFMono-Regular, Consolas,
+                   'Liberation Mono', 'DejaVu Sans Mono', monospace;
+      font-variant-ligatures: none;
+      letter-spacing: 0;
+    }
+
+    .dss-code {
+      fill: currentColor;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .dss-mono {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .dss-path {
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+
+    .dss-base-text {
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+  </style>
+
+  <defs>
+    <!-- 品牌渐变 -->
+    <linearGradient id="dss-brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8060ED"/>
+      <stop offset="1" stop-color="#3568D9"/>
+    </linearGradient>
+
+    <!-- 顶部装饰网格 -->
+    <pattern id="dss-dots" width="14" height="14"
+             patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r="1.15"
+              class="dss-grid" opacity=".45"/>
+    </pattern>
+
+    <!-- ============================
+         四张卡片共用框架
+         卡片宽度：260
+         正文起点：36
+         正文安全宽度：204
+         ============================ -->
+    <g id="dss-frame">
+      <!-- 卡片投影 -->
+      <rect y="4" width="260" height="336" rx="18"
+            fill="#071A36" opacity=".045"/>
+
+      <!-- 缩短连接线，为官方基座增加空间 -->
+      <path d="M130 336V360" stroke="currentColor"
+            stroke-width="2" opacity=".55"/>
+      <circle cx="130" cy="360" r="4.5"
+              class="dss-bg" stroke="currentColor" stroke-width="2"/>
+
+      <!-- 卡片主体 -->
+      <rect width="260" height="336" rx="18"
+            class="dss-card"/>
+
+      <!-- 图标底座 -->
+      <rect x="20" y="21" width="50" height="50" rx="14"
+            fill="currentColor" opacity=".11"/>
+
+      <!-- 标题分隔线 -->
+      <path d="M20 90H240" class="dss-rule"/>
+      <path d="M20 90H56" stroke="currentColor"
+            stroke-width="2.5" stroke-linecap="round"/>
+
+      <!-- 功能清单圆点 -->
+      <g fill="currentColor">
+        <circle cx="22" cy="114" r="3.2"/>
+        <circle cx="22" cy="147" r="3.2"/>
+        <circle cx="22" cy="180" r="3.2"/>
+        <circle cx="22" cy="213" r="3.2"/>
+      </g>
+
+      <!-- 补充说明区域 -->
+      <path d="M1 240H259V318Q259 335 242 335H18Q1 335 1 318Z"
+            fill="currentColor" opacity=".065"/>
+
+      <!-- 左侧强调线 -->
+      <rect x="20" y="258" width="3" height="60" rx="1.5"
+            fill="currentColor" opacity=".5"/>
+    </g>
+
+    <!-- 守卫：盾牌 -->
+    <g id="dss-shield" class="dss-icon">
+      <path d="M14 2L25 6V13C25 19.5 20 24 14 26.5C8 24 3 19.5 3 13V6Z"/>
+      <path d="M9 14L12.5 17.5L19.5 10.5"/>
+    </g>
+
+    <!-- 门禁：检查与验证 -->
+    <g id="dss-check" class="dss-icon">
+      <circle cx="12" cy="12" r="9.5"/>
+      <path d="M19 19L26 26"/>
+      <path d="M7.5 12L10.7 15.2L16.5 9.4"/>
+    </g>
+
+    <!-- 中断恢复：救生圈 -->
+    <g id="dss-life" class="dss-icon">
+      <circle cx="14" cy="14" r="12"/>
+      <circle cx="14" cy="14" r="5"/>
+      <path d="M5.5 5.5L10.5 10.5M17.5 17.5L22.5 22.5"/>
+      <path d="M22.5 5.5L17.5 10.5M10.5 17.5L5.5 22.5"/>
+    </g>
+
+    <!-- 经验：知识库 -->
+    <g id="dss-book" class="dss-icon">
+      <path d="M14 7C10.5 4 6.5 3.5 2 4.5V23C6.5 22 10.5 22.5 14 25.5C17.5 22.5 21.5 22 26 23V4.5C21.5 3.5 17.5 4 14 7Z"/>
+      <path d="M14 7V25.5M6 10Q8 9.5 10.5 11M17.5 11Q20 9.5 22 10"/>
+    </g>
+  </defs>
+
+  <!-- ============================
+       画布与官方基座背景
+       基座高度由 188 增加至 200
+       底部边距仍为 32
+       ============================ -->
+  <rect width="1180" height="720" class="dss-bg"/>
+
+  <rect x="40" y="488" width="1100" height="200" rx="20"
+        class="dss-base"/>
+
+  <!-- ============================
+       品牌标题
+       ============================ -->
+  <g transform="translate(40 32)" aria-hidden="true">
+    <rect width="64" height="64" rx="18"
+          fill="url(#dss-brand)"/>
+    <g fill="none" stroke="#FFFFFF" stroke-width="3"
+       stroke-linecap="round" stroke-linejoin="round">
+      <path d="M32 11L50 18V30C50 41 42 49 32 53C22 49 14 41 14 30V18Z"/>
+      <path d="M20 32H26L30 24L35 40L39 32H44"/>
+    </g>
+  </g>
+
+  <text x="124" y="60" font-size="34" font-weight="700"
+        letter-spacing="-.9">dsh-sentinel</text>
+
+  <text x="124" y="92" font-size="16.5"
+        class="dss-muted">四段能力，一个设置接口，一个数据命名空间</text>
+
+  <!-- 四条能力路径汇聚为一个设置接口 -->
+  <g transform="translate(804 64)" aria-hidden="true">
+    <rect x="-20" y="-42" width="356" height="84" rx="14"
+          fill="url(#dss-dots)"/>
+
+    <g fill="none" stroke-width="2"
+       stroke-linecap="round" opacity=".65">
+      <path class="dss-guard" stroke="currentColor"
+            d="M76 -30H161Q178 -30 191 -20L216 0"/>
+      <path class="dss-quality" stroke="currentColor"
+            d="M16 -10H160Q176 -10 192 -6L216 0"/>
+      <path class="dss-rescue" stroke="currentColor"
+            d="M46 10H160Q176 10 192 6L216 0"/>
+      <path class="dss-learn" stroke="currentColor"
+            d="M96 30H161Q178 30 191 20L216 0"/>
+      <path d="M216 0H316" stroke="#6583E5"/>
+    </g>
+
+    <circle cx="76" cy="-30" r="4"
+            class="dss-guard" fill="currentColor"/>
+    <circle cx="16" cy="-10" r="4"
+            class="dss-quality" fill="currentColor"/>
+    <circle cx="46" cy="10" r="4"
+            class="dss-rescue" fill="currentColor"/>
+    <circle cx="96" cy="30" r="4"
+            class="dss-learn" fill="currentColor"/>
+    <circle cx="216" cy="0" r="10" class="dss-bg"
+            stroke="#6583E5" stroke-width="2"/>
+    <circle cx="216" cy="0" r="4" fill="#6583E5"/>
+    <circle cx="316" cy="0" r="4" fill="#6583E5"/>
+  </g>
+
+  <!-- ============================
+       01 · 守卫
+       ============================ -->
+  <g transform="translate(40 128)" class="dss-guard">
+    <use xlink:href="#dss-frame"/>
+    <use xlink:href="#dss-shield" x="31" y="32"/>
+
+    <text x="84" y="42" class="dss-heading">守卫</text>
+    <text x="84" y="67" class="dss-muted">派发之前</text>
+
+    <g class="dss-list">
+      <text x="36" y="120">危险命令文本</text>
+      <text x="36" y="153">密钥与凭据路径</text>
+      <text x="36" y="186">首次编辑取证门</text>
+      <text x="36" y="219">完全权限的三个出口</text>
+    </g>
+
+    <g class="dss-muted dss-note">
+      <text x="36" y="269">沙箱看不见的那一面</text>
+      <text x="36" y="293">由它拦截：网络、</text>
+      <text x="36" y="317">进程、git 历史</text>
+    </g>
+  </g>
+
+  <!-- ============================
+       02 · 门禁
+       ============================ -->
+  <g transform="translate(320 128)" class="dss-quality">
+    <use xlink:href="#dss-frame"/>
+    <use xlink:href="#dss-check" x="31" y="32"/>
+
+    <text x="84" y="42" class="dss-heading">门禁</text>
+    <text x="84" y="67" class="dss-muted">回合结束时</text>
+
+    <g class="dss-list">
+      <text x="36" y="120">项目自己声明的优先</text>
+
+      <!-- 混排长文本：控制在 190px 内 -->
+      <text x="36" y="153"
+            textLength="190"
+            lengthAdjust="spacingAndGlyphs">九条语言族 + <tspan class="dss-mono">Bazel/Make</tspan></text>
+
+      <text x="36" y="186">一份单批时间预算</text>
+      <text x="36" y="219">steer 在同一回合续跑</text>
+    </g>
+
+    <g class="dss-muted dss-note">
+      <text x="36" y="269">门禁未通过时在同回合</text>
+      <text x="36" y="293">续跑并重试批次，</text>
+      <text x="36" y="317">直到通过或配额用尽</text>
+    </g>
+  </g>
+
+  <!-- ============================
+       03 · 中断恢复
+       ============================ -->
+  <g transform="translate(600 128)" class="dss-rescue">
+    <use xlink:href="#dss-frame"/>
+    <use xlink:href="#dss-life" x="31" y="32"/>
+
+    <text x="84" y="42" class="dss-heading">中断恢复</text>
+    <text x="84" y="67" class="dss-muted">中断之后</text>
+
+    <g class="dss-list">
+      <text x="36" y="120">失败分类与重试阶梯</text>
+      <text x="36" y="153">回合续跑与续写</text>
+      <text x="36" y="186">未完成的 todo</text>
+      <text x="36" y="219">限速类排在本包这一层</text>
+    </g>
+
+    <g class="dss-muted dss-note">
+      <text x="36" y="269">只管进程内；</text>
+      <text x="36" y="293">进程重启由宿主的</text>
+      <text x="36" y="317">自动续跑服务接手</text>
+    </g>
+  </g>
+
+  <!-- ============================
+       04 · 经验
+       ============================ -->
+  <g transform="translate(880 128)" class="dss-learn">
+    <use xlink:href="#dss-frame"/>
+    <use xlink:href="#dss-book" x="31" y="32"/>
+
+    <text x="84" y="42" class="dss-heading">经验</text>
+    <text x="84" y="67" class="dss-muted">写进下一个回合</text>
+
+    <g class="dss-list">
+      <text x="36" y="120">规则库，先写日志</text>
+      <text x="36" y="153">升级、降级、衰减</text>
+      <text x="36" y="186">已确认的规则注入</text>
+      <text x="36" y="219">规则库与一键提炼</text>
+    </g>
+
+    <g class="dss-muted dss-note">
+      <text x="36" y="269">库落在 <tspan class="dss-mono">$DSH_HOME</tspan> 下：</text>
+
+      <!-- 文件路径：等宽字体 + 固定文本长度 -->
+      <text x="36" y="293"
+            class="dss-path"
+            textLength="194"
+            lengthAdjust="spacingAndGlyphs">data/sentinel/lessons.db</text>
+
+      <!-- 保留路径和 JSONL 的完整内容 -->
+      <text x="36" y="317"
+            font-size="14"
+            textLength="198"
+            lengthAdjust="spacingAndGlyphs"><tspan class="dss-path">cache/sentinel/</tspan> 下的 <tspan class="dss-path">JSONL</tspan></text>
+    </g>
+  </g>
+
+  <!-- ============================
+       官方基座
+       整体高度：200px
+       左侧组件列宽：232px
+       右侧说明列宽：798px
+       ============================ -->
+  <g transform="translate(40 488)" class="dss-quality">
+
+    <!-- 分层基座图标 -->
+    <g transform="translate(24 16)" class="dss-icon">
+      <path d="M2 7L14 1L26 7L14 13Z"/>
+      <path d="M2 13L14 19L26 13"/>
+      <path d="M2 19L14 25L26 19"/>
+    </g>
+
+    <!-- 基座标题 -->
+    <text x="64" y="38"
+          font-size="20" font-weight="700">官方基座<tspan class="dss-muted" font-size="16" font-weight="500"> —— 检测、展示，绝不重建</tspan></text>
+
+    <!-- 标题分隔线与列分隔线 -->
+    <path d="M24 56H1076M256 66V188"
+          class="dss-base-rule"/>
+
+    <!-- 三组组件之间的横向分隔线 -->
+    <path d="M24 116H1076M24 152H1076"
+          class="dss-base-rule" opacity=".85"/>
+
+    <!-- 左侧：官方组件名称 -->
+    <g class="dss-code">
+      <text x="24" y="92">fs-observation-policy：</text>
+      <text x="24" y="140">llm-retry：</text>
+      <text x="24" y="176">session-auto-resume：</text>
+    </g>
+
+    <!-- 右侧：官方组件职责说明 -->
+    <g class="dss-base-text">
+
+      <!-- 第一组：按语义拆为两行，行距 24px -->
+      <text x="278" y="80"><tspan x="278" y="80">先读后改策略。补丁就地启用官方那一行；</tspan><tspan x="278" y="104">本包保留文件级事实门：缺引用面或层触达证据的写入被拒，不可判定时放行。</tspan></text>
+
+      <!-- 第二组 -->
+      <text x="278" y="140">请求重试先走它。只有官方拒绝后，本包才接一道五级限速阶梯。</text>
+
+      <!-- 第三组 -->
+      <text x="278" y="176">重启续跑。它是可选 bundle；缺席时总览页保留恢复队列分区并写明未启用。</text>
+    </g>
+  </g>
+</svg>
