@@ -1,0 +1,535 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='sp-layout'
+     data-theme='auto'
+     width='1180' height='620'
+     viewBox='0 0 1180 620'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='sp-title sp-desc'
+     font-size='16'
+     fill='#293D55'>
+
+  <title id='sp-title'>五个设置分区与一张详情卡</title>
+  <desc id='sp-desc'>settings.section 五条，order 33 到 37，另加 plugins.bundle.config 下一张按包名取键的详情卡。每个分区只提交自己那份字段白名单，走 sentinel-settings 命名空间；详情卡没有表单，从不提交。</desc>
+
+  <style>
+    /* ==================================================
+       01. 基础样式与浅色主题
+       data-theme: auto / light / dark
+       ================================================== */
+    #sp-layout {
+      color-scheme: light dark;
+
+      --sp-bg:      #F2F5FA;
+      --sp-paper:   #FFFFFF;
+      --sp-border:  #D8E1ED;
+      --sp-head:    #12223A;
+      --sp-body:    #293D55;
+      --sp-muted:   #4D607B;
+      --sp-on:      #FFFFFF;
+
+      --sp-violet:  #6141B7;
+      --sp-blue:    #1E56B5;
+      --sp-green:   #006B59;
+      --sp-orange:  #934505;
+      --sp-pink:    #A32960;
+      --sp-cyan:    #08637B;
+
+      --sp-shadow:  #152A48;
+      --sp-shade:   .055;
+      --sp-tint:    .045;
+
+      font-family: Inter, system-ui, -apple-system,
+                   BlinkMacSystemFont, 'PingFang SC',
+                   'Microsoft YaHei', 'Noto Sans CJK SC',
+                   'Source Han Sans SC', sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: 0;
+      word-spacing: 0;
+      fill: var(--sp-body);
+      text-rendering: optimizeLegibility;
+      shape-rendering: geometricPrecision;
+    }
+
+    /* ==================================================
+       02. 自动深色主题
+       ================================================== */
+    @media (prefers-color-scheme: dark) {
+      #sp-layout:not([data-theme='light']) {
+        --sp-bg:      #0B1220;
+        --sp-paper:   #152034;
+        --sp-border:  #2D3E56;
+        --sp-head:    #F3F7FD;
+        --sp-body:    #D6E1F1;
+        --sp-muted:   #B1C2D9;
+        --sp-on:      #0A1423;
+
+        --sp-violet:  #C1ADFF;
+        --sp-blue:    #8BBEFF;
+        --sp-green:   #61DDC0;
+        --sp-orange:  #FFC182;
+        --sp-pink:    #FFA2C9;
+        --sp-cyan:    #80DEEF;
+
+        --sp-shadow:  #000000;
+        --sp-shade:   .18;
+        --sp-tint:    .065;
+      }
+    }
+
+    /* ==================================================
+       03. 手动主题覆盖
+       ================================================== */
+    #sp-layout[data-theme='light'] {
+      color-scheme: light;
+    }
+
+    #sp-layout[data-theme='dark'] {
+      color-scheme: dark;
+
+      --sp-bg:      #0B1220;
+      --sp-paper:   #152034;
+      --sp-border:  #2D3E56;
+      --sp-head:    #F3F7FD;
+      --sp-body:    #D6E1F1;
+      --sp-muted:   #B1C2D9;
+      --sp-on:      #0A1423;
+
+      --sp-violet:  #C1ADFF;
+      --sp-blue:    #8BBEFF;
+      --sp-green:   #61DDC0;
+      --sp-orange:  #FFC182;
+      --sp-pink:    #FFA2C9;
+      --sp-cyan:    #80DEEF;
+
+      --sp-shadow:  #000000;
+      --sp-shade:   .18;
+      --sp-tint:    .065;
+    }
+
+    /* ==================================================
+       04. 基础组件
+       ================================================== */
+    .sp-canvas {
+      fill: var(--sp-bg);
+    }
+
+    .sp-paper {
+      fill: var(--sp-paper);
+    }
+
+    .sp-surface {
+      fill: var(--sp-paper);
+      stroke: var(--sp-border);
+      stroke-width: 1;
+    }
+
+    .sp-shadow {
+      fill: var(--sp-shadow);
+      opacity: var(--sp-shade);
+    }
+
+    .sp-tint {
+      fill: currentColor;
+      fill-opacity: var(--sp-tint);
+    }
+
+    /* 分区强调色 */
+    .sp-c1 { color: var(--sp-violet); }
+    .sp-c2 { color: var(--sp-blue); }
+    .sp-c3 { color: var(--sp-green); }
+    .sp-c4 { color: var(--sp-orange); }
+    .sp-c5 { color: var(--sp-pink); }
+    .sp-c6 { color: var(--sp-cyan); }
+
+    /* ==================================================
+       05. 文字层级
+       ================================================== */
+    .sp-heading {
+      fill: var(--sp-head);
+      font-weight: 700;
+    }
+
+    .sp-subtitle {
+      fill: var(--sp-muted);
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    .sp-section {
+      fill: var(--sp-head);
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .sp-number {
+      fill: var(--sp-on);
+      font-size: 20px;
+      font-weight: 700;
+      text-anchor: middle;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sp-key {
+      fill: currentColor;
+      font-family: 'SFMono-Regular', 'Cascadia Code',
+                   Consolas, 'Liberation Mono', monospace;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .sp-detail-title {
+      fill: currentColor;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    /* ==================================================
+       06. 图标与装饰
+       ================================================== */
+    .sp-icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .sp-eye {
+      fill: none;
+      stroke: var(--sp-on);
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  </style>
+
+  <defs>
+    <!-- ================================================
+         横向分区模板：1116 × 66
+         ================================================ -->
+    <g id='sp-row'>
+      <!-- 轻量阴影，避免使用高开销滤镜 -->
+      <rect class='sp-shadow'
+            y='2' width='1116' height='66' rx='14'/>
+
+      <!-- 卡片主体 -->
+      <rect class='sp-surface'
+            x='.5' y='.5'
+            width='1115' height='65' rx='13.5'/>
+
+      <!-- 左侧分区背景 -->
+      <path class='sp-tint'
+            d='M14 1 H278 V65 H14
+               A13 13 0 0 1 1 52
+               V14 A13 13 0 0 1 14 1 Z'/>
+
+      <!-- 分区与内容分隔线 -->
+      <path d='M278.5 1 V65'
+            fill='none'
+            stroke='currentColor'
+            stroke-opacity='.15'
+            stroke-width='1'/>
+
+      <!-- 编号徽标 -->
+      <rect x='16' y='14'
+            width='38' height='38' rx='11'
+            fill='currentColor'/>
+    </g>
+
+    <!-- 三列列表标记 -->
+    <g id='sp-dots-three' fill='currentColor'>
+      <circle cx='302' r='2.6'/>
+      <circle cx='611' r='2.6'/>
+      <circle cx='920' r='2.6'/>
+    </g>
+
+    <!-- 四列布局中的前三个标记 -->
+    <g id='sp-dots-compact' fill='currentColor'>
+      <circle cx='302' r='2.6'/>
+      <circle cx='508' r='2.6'/>
+      <circle cx='714' r='2.6'/>
+    </g>
+
+    <!-- 四列列表标记 -->
+    <g id='sp-dots-four' fill='currentColor'>
+      <use xlink:href='#sp-dots-compact'/>
+      <circle cx='920' r='2.6'/>
+    </g>
+
+    <!-- 六项列表标记 -->
+    <g id='sp-dots-six'>
+      <use xlink:href='#sp-dots-three' y='20'/>
+      <use xlink:href='#sp-dots-three' y='46'/>
+    </g>
+
+    <!-- 顶部五色装饰轨道 -->
+    <g id='sp-track'>
+      <path d='M0 26 H54 C92 26 92 0 130 0 H216'
+            fill='none'
+            stroke='currentColor'
+            stroke-width='1.8'
+            stroke-opacity='.38'
+            stroke-linecap='round'/>
+
+      <circle cx='216' r='7.5'
+              fill='currentColor' fill-opacity='.12'/>
+
+      <circle cx='216' r='3.6'
+              fill='currentColor'/>
+    </g>
+
+    <!-- 轨道左侧渐隐 -->
+    <linearGradient id='sp-fade' x1='0%' y1='0%' x2='100%' y2='0%'>
+      <stop offset='0%' stop-color='#FFFFFF' stop-opacity='0'/>
+      <stop offset='48%' stop-color='#FFFFFF' stop-opacity='1'/>
+      <stop offset='100%' stop-color='#FFFFFF' stop-opacity='1'/>
+    </linearGradient>
+
+    <mask id='sp-track-mask'
+          maskUnits='userSpaceOnUse'
+          x='800' y='10' width='360' height='90'>
+      <rect x='800' y='10' width='360' height='90'
+            fill='url(#sp-fade)'/>
+    </mask>
+  </defs>
+
+  <!-- ====================================================
+       背景
+       ==================================================== -->
+  <rect class='sp-canvas' width='1180' height='620'/>
+
+  <!-- ====================================================
+       页眉
+       ==================================================== -->
+  <g aria-hidden='true'>
+    <rect class='sp-c1'
+          x='32' y='25' width='5' height='59' rx='2.5'
+          fill='currentColor'/>
+
+    <g mask='url(#sp-track-mask)'>
+      <g transform='translate(810 23)'>
+        <use xlink:href='#sp-track' class='sp-c1'/>
+        <use xlink:href='#sp-track' class='sp-c2' x='28' y='9'/>
+        <use xlink:href='#sp-track' class='sp-c3' x='56' y='18'/>
+        <use xlink:href='#sp-track' class='sp-c4' x='84' y='27'/>
+        <use xlink:href='#sp-track' class='sp-c5' x='112' y='36'/>
+      </g>
+    </g>
+  </g>
+
+  <text class='sp-heading' x='53' y='49' font-size='30'>一节一行，order 33 到 37</text>
+  <text class='sp-subtitle' x='53' y='80'>每页只提交自己那份字段白名单，统一走 sentinel-settings 命名空间</text>
+
+  <!-- ====================================================
+       1. 总览
+       ==================================================== -->
+  <g class='sp-c1' transform='translate(32 104)'>
+    <use xlink:href='#sp-row'/>
+
+    <text class='sp-number' x='35' y='40'>1</text>
+    <text class='sp-section' x='68' y='27'>总览</text>
+
+    <!-- 总览图标 -->
+    <g class='sp-icon' transform='translate(232 21)' aria-hidden='true'>
+      <rect x='3' y='3' width='7' height='7' rx='1.6'/>
+      <rect x='14' y='3' width='7' height='7' rx='1.6'/>
+      <rect x='3' y='14' width='7' height='7' rx='1.6'/>
+      <rect x='14' y='14' width='7' height='7' rx='1.6'/>
+    </g>
+
+    <use xlink:href='#sp-dots-four' y='33' aria-hidden='true'/>
+
+    <text x='316' y='39'>四段读数</text>
+    <text x='522' y='39'>让出的段徽标</text>
+    <text x='728' y='39'>官方恢复队列</text>
+    <text x='934' y='39'>续跑与忽略动作</text>
+
+    <text class='sp-key' x='68' y='50'>sentinel-overview</text>
+  </g>
+
+  <!-- ====================================================
+       2. 守卫
+       ==================================================== -->
+  <g class='sp-c2' transform='translate(32 178)'>
+    <use xlink:href='#sp-row'/>
+
+    <text class='sp-number' x='35' y='40'>2</text>
+    <text class='sp-section' x='68' y='27'>守卫</text>
+
+    <!-- 盾牌图标 -->
+    <g class='sp-icon' transform='translate(232 21)' aria-hidden='true'>
+      <path d='M12 2.5 L20 5.5 V11
+               C20 16.1 16.8 19.6 12 21.5
+               C7.2 19.6 4 16.1 4 11 V5.5 Z'/>
+      <path d='M8.5 11.8 L10.9 14.2 L15.7 9.2'/>
+    </g>
+
+    <use xlink:href='#sp-dots-three' y='33' aria-hidden='true'/>
+
+    <text x='316' y='39'>总开关</text>
+    <text x='625' y='39'>判定计时开关</text>
+    <text x='934' y='39'>额外的密钥路径模式</text>
+
+    <text class='sp-key' x='68' y='50'>sentinel-guard</text>
+  </g>
+
+  <!-- ====================================================
+       3. 门禁
+       ==================================================== -->
+  <g class='sp-c3' transform='translate(32 252)'>
+    <use xlink:href='#sp-row'/>
+
+    <text class='sp-number' x='35' y='40'>3</text>
+    <text class='sp-section' x='68' y='27'>门禁</text>
+
+    <!-- 门禁图标 -->
+    <g class='sp-icon' transform='translate(232 21)' aria-hidden='true'>
+      <rect x='4' y='10' width='16' height='11' rx='2.5'/>
+      <path d='M7 10 V7 A5 5 0 0 1 17 7 V10'/>
+      <circle cx='12' cy='14.5' r='1' fill='currentColor' stroke='none'/>
+      <path d='M12 15 V17.5'/>
+    </g>
+
+    <use xlink:href='#sp-dots-six' aria-hidden='true'/>
+
+    <text x='316' y='26'>总开关</text>
+    <text x='625' y='26'>每回合注入配额</text>
+    <text x='934' y='26'>单批预算（毫秒）</text>
+
+    <text x='316' y='52'>额外 pnpm 脚本</text>
+    <text x='625' y='52'>联网安全审计</text>
+    <text x='934' y='52'>只读部署值</text>
+
+    <text class='sp-key' x='68' y='50'>sentinel-gate</text>
+  </g>
+
+  <!-- ====================================================
+       4. 中断恢复
+       ==================================================== -->
+  <g class='sp-c4' transform='translate(32 326)'>
+    <use xlink:href='#sp-row'/>
+
+    <text class='sp-number' x='35' y='40'>4</text>
+    <text class='sp-section' x='68' y='27'>中断恢复</text>
+
+    <!-- 恢复图标 -->
+    <g class='sp-icon' transform='translate(232 21)' aria-hidden='true'>
+      <path d='M3 10 A9 9 0 1 1 4.2 16.5'/>
+      <path d='M3 4 V10 H9'/>
+      <path d='M12 7 V12 L15.5 14.5'/>
+    </g>
+
+    <use xlink:href='#sp-dots-six' aria-hidden='true'/>
+
+    <text x='316' y='26'>总开关</text>
+    <text x='625' y='26'>不接手的 provider</text>
+    <text x='934' y='26'>续跑与续写延迟、冷却</text>
+
+    <text x='316' y='52'>三张次数上限</text>
+    <text x='625' y='52'>未完成 todo 策略</text>
+    <text x='934' y='52'>链式续跑延迟</text>
+
+    <text class='sp-key' x='68' y='50'>sentinel-rescue</text>
+  </g>
+
+  <!-- ====================================================
+       5. 经验
+       ==================================================== -->
+  <g class='sp-c5' transform='translate(32 400)'>
+    <use xlink:href='#sp-row'/>
+
+    <text class='sp-number' x='35' y='40'>5</text>
+    <text class='sp-section' x='68' y='27'>经验</text>
+
+    <!-- 书本图标 -->
+    <g class='sp-icon' transform='translate(232 21)' aria-hidden='true'>
+      <path d='M12 6
+               C9.2 4 5.2 3.5 2 4.5 V18.5
+               C5.3 17.5 9.2 18 12 20
+               C14.8 18 18.7 17.5 22 18.5 V4.5
+               C18.8 3.5 14.8 4 12 6 Z'/>
+      <path d='M12 6 V20'/>
+    </g>
+
+    <use xlink:href='#sp-dots-four' y='20' aria-hidden='true'/>
+    <use xlink:href='#sp-dots-compact' y='46' aria-hidden='true'/>
+
+    <text x='316' y='26'>总开关</text>
+    <text x='522' y='26'>消费人工差评</text>
+    <text x='728' y='26'>注入生效规则</text>
+    <text x='934' y='26'>常驻系统提示段</text>
+
+    <text x='316' y='52'>升级、降级、衰减、恢复</text>
+    <text x='522' y='52'>库容量与证据页条数</text>
+    <text x='728' y='52'>规则库与规则证据</text>
+
+    <text class='sp-key' x='68' y='50'>sentinel-lessons</text>
+  </g>
+
+  <!-- ====================================================
+       详情卡
+       ==================================================== -->
+  <g class='sp-c6' transform='translate(32 480)'>
+    <!-- 独立卡片底层 -->
+    <rect class='sp-surface'
+          x='.5' y='.5'
+          width='1115' height='115' rx='15.5'/>
+
+    <!-- 随主题变化的淡青色背景 -->
+    <rect x='.5' y='.5'
+          width='1115' height='115' rx='15.5'
+          fill='currentColor' fill-opacity='.075'
+          stroke='currentColor' stroke-opacity='.24'/>
+
+    <text class='sp-detail-title' x='24' y='35'>详情卡 —— plugins.bundle.config，键是包名</text>
+
+    <text x='24' y='66'>一张只读卡：紧凑视图只显示一句副标题，page 视图渲染与总览相同的读数（四段计数、让出的段、</text>
+    <text x='24' y='92'>官方恢复队列）。它没有表单，从不提交；保存条长在上面那五个分区里。</text>
+
+    <!-- 只读详情卡装饰 -->
+    <g class='sp-icon'
+       transform='translate(994 58)'
+       aria-hidden='true'>
+
+      <!-- 背景卡片 -->
+      <rect x='-45' y='-27'
+            width='90' height='54' rx='9'
+            transform='translate(-25 0) rotate(-10)'
+            fill='currentColor' fill-opacity='.035'
+            stroke-opacity='.24'/>
+
+      <rect x='-45' y='-27'
+            width='90' height='54' rx='9'
+            transform='translate(25 0) rotate(10)'
+            fill='currentColor' fill-opacity='.035'
+            stroke-opacity='.24'/>
+
+      <!-- 前景卡片 -->
+      <rect class='sp-paper'
+            x='-47' y='-31'
+            width='94' height='62' rx='10'
+            stroke-opacity='.48'/>
+
+      <!-- 信息线 -->
+      <path d='M-28 -13 H-3'
+            stroke-width='4' stroke-opacity='.72'/>
+      <path d='M-28 0 H26 M-28 13 H8'
+            stroke-width='3.2' stroke-opacity='.34'/>
+
+      <!-- 只读徽标 -->
+      <circle cx='43' cy='18' r='21'
+              class='sp-paper' stroke='none'/>
+
+      <circle cx='43' cy='18' r='18'
+              fill='currentColor' stroke='none'/>
+
+      <g class='sp-eye' transform='translate(43 18)'>
+        <path d='M-10 0 Q0 -13 10 0 Q0 13 -10 0 Z'/>
+        <circle r='3.1'/>
+      </g>
+    </g>
+  </g>
+</svg>

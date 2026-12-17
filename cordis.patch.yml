@@ -1,0 +1,12 @@
+- id: fs-observation-policy
+  disabled: false
+
+- insert:
+    # 固定 id：该供应行必须保持开启；停用后本包设置卡会失去 shared 客户端供应。
+    # 多个插件共用同一个 id，宿主会把开关标成“无法唯一定位”并禁用。
+    - id: dsh-plugin-shared
+      name: "@jayyuen66/dsh-plugin-shared"
+    - id: sentinel-settings
+      name: "@jayyuen66/dsh-sentinel/settings"
+    - id: sentinel
+      name: "@jayyuen66/dsh-sentinel"

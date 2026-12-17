@@ -1,0 +1,633 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='ky-sheet'
+     data-theme='auto'
+     width='1240' height='2400'
+     viewBox='0 0 1240 2400'
+     preserveAspectRatio='xMidYMid meet'
+     role='img' aria-labelledby='ky-title ky-desc'
+     xml:lang='zh-CN'>
+
+  <title id='ky-title'>四十个设置键：默认值、归属段与是否部署值</title>
+  <desc id='ky-desc'>四十个里五个是部署值，其余是各自分区的表单设置项；每个分区只向自己的字段白名单提交，走 sentinel-settings 命名空间。</desc>
+
+  <defs>
+    <style>
+      /* ==========================================
+         01. 主题系统 · 浅色默认值
+         ========================================== */
+      #ky-sheet {
+        color-scheme: light dark;
+        font-size: 17px;
+        text-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+
+        --ky-page:    #EFF3F8;
+        --ky-card:    #FFFFFF;
+        --ky-border:  #D6E0EC;
+        --ky-stripe:  #F4F7FB;
+        --ky-rail:    #E1E8F1;
+
+        --ky-ink:     #14263D;
+        --ky-body:    #344960;
+        --ky-muted:   #536981;
+        --ky-value:   #2453A3;
+
+        --ky-guard:   #007269;
+        --ky-gate:    #2456BE;
+        --ky-rescue:  #7040B1;
+        --ky-lessons: #176D43;
+
+        --ky-wash:    #FFF3DE;
+        --ky-amber:   #914600;
+        --ky-inverse: #FFFFFF;
+        --ky-note:    #FFFAF0;
+        --ky-note-bd: #EACFA0;
+
+        --ky-hero-a:  #112641;
+        --ky-hero-b:  #1C416B;
+        --ky-hero-c:  #144656;
+      }
+
+      /* ==========================================
+         02. 深色主题 · 自动跟随系统
+         ========================================== */
+      @media screen and (prefers-color-scheme: dark) {
+        #ky-sheet[data-theme='auto'] {
+          --ky-page:    #0A111C;
+          --ky-card:    #121E2D;
+          --ky-border:  #2B3D54;
+          --ky-stripe:  #192739;
+          --ky-rail:    #304258;
+
+          --ky-ink:     #F0F5FD;
+          --ky-body:    #D0DEEF;
+          --ky-muted:   #ADBED5;
+          --ky-value:   #9EC7FF;
+
+          --ky-guard:   #55DFCF;
+          --ky-gate:    #8DB8FF;
+          --ky-rescue:  #CBAAFF;
+          --ky-lessons: #69DFA5;
+
+          --ky-wash:    #352B1E;
+          --ky-amber:   #FFD087;
+          --ky-inverse: #352204;
+          --ky-note:    #29241C;
+          --ky-note-bd: #5D482A;
+
+          --ky-hero-a:  #101D32;
+          --ky-hero-b:  #152F4D;
+          --ky-hero-c:  #103440;
+        }
+      }
+
+      /* 固定深色模式 */
+      #ky-sheet[data-theme='dark'] {
+        color-scheme: dark;
+        --ky-page:    #0A111C;
+        --ky-card:    #121E2D;
+        --ky-border:  #2B3D54;
+        --ky-stripe:  #192739;
+        --ky-rail:    #304258;
+
+        --ky-ink:     #F0F5FD;
+        --ky-body:    #D0DEEF;
+        --ky-muted:   #ADBED5;
+        --ky-value:   #9EC7FF;
+
+        --ky-guard:   #55DFCF;
+        --ky-gate:    #8DB8FF;
+        --ky-rescue:  #CBAAFF;
+        --ky-lessons: #69DFA5;
+
+        --ky-wash:    #352B1E;
+        --ky-amber:   #FFD087;
+        --ky-inverse: #352204;
+        --ky-note:    #29241C;
+        --ky-note-bd: #5D482A;
+
+        --ky-hero-a:  #101D32;
+        --ky-hero-b:  #152F4D;
+        --ky-hero-c:  #103440;
+      }
+
+      #ky-sheet[data-theme='light'] {
+        color-scheme: light;
+      }
+
+      /* ==========================================
+         03. 字体与排版
+         ========================================== */
+      #ky-sheet, .ky-fn, .ky-no, .ky-yes {
+        font-family: Inter, -apple-system, BlinkMacSystemFont,
+          'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+          'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
+      }
+
+      #ky-sheet, .ky-fn {
+        fill: #344960;
+        fill: var(--ky-body);
+      }
+
+      .ky-code, .ky-rows {
+        font-family: 'SFMono-Regular', 'Cascadia Mono',
+          Consolas, Menlo, 'Liberation Mono',
+          'DejaVu Sans Mono', monospace;
+        font-variant-ligatures: none;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ky-title {
+        font-size: 36px;
+        font-weight: 750;
+        letter-spacing: .5px;
+        fill: #F8FBFF;
+      }
+
+      .ky-sub {
+        font-size: 18px;
+        fill: #DEEBFA;
+      }
+
+      .ky-mark {
+        font-weight: 700;
+        fill: #FFD38B;
+      }
+
+      .ky-section {
+        font-size: 22px;
+        font-weight: 700;
+        fill: currentColor;
+      }
+
+      .ky-head {
+        font-size: 15px;
+        font-weight: 600;
+        fill: #536981;
+        fill: var(--ky-muted);
+      }
+
+      .ky-rows {
+        font-size: 17px;
+        font-weight: 600;
+        fill: #14263D;
+        fill: var(--ky-ink);
+      }
+
+      .ky-v {
+        font-weight: 500;
+        fill: #2453A3;
+        fill: var(--ky-value);
+      }
+
+      .ky-fn {
+        font-size: 17px;
+        font-weight: 400;
+      }
+
+      .ky-no, .ky-yes {
+        font-size: 16px;
+        text-anchor: middle;
+      }
+
+      .ky-no {
+        font-weight: 400;
+        fill: #536981;
+        fill: var(--ky-muted);
+      }
+
+      .ky-yes {
+        font-weight: 700;
+        color: #FFFFFF;
+        color: var(--ky-inverse);
+        fill: currentColor;
+      }
+
+      .ky-foot-title {
+        font-size: 19px;
+        font-weight: 700;
+      }
+
+      .ky-strong {
+        fill: #14263D;
+        fill: var(--ky-ink);
+      }
+
+      /* ==========================================
+         04. 表格、卡片及配色
+         ========================================== */
+      .ky-page {
+        fill: #EFF3F8;
+        fill: var(--ky-page);
+      }
+
+      .ky-panel {
+        fill: #FFFFFF;
+        fill: var(--ky-card);
+        stroke: #D6E0EC;
+        stroke: var(--ky-border);
+        stroke-width: 1;
+      }
+
+      .ky-stripe {
+        fill: #F4F7FB;
+        fill: var(--ky-stripe);
+      }
+
+      .ky-guard {
+        color: #007269;
+        color: var(--ky-guard);
+      }
+
+      .ky-gate {
+        color: #2456BE;
+        color: var(--ky-gate);
+      }
+
+      .ky-rescue {
+        color: #7040B1;
+        color: var(--ky-rescue);
+      }
+
+      .ky-lessons {
+        color: #176D43;
+        color: var(--ky-lessons);
+      }
+
+      .ky-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .ky-rail, .ky-active {
+        fill: none;
+        stroke-width: 5;
+        stroke-linecap: round;
+      }
+
+      .ky-rail {
+        stroke: #E1E8F1;
+        stroke: var(--ky-rail);
+      }
+
+      .ky-active {
+        stroke: currentColor;
+      }
+
+      .ky-deploy {
+        fill: #FFF3DE;
+        fill: var(--ky-wash);
+      }
+
+      .ky-pill {
+        fill: #914600;
+        fill: var(--ky-amber);
+      }
+
+      .ky-warn {
+        color: #914600;
+        color: var(--ky-amber);
+        fill: currentColor;
+      }
+
+      .ky-note {
+        fill: #FFFAF0;
+        fill: var(--ky-note);
+        stroke: #EACFA0;
+        stroke: var(--ky-note-bd);
+        stroke-width: 1;
+      }
+
+      .ky-hero-a { stop-color: var(--ky-hero-a); }
+      .ky-hero-b { stop-color: var(--ky-hero-b); }
+      .ky-hero-c { stop-color: var(--ky-hero-c); }
+    </style>
+
+    <!-- ==========================================
+         05. 公共视觉组件
+         ========================================== -->
+
+    <!-- 标题背景渐变 -->
+    <linearGradient id='ky-hero' x1='0' y1='0' x2='1' y2='.25'>
+      <stop offset='0' class='ky-hero-a' stop-color='#112641'/>
+      <stop offset='.62' class='ky-hero-b' stop-color='#1C416B'/>
+      <stop offset='1' class='ky-hero-c' stop-color='#144656'/>
+    </linearGradient>
+
+    <!-- 标题背景装饰裁切 -->
+    <clipPath id='ky-hero-clip'>
+      <rect width='1240' height='144'/>
+    </clipPath>
+
+    <!-- 锁形图标 -->
+    <g id='ky-lock' class='ky-icon'>
+      <rect x='4' y='10' width='16' height='11' rx='3'/>
+      <path d='M7.5 10V7a4.5 4.5 0 0 1 9 0v3 M12 14v3'/>
+    </g>
+
+    <!-- 公共分区标题底座、表头与位置指示条 -->
+    <g id='ky-columns'>
+      <rect x='20' y='10' width='34' height='34' rx='10'
+            fill='currentColor' fill-opacity='.12'/>
+
+      <path class='ky-rail'
+            d='M966 27h12 M986 27h28 M1022 27h56 M1086 27h64'/>
+
+      <rect x='8' y='54' width='1160' height='34' rx='7'
+            fill='currentColor' fill-opacity='.075'/>
+
+      <path d='M312.5 62v18 M428.5 62v18 M516.5 62v18'
+            fill='none' stroke='currentColor'
+            stroke-opacity='.22' stroke-width='1'/>
+
+      <g class='ky-head'>
+        <text x='24' y='76'>键</text>
+        <text x='332' y='76'>默认</text>
+        <text x='472' y='76' text-anchor='middle'>部署值</text>
+        <text x='536' y='76'>作用（有界的写出范围）</text>
+      </g>
+    </g>
+
+    <!-- 普通交替行，标准行高 40 -->
+    <rect id='ky-alt' class='ky-stripe'
+          x='8' y='1' width='1160' height='38' rx='6'/>
+
+    <!-- 前十二行的公共交替背景 -->
+    <g id='ky-alt12'>
+      <use xlink:href='#ky-alt' y='128'/>
+      <use xlink:href='#ky-alt' y='208'/>
+      <use xlink:href='#ky-alt' y='288'/>
+      <use xlink:href='#ky-alt' y='368'/>
+      <use xlink:href='#ky-alt' y='448'/>
+      <use xlink:href='#ky-alt' y='528'/>
+    </g>
+
+    <!-- 部署值专用行 -->
+    <g id='ky-deploy-row'>
+      <rect class='ky-deploy'
+            x='8' y='1' width='1160' height='38' rx='7'/>
+      <rect class='ky-pill'
+            x='8' y='9' width='4' height='22' rx='2'/>
+      <rect class='ky-pill'
+            x='440' y='7' width='64' height='26' rx='13'/>
+      <use xlink:href='#ky-lock' class='ky-yes'
+           transform='translate(450 11) scale(.75)'/>
+    </g>
+  </defs>
+
+  <!-- ==========================================
+       06. 页面背景与标题区域
+       ========================================== -->
+  <rect class='ky-page' width='1240' height='2400'/>
+
+  <g clip-path='url(#ky-hero-clip)' aria-hidden='true'>
+    <rect width='1240' height='144' fill='url(#ky-hero)'/>
+
+    <!-- 低对比度几何装饰 -->
+    <g fill='none' stroke='#A4DAFF' stroke-opacity='.065'>
+      <circle cx='1150' cy='-85' r='170' stroke-width='1.5'/>
+      <circle cx='1150' cy='-85' r='210' stroke-width='1.5'/>
+      <circle cx='1150' cy='-85' r='250' stroke-width='1.5'/>
+      <path d='M650 150L865 -24 M750 150L965 -24'
+            stroke-width='1'/>
+    </g>
+  </g>
+
+  <!-- 设置图标 -->
+  <g transform='translate(32 28)' aria-hidden='true'>
+    <rect width='48' height='48' rx='14'
+          fill='#FFFFFF' fill-opacity='.1'
+          stroke='#FFFFFF' stroke-opacity='.22'/>
+    <g fill='none' stroke='#F3F8FF' stroke-width='2.2'
+       stroke-linecap='round' stroke-linejoin='round'>
+      <path d='M11 15h5 M24 15h13
+               M11 24h14 M33 24h4
+               M11 33h3 M22 33h15'/>
+      <circle cx='20' cy='15' r='3.5'/>
+      <circle cx='29' cy='24' r='3.5'/>
+      <circle cx='18' cy='33' r='3.5'/>
+    </g>
+  </g>
+
+  <text class='ky-title' x='98' y='65'>设置键：每一个是什么</text>
+
+  <!-- 40 个刻度：3 / 7 / 14 / 16 -->
+  <g transform='translate(825 51)' aria-hidden='true'>
+    <g fill='none' stroke-width='20' stroke-dasharray='5 4'>
+      <path stroke='#60E1CF' d='M0 0H23'/>
+      <path stroke='#99BEFF' d='M36 0H95'/>
+      <path stroke='#CEB1FF' d='M108 0H230'/>
+      <path stroke='#78E2AE' d='M243 0H383'/>
+    </g>
+    <!-- 五个部署值的位置 -->
+    <g fill='#FFD38B'>
+      <circle cx='83.5' cy='18' r='2.5'/>
+      <circle cx='92.5' cy='18' r='2.5'/>
+      <circle cx='362.5' cy='18' r='2.5'/>
+      <circle cx='371.5' cy='18' r='2.5'/>
+      <circle cx='380.5' cy='18' r='2.5'/>
+    </g>
+  </g>
+
+  <text class='ky-sub' x='32' y='112'>四段四十个键；<tspan class='ky-mark'>部署值 = 是</tspan> 的键从设置行的 <tspan class='ky-code'>config:</tspan> 块读取，卡上只读展示，永不进表单白名单——<tspan class='ky-mark'>改后热重载，越界告警并回落内置默认</tspan></text>
+
+  <!-- ==========================================
+       07. 守卫（3）
+       ========================================== -->
+  <g transform='translate(32 164)'>
+    <rect class='ky-panel' width='1176' height='216' rx='18'/>
+
+    <g class='ky-guard'>
+      <use xlink:href='#ky-columns'/>
+      <path class='ky-icon' transform='translate(25 15)'
+            d='M12 2l9 3.5v6c0 5.5-4.1 8.8-9 10.5-4.9-1.7-9-5-9-10.5v-6Z M8 12l2.5 2.5L16 9'/>
+      <text class='ky-section' x='68' y='35'>守卫（3）</text>
+      <path class='ky-active' d='M966 27h12'/>
+    </g>
+
+    <use xlink:href='#ky-alt' y='128'/>
+
+    <g class='ky-rows'>
+      <text x='24' y='114'>guardEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>拦截总开关；关掉后所有命令直接放行</tspan></text>
+
+      <text x='24' y='154'>guardJudgeStats<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>是否采样判定耗时；关掉不影响裁决</tspan></text>
+
+      <text x='24' y='194'>guardExtraSecretPatterns<tspan class='ky-v' x='332'>[]</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>追加密钥与凭据正则源码串，与内置取并集</tspan></text>
+    </g>
+  </g>
+
+  <!-- ==========================================
+       08. 门禁（7）
+       ========================================== -->
+  <g transform='translate(32 396)'>
+    <rect class='ky-panel' width='1176' height='376' rx='18'/>
+
+    <g class='ky-gate'>
+      <use xlink:href='#ky-columns'/>
+      <path class='ky-icon' transform='translate(25 15)'
+            d='M3 21V4h3v17 M18 21V4h3v17 M6 9Q12 4 18 9 M6 18h12 M12 7v11 M9 8v10 M15 8v10'/>
+      <text class='ky-section' x='68' y='35'>门禁（7）</text>
+      <path class='ky-active' d='M986 27h28'/>
+    </g>
+
+    <use xlink:href='#ky-alt' y='128'/>
+    <use xlink:href='#ky-alt' y='208'/>
+    <use xlink:href='#ky-deploy-row' y='288'/>
+    <use xlink:href='#ky-deploy-row' y='328'/>
+
+    <g class='ky-rows'>
+      <text x='24' y='114'>gateEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>回合结束门禁总开关</tspan></text>
+
+      <text x='24' y='154'>gateMaxInjectsPerTurn<tspan class='ky-v' x='332'>2</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>同一修复链每回合最多重开几次；1..5；整批通过清零</tspan></text>
+
+      <text x='24' y='194'>gateBudgetMs<tspan class='ky-v' x='332'>300000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>单批共享一份预算池；同回合重试各取新的一份；10000..600000 毫秒</tspan></text>
+
+      <text x='24' y='234'>gatePnpmScripts<tspan class='ky-v' x='332'>""</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>逗号分隔的 pnpm 脚本；只接受同根 package.json scripts 中存在的名字</tspan></text>
+
+      <text x='24' y='274'>gateSecurityAudit<tspan class='ky-v' x='332'>false</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>是否在基础门禁外追加供应链审计命令（可能多条）</tspan></text>
+
+      <text x='24' y='314'>maxRootDepth<tspan class='ky-v' x='332'>10</tspan><tspan class='ky-yes' x='482'>是</tspan><tspan class='ky-fn' x='536'>从工作目录向上找项目根的层数；0 = 不向上找</tspan></text>
+
+      <text x='24' y='354'>gateStdoutMaxBytes<tspan class='ky-v' x='332'>65536</tspan><tspan class='ky-yes' x='482'>是</tspan><tspan class='ky-fn' x='536'>捕获输出字节上限；超出只留尾部；4096..1048576</tspan></text>
+    </g>
+  </g>
+
+  <!-- ==========================================
+       09. 中断恢复（14）
+       ========================================== -->
+  <g transform='translate(32 788)'>
+    <rect class='ky-panel' width='1176' height='656' rx='18'/>
+
+    <g class='ky-rescue'>
+      <use xlink:href='#ky-columns'/>
+      <path class='ky-icon' transform='translate(25 15)'
+            d='M3 4v6h6 M3 10a9 9 0 1 1 2.4 8.5 M12 7v5l3.5 2'/>
+      <text class='ky-section' x='68' y='35'>中断恢复（14）</text>
+      <path class='ky-active' d='M1022 27h56'/>
+    </g>
+
+    <use xlink:href='#ky-alt12'/>
+    <use xlink:href='#ky-alt' y='608'/>
+
+    <g class='ky-rows'>
+      <text x='24' y='114'>rescueEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>中断恢复总开关</tspan></text>
+
+      <text x='24' y='154'>rescueProviderExcludes<tspan class='ky-v' x='332'>[]</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>不参与中断恢复的 provider 名单</tspan></text>
+
+      <text x='24' y='194'>rescueResumeDelayMs<tspan class='ky-v' x='332'>10000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>首次续跑前的延迟；1000..300000 毫秒</tspan></text>
+
+      <text x='24' y='234'>rescueResumeCooldownMs<tspan class='ky-v' x='332'>120000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>两次续跑之间的冷却；5000..3600000 毫秒</tspan></text>
+
+      <text x='24' y='274'>rescueMaxResumes<tspan class='ky-v' x='332'>3</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>单会话续跑次数上限；0..20</tspan></text>
+
+      <text x='24' y='314'>rescueChainResumeDelayMs<tspan class='ky-v' x='332'>60000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>失败链上的退避：与基础延迟取较大值并跳过冷却；1000..300000 毫秒</tspan></text>
+
+      <text x='24' y='354'>rescueContinueDelayMs<tspan class='ky-v' x='332'>3000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>续写输出前的延迟；500..300000 毫秒</tspan></text>
+
+      <text x='24' y='394'>rescueContinueCooldownMs<tspan class='ky-v' x='332'>60000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>两次续写之间的冷却；5000..3600000 毫秒</tspan></text>
+
+      <text x='24' y='434'>rescueMaxContinues<tspan class='ky-v' x='332'>3</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>单会话续写次数上限；0..20</tspan></text>
+
+      <text x='24' y='474'>rescueResumeOnOpenTodos<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>有未完成 todo 时是否也算触发中断恢复</tspan></text>
+
+      <text x='24' y='514'>rescueUnfinishedDelayMs<tspan class='ky-v' x='332'>5000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>未完成待办续跑注入前的延迟；1000..300000 毫秒</tspan></text>
+
+      <text x='24' y='554'>rescueUnfinishedCooldownMs<tspan class='ky-v' x='332'>120000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>未完成待办续跑注入之间的冷却；5000..3600000 毫秒</tspan></text>
+
+      <text x='24' y='594'>rescueMaxUnfinished<tspan class='ky-v' x='332'>2</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>未完成待办单会话续跑注入次数上限；0..20</tspan></text>
+
+      <text x='24' y='634'>rescueUnfinishedSteerMode<tspan class='ky-v' x='332'>false</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>用 steer 而不是 followup 送 todo 清单</tspan></text>
+    </g>
+  </g>
+
+  <!-- ==========================================
+       10. 经验（16）
+       ========================================== -->
+  <g transform='translate(32 1460)'>
+    <rect class='ky-panel' width='1176' height='736' rx='18'/>
+
+    <g class='ky-lessons'>
+      <use xlink:href='#ky-columns'/>
+      <path class='ky-icon' transform='translate(25 15)'
+            d='M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4Q17 3 12 6Z M12 6v15'/>
+      <text class='ky-section' x='68' y='35'>经验（16）</text>
+      <path class='ky-active' d='M1086 27h64'/>
+    </g>
+
+    <use xlink:href='#ky-alt12'/>
+    <use xlink:href='#ky-deploy-row' y='608'/>
+    <use xlink:href='#ky-deploy-row' y='648'/>
+    <use xlink:href='#ky-deploy-row' y='688'/>
+
+    <g class='ky-rows'>
+      <text x='24' y='114'>lessonsEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>经验闭环总开关</tspan></text>
+
+      <text x='24' y='154'>lessonsReportEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>是否从回合里识别并落盘经验</tspan></text>
+
+      <text x='24' y='194'>lessonsInjectEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>每回合首步是否注入已确认的规则</tspan></text>
+
+      <text x='24' y='234'>lessonsSectionEnabled<tspan class='ky-v' x='332'>true</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>常驻系统提示段是否带上经验闭环介绍；关掉不影响采集，也不影响按规则注入</tspan></text>
+
+      <text x='24' y='274'>lessonsPromoteThreshold<tspan class='ky-v' x='332'>3</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>同一模式被确认多少次后升为候选规则；1..20</tspan></text>
+
+      <text x='24' y='314'>lessonsDemoteThreshold<tspan class='ky-v' x='332'>3</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>降级的复发次数门槛（还需同时满足最小证据量与违规比例）；1..50</tspan></text>
+
+      <text x='24' y='354'>lessonsDemoteMinSamples<tspan class='ky-v' x='332'>5</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>降级所需的最小真实证据量（复发 + 遵守）；1..100</tspan></text>
+
+      <text x='24' y='394'>lessonsDemoteRatio<tspan class='ky-v' x='332'>0.5</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>降级所需的坏命中占比；0.05..1，步长 0.05</tspan></text>
+
+      <text x='24' y='434'>lessonsDecayDays<tspan class='ky-v' x='332'>30</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>多久无干净命中后重新评估规则，不自动降级；1..365 天</tspan></text>
+
+      <text x='24' y='474'>lessonsReviveThreshold<tspan class='ky-v' x='332'>3</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>被驳回的规则复发多少次后回到候选；2..20</tspan></text>
+
+      <text x='24' y='514'>lessonsMaxLessonsBytes<tspan class='ky-v' x='332'>0</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>规则卡总字节上限；超限按状态淘汰卡片；0 = 不设上限；最大 1 GiB</tspan></text>
+
+      <text x='24' y='554'>lessonsMaxStatementChars<tspan class='ky-v' x='332'>4000</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>规则正文的字符上限；1..100000</tspan></text>
+
+      <text x='24' y='594'>lessonsEvidencePageSize<tspan class='ky-v' x='332'>20</tspan><tspan class='ky-no' x='472'>否</tspan><tspan class='ky-fn' x='536'>证据时间线的页大小；5..100</tspan></text>
+
+      <text x='24' y='634'>digestTimeoutMs<tspan class='ky-v' x='332'>120000</tspan><tspan class='ky-yes' x='482'>是</tspan><tspan class='ky-fn' x='536'>单次人工提炼的超时上限；最小 1000</tspan></text>
+
+      <text x='24' y='674'>decayIntervalMs<tspan class='ky-v' x='332'>86400000</tspan><tspan class='ky-yes' x='482'>是</tspan><tspan class='ky-fn' x='536'>衰减定时器的间隔；最小 1000</tspan></text>
+
+      <text x='24' y='714'>maxInjectedRules<tspan class='ky-v' x='332'>50</tspan><tspan class='ky-yes' x='482'>是</tspan><tspan class='ky-fn' x='536'>每回合注入的规则条数上限；0 = 不设上限；最大 1000</tspan></text>
+    </g>
+  </g>
+
+  <!-- ==========================================
+       11. 底部补充说明
+       ========================================== -->
+
+  <!-- 部署值说明 -->
+  <g transform='translate(32 2216)'>
+    <rect class='ky-note' width='578' height='156' rx='18'/>
+
+    <g class='ky-warn'>
+      <rect x='20' y='18' width='32' height='32' rx='9'
+            fill='currentColor' fill-opacity='.11'/>
+      <use xlink:href='#ky-lock' transform='translate(24 22)'/>
+      <text class='ky-foot-title' x='64' y='41'>部署值：<tspan class='ky-code'>config:</tspan> 块热重载，越界告警并回落内置默认</text>
+    </g>
+
+    <text x='24' y='77'>它们描述这台机器能承受多少，不是某一段的策略。<tspan x='24' dy='27'><tspan class='ky-code'>gateStdoutMaxBytes</tspan> 确实以 <tspan class='ky-code'>gate</tspan> 开头，</tspan><tspan x='24' dy='27'>但那是名字本身，不是叠出来的前缀。</tspan></text>
+  </g>
+
+  <!-- 段前缀说明 -->
+  <g transform='translate(630 2216)'>
+    <rect class='ky-panel' width='578' height='156' rx='18'/>
+
+    <g class='ky-gate'>
+      <rect x='20' y='18' width='32' height='32' rx='9'
+            fill='currentColor' fill-opacity='.11'/>
+      <path class='ky-icon' transform='translate(24 22)'
+            d='M9 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h2 M15 3h2a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-2'/>
+    </g>
+
+    <text class='ky-foot-title ky-strong' x='64' y='41'>为什么有段前缀</text>
+    <text x='24' y='77'>每一段都有一个「开关」；没有前缀，四个 <tspan class='ky-code'>enabled</tspan> <tspan x='24' dy='27'>没法在同一个配置对象里共存。把键归错段，</tspan><tspan x='24' dy='27'>分区表单只提交自己的白名单，于是卡上看得见、改不动。</tspan></text>
+  </g>
+</svg>

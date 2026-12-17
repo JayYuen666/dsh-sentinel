@@ -1,0 +1,568 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='ls-lifecycle'
+     data-theme='auto'
+     width='1440' height='1200'
+     viewBox='0 0 1440 1200'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='ls-title'
+     aria-describedby='ls-desc'
+     xml:lang='zh-CN'
+     font-size='17'
+     fill='#33465f'
+     stroke-linecap='round'
+     stroke-linejoin='round'>
+
+  <title id='ls-title'>经验怎么移动，以及谁有权把它升为生效</title>
+  <desc id='ls-desc'>证据让规则升级与降级；人工确认是进入注入的唯一入口；被驳回的规则复发够次数退回候选；数据是 $DSH_HOME 下的一个数据库与一份事件日志。</desc>
+
+  <!-- ========================================
+       01 · 主题配置与公共样式
+       data-theme: auto | light | dark
+       ======================================== -->
+  <style>
+    #ls-lifecycle {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      font-family: Inter, -apple-system, BlinkMacSystemFont,
+                   'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+                   'Microsoft YaHei', 'Noto Sans CJK SC',
+                   'Source Han Sans SC', sans-serif;
+
+      /* 浅色主题 */
+      --ls-bg:      #f3f6fb;
+      --ls-card:    #ffffff;
+      --ls-border:  #d5dfed;
+      --ls-heading: #14243d;
+      --ls-body:    #33465f;
+      --ls-muted:   #526783;
+      --ls-arrow:   #7187a5;
+      --ls-blue:    #2856c5;
+      --ls-green:   #007454;
+      --ls-cyan:    #006c82;
+      --ls-amber:   #95500b;
+      --ls-purple:  #6941b8;
+      --ls-red:     #b03251;
+      --ls-code:    #254fa6;
+      --ls-thead:   #e8eef8;
+      --ls-stripe:  #f7f9fd;
+
+      fill: var(--ls-body);
+    }
+
+    /* 自动跟随系统深色模式 */
+    @media (prefers-color-scheme: dark) {
+      #ls-lifecycle:not([data-theme='light']) {
+        --ls-bg:      #0b1220;
+        --ls-card:    #141f32;
+        --ls-border:  #32445e;
+        --ls-heading: #f1f5ff;
+        --ls-body:    #d4dff1;
+        --ls-muted:   #afc1dc;
+        --ls-arrow:   #91a8ca;
+        --ls-blue:    #99baff;
+        --ls-green:   #65e2b9;
+        --ls-cyan:    #69dcee;
+        --ls-amber:   #ffca80;
+        --ls-purple:  #c7aeff;
+        --ls-red:     #ff9eb4;
+        --ls-code:    #a8caff;
+        --ls-thead:   #21324c;
+        --ls-stripe:  #19273d;
+      }
+    }
+
+    /* 手动强制深色模式 */
+    #ls-lifecycle[data-theme='dark'] {
+      --ls-bg:      #0b1220;
+      --ls-card:    #141f32;
+      --ls-border:  #32445e;
+      --ls-heading: #f1f5ff;
+      --ls-body:    #d4dff1;
+      --ls-muted:   #afc1dc;
+      --ls-arrow:   #91a8ca;
+      --ls-blue:    #99baff;
+      --ls-green:   #65e2b9;
+      --ls-cyan:    #69dcee;
+      --ls-amber:   #ffca80;
+      --ls-purple:  #c7aeff;
+      --ls-red:     #ff9eb4;
+      --ls-code:    #a8caff;
+      --ls-thead:   #21324c;
+      --ls-stripe:  #19273d;
+    }
+
+    /* 基础容器 */
+    #ls-lifecycle .paper {
+      fill: #f3f6fb;
+      fill: var(--ls-bg);
+    }
+    #ls-lifecycle .panel {
+      fill: #ffffff;
+      stroke: #d5dfed;
+      fill: var(--ls-card);
+      stroke: var(--ls-border);
+      stroke-width: 1.3;
+    }
+    #ls-lifecycle .divider {
+      fill: none;
+      stroke: #d5dfed;
+      stroke: var(--ls-border);
+      stroke-width: 1;
+    }
+    #ls-lifecycle .table-bg {
+      fill: #e8eef8;
+      fill: var(--ls-thead);
+    }
+    #ls-lifecycle .stripe {
+      fill: #f7f9fd;
+      fill: var(--ls-stripe);
+    }
+
+    /* 图标与连接线 */
+    #ls-lifecycle .icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+    }
+    #ls-lifecycle .trim {
+      fill: currentColor;
+      stroke: currentColor;
+    }
+    #ls-lifecycle .connector {
+      fill: none;
+      stroke: #7187a5;
+      stroke: var(--ls-arrow);
+      stroke-width: 2.2;
+    }
+    #ls-lifecycle .gate {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.7;
+    }
+    #ls-lifecycle .highlight {
+      fill: currentColor;
+      fill-opacity: .065;
+      stroke: currentColor;
+      stroke-opacity: .85;
+      stroke-width: 1.9;
+    }
+
+    /* 文字层级 */
+    #ls-lifecycle .heading {
+      fill: #14243d;
+      fill: var(--ls-heading);
+      font-size: 36px;
+      font-weight: 750;
+    }
+    #ls-lifecycle .subtitle {
+      fill: #526783;
+      fill: var(--ls-muted);
+      font-size: 18px;
+      font-weight: 400;
+    }
+    #ls-lifecycle .step-title {
+      fill: currentColor;
+      font-size: 21px;
+      font-weight: 700;
+    }
+    #ls-lifecycle .step-body {
+      font-size: 17px;
+    }
+    #ls-lifecycle .state-title {
+      fill: currentColor;
+      font-size: 19px;
+      font-weight: 700;
+    }
+    #ls-lifecycle .state-body {
+      font-size: 16px;
+    }
+    #ls-lifecycle .section-title {
+      fill: #14243d;
+      fill: var(--ls-heading);
+      font-size: 25px;
+      font-weight: 700;
+    }
+    #ls-lifecycle .table-head {
+      fill: #526783;
+      fill: var(--ls-muted);
+      font-size: 16px;
+      font-weight: 650;
+    }
+    #ls-lifecycle .row-title {
+      fill: #14243d;
+      fill: var(--ls-heading);
+      font-weight: 650;
+    }
+    #ls-lifecycle .row-body {
+      font-size: 16.5px;
+    }
+    #ls-lifecycle .footer-title {
+      fill: currentColor;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    #ls-lifecycle .code {
+      font-family: ui-monospace, 'SFMono-Regular',
+                   'Cascadia Mono', Consolas,
+                   'Liberation Mono', monospace;
+      font-size: 15px;
+      font-weight: 500;
+      font-variant-ligatures: none;
+      fill: #254fa6;
+      fill: var(--ls-code);
+    }
+    #ls-lifecycle .emphasis {
+      fill: currentColor;
+      font-weight: 700;
+    }
+
+    /* 状态语义色 */
+    #ls-lifecycle .slate  { color: #526783; color: var(--ls-muted); }
+    #ls-lifecycle .blue   { color: #2856c5; color: var(--ls-blue); }
+    #ls-lifecycle .green  { color: #007454; color: var(--ls-green); }
+    #ls-lifecycle .cyan   { color: #006c82; color: var(--ls-cyan); }
+    #ls-lifecycle .amber  { color: #95500b; color: var(--ls-amber); }
+    #ls-lifecycle .purple { color: #6941b8; color: var(--ls-purple); }
+    #ls-lifecycle .red    { color: #b03251; color: var(--ls-red); }
+  </style>
+
+  <!-- ========================================
+       02 · 公共组件
+       ======================================== -->
+  <defs>
+    <!-- 品牌渐变 -->
+    <linearGradient id='ls-brand' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#3977ef'/>
+      <stop offset='100%' stop-color='#6541d2'/>
+    </linearGradient>
+
+    <!-- 主流程卡片 -->
+    <rect id='ls-node' width='306' height='152' rx='18'/>
+
+    <!-- 图标底板与卡片内部装饰线 -->
+    <g id='ls-node-trim'>
+      <rect x='22' y='20' width='40' height='40' rx='12'
+            stroke='none' fill-opacity='.11'/>
+      <path d='M22 76H284' fill='none' stroke-opacity='.18'/>
+    </g>
+
+    <!-- 流程箭头 -->
+    <path id='ls-arrow' d='M0 0H24M17 -7L24 0L17 7'/>
+
+    <!-- 表格状态色标 -->
+    <rect id='ls-row-mark' x='24' y='-15' width='5' height='18' rx='2.5'/>
+
+    <!-- 底部信息卡片 -->
+    <rect id='ls-footer' width='660' height='216' rx='18'/>
+
+    <!-- 表格背景圆角裁切 -->
+    <clipPath id='ls-table-clip'>
+      <rect width='1344' height='360' rx='18'/>
+    </clipPath>
+  </defs>
+
+  <!-- ========================================
+       03 · 背景与标题
+       ======================================== -->
+  <rect class='paper' width='1440' height='1200'/>
+
+  <!-- 生命周期图标 -->
+  <g transform='translate(48 40)' aria-hidden='true'>
+    <rect width='64' height='64' rx='19' fill='url(#ls-brand)'/>
+    <g fill='none' stroke='#ffffff' stroke-width='3'>
+      <path d='M48 27A17 17 0 0 0 17 24'/>
+      <path d='M48 17V27H38'/>
+      <path d='M16 37A17 17 0 0 0 47 40'/>
+      <path d='M16 47V37H26'/>
+    </g>
+    <circle cx='32' cy='32' r='3.5' fill='#ffffff'/>
+  </g>
+
+  <text class='heading' x='132' y='68'>一条经验的生命周期</text>
+  <text class='subtitle' x='132' y='102'>重复出现的模式成为候选规则，人工确认后生效，只有生效的规则才会被注入</text>
+
+  <!-- 右侧装饰：信号与确认 -->
+  <g transform='translate(1140 72)' aria-hidden='true'>
+    <g class='blue'>
+      <path d='M0 0H46L58 -13L74 17L94 -24L112 0H194'
+            fill='none' stroke='currentColor' stroke-width='2.5'
+            stroke-opacity='.38'/>
+      <circle cx='0' cy='0' r='4' fill='currentColor' opacity='.38'/>
+      <circle cx='148' cy='0' r='4' fill='currentColor' opacity='.65'/>
+    </g>
+    <g class='green' transform='translate(218 0)'>
+      <circle r='23' fill='currentColor' fill-opacity='.10'/>
+      <circle r='16' fill='none' stroke='currentColor'
+              stroke-width='1.8' stroke-opacity='.65'/>
+      <path d='M-7 0L-2 5L8 -6' fill='none'
+            stroke='currentColor' stroke-width='2.7'/>
+    </g>
+  </g>
+
+  <!-- ========================================
+       04 · 核心生命周期
+       四张等宽卡片，间距 40px
+       ======================================== -->
+
+  <!-- 回合里的信号 -->
+  <g class='slate' transform='translate(48 136)'>
+    <use xlink:href='#ls-node' class='panel'/>
+    <use xlink:href='#ls-node-trim' class='trim'/>
+
+    <g class='icon' transform='translate(30 28)' aria-hidden='true'>
+      <path d='M2 12H6L9 4L15 20L18 12H22'/>
+    </g>
+
+    <text class='step-title' x='76' y='48'>回合里的信号</text>
+    <text class='step-body' x='22' y='119'>差评、复发、遵守命中</text>
+  </g>
+
+  <use xlink:href='#ls-arrow' class='connector' x='362' y='212'/>
+
+  <!-- candidate -->
+  <g class='blue' transform='translate(394 136)'>
+    <use xlink:href='#ls-node' class='panel'/>
+    <use xlink:href='#ls-node-trim' class='trim'/>
+
+    <g class='icon' transform='translate(30 28)' aria-hidden='true'>
+      <path d='M12 3L2 8L12 13L22 8Z'/>
+      <path d='M2 12L12 17L22 12'/>
+      <path d='M2 16L12 21L22 16'/>
+    </g>
+
+    <text class='step-title' x='76' y='48'>candidate</text>
+    <text class='step-body' x='22' y='105'>重复达到</text>
+    <text class='step-body' x='22' y='131'><tspan class='code'>lessonsPromoteThreshold</tspan> 次</text>
+  </g>
+
+  <!-- 人工确认入口 -->
+  <use xlink:href='#ls-arrow' class='green gate' x='708' y='212'/>
+
+  <!-- armed：重点状态 -->
+  <g class='green' transform='translate(740 136)'>
+    <use xlink:href='#ls-node' class='panel'/>
+    <use xlink:href='#ls-node' class='highlight'/>
+    <use xlink:href='#ls-node-trim' class='trim'/>
+
+    <g class='icon' transform='translate(30 28)' aria-hidden='true'>
+      <circle cx='9' cy='7.5' r='4'/>
+      <path d='M2 21V19A5 5 0 0 1 7 14H11A5 5 0 0 1 16 19V21'/>
+      <path d='M15.5 9.5L18 12L22.5 7'/>
+    </g>
+
+    <text class='step-title' x='76' y='48'>armed</text>
+
+    <g transform='translate(269 40)' aria-hidden='true'>
+      <circle r='11' fill='currentColor' fill-opacity='.13'/>
+      <path d='M-5 0L-1 4L6 -4' fill='none'
+            stroke='currentColor' stroke-width='2.1'/>
+    </g>
+
+    <text class='step-body' x='22' y='119'>只有人工 <tspan class='emphasis'>arm</tspan> 动作能推开这道门</text>
+  </g>
+
+  <use xlink:href='#ls-arrow' class='connector' x='1054' y='212'/>
+
+  <!-- 注入下一回合 -->
+  <g class='cyan' transform='translate(1086 136)'>
+    <use xlink:href='#ls-node' class='panel'/>
+    <use xlink:href='#ls-node-trim' class='trim'/>
+
+    <g class='icon' transform='translate(30 28)' aria-hidden='true'>
+      <path d='M14 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H14'/>
+      <path d='M3 12H16M11 7L16 12L11 17'/>
+    </g>
+
+    <text class='step-title' x='76' y='48'>每回合首步注入</text>
+    <text class='step-body' x='22' y='105'>每回合首步只注入 <tspan class='emphasis'>armed</tspan> 规则，</text>
+    <text class='step-body' x='22' y='131'>受条数与正文字符上限约束</text>
+  </g>
+
+  <!-- ========================================
+       05 · 特殊状态与衰减机制
+       根据内容长度采用非等宽三列
+       ======================================== -->
+  <g transform='translate(48 308)'>
+    <rect class='panel' width='1344' height='172' rx='18'/>
+    <path class='divider' d='M360 22V150M840 22V150'/>
+
+    <!-- demoted -->
+    <g class='amber' transform='translate(22 0)'>
+      <g class='icon' transform='translate(0 24)' aria-hidden='true'>
+        <path d='M3 5L9 11L13 7L21 15'/>
+        <path d='M15 15H21V9'/>
+      </g>
+
+      <text class='state-title' x='34' y='43'>demoted</text>
+      <g class='state-body'>
+        <text y='80'>自动：armed 规则复发 ≥ 阈值、</text>
+        <text y='110'>真实证据 ≥ 下限、复发率 ≥ 比例即降级。</text>
+        <text y='140'>拉回来要人工 revive 或 arm。</text>
+      </g>
+    </g>
+
+    <!-- 衰减定时器 -->
+    <g class='purple' transform='translate(382 0)'>
+      <g class='icon' transform='translate(0 24)' aria-hidden='true'>
+        <circle cx='12' cy='12' r='9'/>
+        <path d='M12 6V12L16 14'/>
+      </g>
+
+      <text class='state-title' x='34' y='43'>衰减定时器</text>
+      <g class='state-body'>
+        <text y='80'><tspan class='code'>runDecay</tspan> 每 <tspan class='code'>decayIntervalMs</tspan> 跑一轮：</text>
+        <text y='110'>armed 后从未被遵守且挂满窗口（或复发已到阈值）的规则</text>
+        <text y='140'>不可判定：保持 armed、计入计数、留给人裁决。</text>
+      </g>
+    </g>
+
+    <!-- rejected / archived -->
+    <g class='red' transform='translate(862 0)'>
+      <g class='icon' transform='translate(0 24)' aria-hidden='true'>
+        <rect x='2.5' y='3.5' width='19' height='5' rx='1.4'/>
+        <path d='M4.5 8.5V19A1.5 1.5 0 0 0 6 20.5H18A1.5 1.5 0 0 0 19.5 19V8.5'/>
+        <path d='M9.5 12.5H14.5'/>
+      </g>
+
+      <text class='state-title' x='34' y='43'>rejected / archived</text>
+      <g class='state-body'>
+        <text y='80'>人工 reject 清空复发计数；archive 让规则退役；</text>
+        <text y='110'>只有已归档或已拒绝的卡才能 delete。</text>
+        <text y='140'>被驳回的卡复发够 <tspan class='code'>lessonsReviveThreshold</tspan> 次退回候选。</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================
+       06 · 阈值与人工动作
+       ======================================== -->
+
+  <g class='blue' transform='translate(48 515)' aria-hidden='true'>
+    <g class='icon'>
+      <path d='M9 4H24M9 12H24M9 20H24'/>
+      <path d='M2 4H3M2 12H3M2 20H3' stroke-width='3.2'/>
+    </g>
+  </g>
+  <text class='section-title' x='86' y='536'>什么让规则移动——阈值与人工动作</text>
+
+  <!-- 表格：列宽 384 / 960，表头 48，行高 52 -->
+  <g transform='translate(48 560)'>
+    <rect class='panel' width='1344' height='360' rx='18'/>
+
+    <!-- 使用统一裁切，避免交替背景破坏圆角 -->
+    <g clip-path='url(#ls-table-clip)'>
+      <rect class='table-bg' x='1' y='1' width='1342' height='47'/>
+      <g class='stripe'>
+        <rect x='1' y='100' width='1342' height='52'/>
+        <rect x='1' y='204' width='1342' height='52'/>
+        <rect x='1' y='308' width='1342' height='51'/>
+      </g>
+    </g>
+
+    <!-- 表格分隔线 -->
+    <path class='divider'
+          d='M384 1V359
+             M1 48H1343
+             M1 100H1343
+             M1 152H1343
+             M1 204H1343
+             M1 256H1343
+             M1 308H1343'/>
+
+    <!-- 表头 -->
+    <g class='table-head'>
+      <text x='42' y='30'>触发</text>
+      <text x='408' y='30'>何时发生</text>
+    </g>
+
+    <!-- 升级 -->
+    <g transform='translate(0 80)'>
+      <use xlink:href='#ls-row-mark' class='blue' fill='currentColor'/>
+      <text class='row-title' x='42'>升级</text>
+      <text class='row-body' x='408'>同一模式被确认 <tspan class='code'>lessonsPromoteThreshold</tspan> 次后成为候选规则</text>
+    </g>
+
+    <!-- 人工动作 -->
+    <g transform='translate(0 132)'>
+      <use xlink:href='#ls-row-mark' class='green' fill='currentColor'/>
+      <text class='row-title' x='42' font-size='15'>arm / reject / archive / revive / demote</text>
+      <text class='row-body' x='408'>人工动作；arm 清零复发、遵守、样本与复发计数；reject 清空复发；revive 回到 candidate</text>
+    </g>
+
+    <!-- 降级 -->
+    <g transform='translate(0 184)'>
+      <use xlink:href='#ls-row-mark' class='amber' fill='currentColor'/>
+      <text class='row-title' x='42'>降级</text>
+      <text class='row-body' x='408'>armed：复发 ≥ 阈值、真实证据（复发 + 遵守）≥ <tspan class='code'>demoteMinSamples</tspan>、复发占比 ≥ <tspan class='code'>demoteRatio</tspan></text>
+    </g>
+
+    <!-- 衰减 -->
+    <g transform='translate(0 236)'>
+      <use xlink:href='#ls-row-mark' class='purple' fill='currentColor'/>
+      <text class='row-title' x='42'>衰减</text>
+      <text class='row-body' x='408'>armed 且 <tspan class='code'>lessonsDecayDays</tspan> 天无干净命中或复发已到阈值：有真实证据才降级，不可判定时保持 armed</text>
+    </g>
+
+    <!-- 恢复 -->
+    <g transform='translate(0 288)'>
+      <use xlink:href='#ls-row-mark' class='red' fill='currentColor'/>
+      <text class='row-title' x='42'>恢复</text>
+      <text class='row-body' x='408'>被驳回的规则再命中 <tspan class='code'>lessonsReviveThreshold</tspan> 次回到 candidate；人工 revive 可把任意卡放回 candidate</text>
+    </g>
+
+    <!-- 注入上限 -->
+    <g transform='translate(0 340)'>
+      <use xlink:href='#ls-row-mark' class='cyan' fill='currentColor'/>
+      <text class='row-title' x='42'>注入上限</text>
+      <text class='row-body' x='408'>只注入 armed 规则；每回合至多 <tspan class='code'>maxInjectedRules</tspan> 条，每条至多 <tspan class='code'>lessonsMaxStatementChars</tspan> 字符</text>
+    </g>
+  </g>
+
+  <!-- ========================================
+       07 · 数据存储与人工提炼
+       ======================================== -->
+
+  <!-- 数据存储 -->
+  <g class='cyan' transform='translate(48 944)'>
+    <use xlink:href='#ls-footer' class='panel'/>
+
+    <g class='icon' transform='translate(24 23)' aria-hidden='true'>
+      <ellipse cx='12' cy='5' rx='9' ry='3'/>
+      <path d='M3 5V19C3 20.7 7 22 12 22S21 20.7 21 19V5'/>
+      <path d='M3 12C3 13.7 7 15 12 15S21 13.7 21 12'/>
+    </g>
+
+    <text class='footer-title' x='60' y='42'>$DSH_HOME 下的一个库</text>
+    <path class='divider' d='M24 62H636'/>
+
+    <g font-size='17'>
+      <text x='24' y='94'><tspan class='code'>data/sentinel/lessons.db</tspan>——规则与证据，SQLite</text>
+      <text x='24' y='126'><tspan class='code'>cache/sentinel/lessons.jsonl</tspan>——写在旁边的事件日志</text>
+      <text x='24' y='158'><tspan class='code'>lessonsMaxLessonsBytes</tspan> 限规则卡总字节，超限按状态淘汰卡片；0 表示不设上限</text>
+      <text x='24' y='190'>没有别的进程读写这两个文件</text>
+    </g>
+  </g>
+
+  <!-- 人工提炼 -->
+  <g class='purple' transform='translate(732 944)'>
+    <use xlink:href='#ls-footer' class='panel'/>
+
+    <g class='icon' transform='translate(24 23)' aria-hidden='true'>
+      <rect x='2' y='3' width='20' height='18' rx='3'/>
+      <path d='M6 8L10 12L6 16M13 16H18'/>
+    </g>
+
+    <text class='footer-title' x='60' y='42'>人工触发的提炼：/lessons-digest</text>
+    <path class='divider' d='M24 62H636'/>
+
+    <g font-size='17'>
+      <text x='24' y='94'>把本会话的差评与近期经验交给当前模型，产出候选规则。</text>
+      <text x='24' y='126'>它不会自己跑，也不会在多个 agent 之间共享模型快照。</text>
+      <text x='24' y='158'><tspan class='code'>digestTimeoutMs</tspan> 是它单次的超时上限。</text>
+      <text x='24' y='190'>候选规则仍要人工 <tspan class='green emphasis'>arm</tspan> 才会进入注入。</text>
+    </g>
+  </g>
+</svg>

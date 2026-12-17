@@ -1,0 +1,674 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='ls-map'
+     data-theme='auto'
+     width='1280'
+     height='1280'
+     viewBox='0 0 1280 1280'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='ls-title'
+     aria-describedby='ls-desc'
+     xml:lang='en'>
+
+  <title id='ls-title'>How a lesson moves, and who is allowed to arm it</title>
+  <desc id='ls-desc'>Evidence promotes and demotes; a human arm is the only door into injection; rejected rules recur back to candidate after the revive threshold; the store is one database and one event log under $DSH_HOME.</desc>
+
+  <defs>
+    <style>
+      /* 01. 基础布局与字体 */
+      #ls-map {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        color-scheme: light dark;
+        font-family: Inter, 'Segoe UI', Arial,
+                     'Liberation Sans', 'DejaVu Sans', sans-serif;
+        font-size: 16px;
+        font-weight: 400;
+        text-rendering: optimizeLegibility;
+        fill: #34465e;
+      }
+
+      #ls-map[data-theme='light'] {
+        color-scheme: light;
+      }
+
+      /* 02. 浅色主题及静态渲染器默认配色 */
+      #ls-map .ls-bg       { fill: #f2f5fa; }
+      #ls-map .ls-paper    { fill: #ffffff; stroke: #d5dfec; stroke-width: 1.25; }
+      #ls-map .ls-band     { fill: #eaf0f9; }
+      #ls-map .ls-rule     { fill: none; stroke: #dce4ef; stroke-width: 1; }
+      #ls-map .ls-ink      { fill: #10213a; }
+      #ls-map .ls-muted    { fill: #50647d; }
+      #ls-map .ls-slate    { color: #455e80; }
+      #ls-map .ls-blue     { color: #2456c5; }
+      #ls-map .ls-green    { color: #006b48; }
+      #ls-map .ls-teal     { color: #006b7c; }
+      #ls-map .ls-amber    { color: #914c08; }
+      #ls-map .ls-purple   { color: #6840b5; }
+      #ls-map .ls-rose     { color: #ad2d54; }
+      #ls-map .ls-reverse  { color: #ffffff; }
+
+      /* 03. 手动深色主题 */
+      #ls-map[data-theme='dark'] {
+        color-scheme: dark;
+        fill: #d0ddef;
+      }
+
+      #ls-map[data-theme='dark'] .ls-bg      { fill: #0a1220; }
+      #ls-map[data-theme='dark'] .ls-paper   { fill: #131f31; stroke: #34465e; }
+      #ls-map[data-theme='dark'] .ls-band    { fill: #1d2d45; }
+      #ls-map[data-theme='dark'] .ls-rule    { stroke: #304158; }
+      #ls-map[data-theme='dark'] .ls-ink     { fill: #f1f6ff; }
+      #ls-map[data-theme='dark'] .ls-muted   { fill: #aec1dc; }
+      #ls-map[data-theme='dark'] .ls-slate   { color: #b8cae5; }
+      #ls-map[data-theme='dark'] .ls-blue    { color: #94bdff; }
+      #ls-map[data-theme='dark'] .ls-green   { color: #69e6b3; }
+      #ls-map[data-theme='dark'] .ls-teal    { color: #6bdeeb; }
+      #ls-map[data-theme='dark'] .ls-amber   { color: #ffc47f; }
+      #ls-map[data-theme='dark'] .ls-purple  { color: #c9afff; }
+      #ls-map[data-theme='dark'] .ls-rose    { color: #ffa0bc; }
+      #ls-map[data-theme='dark'] .ls-reverse { color: #09291f; }
+
+      /* 04. 根据系统设置自动切换深色主题 */
+      @media (prefers-color-scheme: dark) {
+        #ls-map:not([data-theme='light']) {
+          fill: #d0ddef;
+        }
+
+        #ls-map:not([data-theme='light']) .ls-bg      { fill: #0a1220; }
+        #ls-map:not([data-theme='light']) .ls-paper   { fill: #131f31; stroke: #34465e; }
+        #ls-map:not([data-theme='light']) .ls-band    { fill: #1d2d45; }
+        #ls-map:not([data-theme='light']) .ls-rule    { stroke: #304158; }
+        #ls-map:not([data-theme='light']) .ls-ink     { fill: #f1f6ff; }
+        #ls-map:not([data-theme='light']) .ls-muted   { fill: #aec1dc; }
+        #ls-map:not([data-theme='light']) .ls-slate   { color: #b8cae5; }
+        #ls-map:not([data-theme='light']) .ls-blue    { color: #94bdff; }
+        #ls-map:not([data-theme='light']) .ls-green   { color: #69e6b3; }
+        #ls-map:not([data-theme='light']) .ls-teal    { color: #6bdeeb; }
+        #ls-map:not([data-theme='light']) .ls-amber   { color: #ffc47f; }
+        #ls-map:not([data-theme='light']) .ls-purple  { color: #c9afff; }
+        #ls-map:not([data-theme='light']) .ls-rose    { color: #ffa0bc; }
+        #ls-map:not([data-theme='light']) .ls-reverse { color: #09291f; }
+      }
+
+      /* 05. 文字排版 */
+      #ls-map .ls-h1 {
+        font-size: 40px;
+        font-weight: 750;
+        letter-spacing: -1.35px;
+      }
+
+      #ls-map .ls-subtitle {
+        font-size: 17px;
+        font-weight: 400;
+        letter-spacing: -.1px;
+      }
+
+      #ls-map .ls-section {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -.7px;
+      }
+
+      #ls-map .ls-section-note {
+        font-size: 19px;
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+
+      #ls-map .ls-stage {
+        fill: currentColor;
+        font-size: 20.5px;
+        font-weight: 700;
+        letter-spacing: -.35px;
+      }
+
+      #ls-map .ls-heading {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -.35px;
+      }
+
+      #ls-map .ls-body {
+        font-size: 16px;
+        font-weight: 400;
+      }
+
+      #ls-map .ls-small {
+        font-size: 15.5px;
+        font-weight: 400;
+      }
+
+      #ls-map .ls-code {
+        font-family: 'SFMono-Regular', Menlo, Consolas,
+                     'Liberation Mono', 'DejaVu Sans Mono', monospace;
+        font-size: 14.4px;
+        font-weight: 500;
+        font-variant-ligatures: none;
+        letter-spacing: -.12px;
+      }
+
+      #ls-map .ls-heading .ls-code {
+        font-size: 17.5px;
+        font-weight: 700;
+        fill: currentColor;
+      }
+
+      #ls-map .ls-em {
+        fill: currentColor;
+        font-weight: 700;
+      }
+
+      #ls-map .ls-label {
+        font-size: 15.5px;
+        font-weight: 700;
+        letter-spacing: -.15px;
+      }
+
+      #ls-map .ls-table-head {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: .15px;
+      }
+
+      #ls-map .ls-store-key {
+        font-family: 'SFMono-Regular', Menlo, Consolas,
+                     'Liberation Mono', 'DejaVu Sans Mono', monospace;
+        font-size: 14.4px;
+        font-weight: 500;
+        font-variant-ligatures: none;
+        letter-spacing: -.12px;
+        fill: currentColor;
+      }
+
+      /* 06. 图标与装饰元素 */
+      #ls-map .ls-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      #ls-map .ls-accent {
+        fill: currentColor;
+      }
+
+      #ls-map .ls-result-bar {
+        fill: currentColor;
+        fill-opacity: .72;
+      }
+    </style>
+
+    <!-- 07. 渐变定义 -->
+    <linearGradient id='ls-brand'
+                    x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#7356e9'/>
+      <stop offset='55%' stop-color='#425fe0'/>
+      <stop offset='100%' stop-color='#1976d2'/>
+    </linearGradient>
+
+    <linearGradient id='ls-wave'
+                    x1='0%' y1='0%' x2='100%' y2='0%'>
+      <stop offset='0%' stop-color='#5577de' stop-opacity='0'/>
+      <stop offset='32%' stop-color='#5577de' stop-opacity='.55'/>
+      <stop offset='65%' stop-color='#278acb' stop-opacity='.8'/>
+      <stop offset='100%' stop-color='#10a984' stop-opacity='.95'/>
+    </linearGradient>
+
+    <linearGradient id='ls-flow-wash'
+                    x1='0%' y1='0%' x2='100%' y2='0%'>
+      <stop offset='0%' stop-color='#6680ad' stop-opacity='.035'/>
+      <stop offset='36%' stop-color='#426be4' stop-opacity='.035'/>
+      <stop offset='64%' stop-color='#11b67c' stop-opacity='.025'/>
+      <stop offset='100%' stop-color='#14a5c1' stop-opacity='.04'/>
+    </linearGradient>
+
+    <!-- 08. 可复用的 24 × 24 图标 -->
+    <g id='ls-i-cycle'>
+      <path d='M2.5 11A9.5 9.5 0 0 1 18.7 5.3L21.5 8'/>
+      <path d='M21.5 2.5V8H16'/>
+      <path d='M21.5 13A9.5 9.5 0 0 1 5.3 18.7L2.5 16'/>
+      <path d='M2.5 21.5V16H8'/>
+    </g>
+
+    <path id='ls-i-signal'
+          d='M2 12H6L9.5 3 14.5 21 18 12H22'/>
+
+    <g id='ls-i-candidate'>
+      <path d='M12 3 2 8 12 13 22 8Z'/>
+      <path d='M2 12 12 17 22 12'/>
+      <path d='M2 16 12 21 22 16'/>
+    </g>
+
+    <g id='ls-i-human'>
+      <circle cx='9' cy='7' r='3.6'/>
+      <path d='M2 20A7 7 0 0 1 16 20'/>
+      <path d='M15 9 17.5 11.5 22 6.5'/>
+    </g>
+
+    <g id='ls-i-inject'>
+      <path d='M14 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H14'/>
+      <path d='M2 12H15M10 7 15 12 10 17'/>
+    </g>
+
+    <path id='ls-i-demote'
+          d='M2 5 9 12 13 8 22 18M15 18H22V11'/>
+
+    <g id='ls-i-clock'>
+      <circle cx='12' cy='12' r='9.4'/>
+      <path d='M12 6.5V12L16 14.5'/>
+    </g>
+
+    <g id='ls-i-archive'>
+      <rect x='2.5' y='3.5' width='19' height='5' rx='1.5'/>
+      <path d='M4.5 8.5V20H19.5V8.5M9.5 13H14.5'/>
+    </g>
+
+    <g id='ls-i-database'>
+      <ellipse cx='12' cy='5' rx='9' ry='3.2'/>
+      <path d='M3 5V19C3 23 21 23 21 19V5'/>
+      <path d='M3 12C3 16 21 16 21 12'/>
+    </g>
+
+    <g id='ls-i-terminal'>
+      <rect x='2' y='3' width='20' height='18' rx='3.5'/>
+      <path d='M6.5 8 10.5 12 6.5 16M13 16H18'/>
+    </g>
+
+    <!-- 09. 可复用布局组件 -->
+    <circle id='ls-node'
+            r='26'
+            fill='currentColor'
+            fill-opacity='.105'
+            stroke='currentColor'
+            stroke-opacity='.27'
+            stroke-width='1.4'/>
+
+    <g id='ls-connector'
+       fill='none'
+       stroke='currentColor'
+       stroke-width='2.2'
+       stroke-linecap='round'
+       stroke-linejoin='round'>
+      <path d='M0 0H220' stroke-opacity='.48'/>
+      <circle r='3.1' fill='currentColor'
+              fill-opacity='.75' stroke='none'/>
+      <path d='M211-7 220 0 211 7' stroke-opacity='.9'/>
+    </g>
+
+    <rect id='ls-icon-tile'
+          x='20' y='16'
+          width='36' height='36' rx='11'
+          fill='currentColor' fill-opacity='.115'/>
+
+    <rect id='ls-table-tile'
+          x='20' y='-17'
+          width='34' height='34' rx='10'
+          fill='currentColor' fill-opacity='.095'/>
+  </defs>
+
+  <!-- 10. 固定画布：1280 × 1280 -->
+  <rect width='1280' height='1280' class='ls-bg'/>
+
+  <!-- 11. 顶部标题区域 -->
+  <g aria-hidden='true'>
+    <g transform='translate(32 30)'>
+      <rect width='64' height='64' rx='19'
+            fill='url(#ls-brand)'/>
+      <rect x='1' y='1' width='62' height='62' rx='18'
+            fill='none' stroke='#ffffff' stroke-opacity='.22'/>
+      <g transform='translate(13 13) scale(1.58333)'
+         color='#ffffff'>
+        <use xlink:href='#ls-i-cycle' class='ls-icon'/>
+        <circle cx='12' cy='12' r='2.15' fill='#ffffff'/>
+      </g>
+    </g>
+
+    <path d='M918 53H983
+             L990 45 998 61 1009 32 1020 72 1030 53
+             H1077L1084 45 1092 61 1103 32 1114 72 1124 53
+             H1171L1178 45 1186 61 1197 32 1208 72 1218 53
+             H1234'
+          fill='none'
+          stroke='url(#ls-wave)'
+          stroke-width='2.4'
+          stroke-linecap='round'
+          stroke-linejoin='round'/>
+
+    <circle cx='1234' cy='53' r='11'
+            fill='#13ae8c' fill-opacity='.13'/>
+    <circle cx='1234' cy='53' r='4.5' fill='#13ae8c'/>
+  </g>
+
+  <text x='116' y='60' class='ls-h1 ls-ink'>The lesson lifecycle</text>
+  <text x='116' y='93' class='ls-subtitle ls-muted'>repeated patterns become candidates, human-confirmed rules are armed, and only armed rules are injected</text>
+
+  <!-- 12. 主生命周期区域 -->
+  <!-- 总宽 1216，每列 304，高度从 188 增加至 196 -->
+  <g id='ls-primary' transform='translate(32 112)'>
+    <rect width='1216' height='196' rx='22'
+          class='ls-paper'/>
+    <rect x='1' y='1' width='1214' height='194' rx='21'
+          fill='url(#ls-flow-wash)'/>
+
+    <!-- 人工确认阶段强调背景 -->
+    <g class='ls-green'>
+      <rect x='618' y='10' width='284' height='176' rx='17'
+            fill='currentColor' fill-opacity='.073'/>
+      <rect x='618.5' y='10.5' width='283' height='175' rx='16.5'
+            fill='none' stroke='currentColor'
+            stroke-width='1' stroke-opacity='.15'/>
+    </g>
+
+    <!-- 四个生命周期节点之间的连接线 -->
+    <g aria-hidden='true'>
+      <use xlink:href='#ls-connector' x='194' y='46'
+           class='ls-blue'/>
+      <use xlink:href='#ls-connector' x='498' y='46'
+           class='ls-green'/>
+      <use xlink:href='#ls-connector' x='802' y='46'
+           class='ls-teal'/>
+    </g>
+
+    <g text-anchor='middle'>
+      <!-- 第 1 列：Turn signal -->
+      <g transform='translate(152 46)' class='ls-slate'>
+        <use xlink:href='#ls-node'/>
+        <use xlink:href='#ls-i-signal'
+             transform='translate(-15 -15) scale(1.25)'
+             class='ls-icon'/>
+
+        <text x='0' y='54' class='ls-stage'>turn signal</text>
+        <text x='0' y='87' class='ls-body'>negative feedback, violation,</text>
+        <text x='0' y='109' class='ls-body'>suppressed hit</text>
+      </g>
+
+      <!-- 第 2 列：Candidate -->
+      <g transform='translate(456 46)' class='ls-blue'>
+        <use xlink:href='#ls-node'/>
+        <use xlink:href='#ls-i-candidate'
+             transform='translate(-15 -15) scale(1.25)'
+             class='ls-icon'/>
+
+        <text x='0' y='54' class='ls-stage'>candidate</text>
+        <text x='0' y='87' class='ls-body'>repeated</text>
+        <text x='0' y='109' class='ls-code'>lessonsPromoteThreshold times</text>
+      </g>
+
+      <!-- 第 3 列：Armed -->
+      <g transform='translate(760 46)' class='ls-green'>
+        <circle r='32' fill='none'
+                stroke='currentColor'
+                stroke-opacity='.45' stroke-width='1.6'/>
+        <circle r='26' fill='currentColor'/>
+        <use xlink:href='#ls-i-human'
+             transform='translate(-15 -15) scale(1.25)'
+             class='ls-icon ls-reverse'/>
+
+        <text x='0' y='54' class='ls-stage'>armed</text>
+        <text x='0' y='87' class='ls-em'>only a human arm action</text>
+        <text x='0' y='109' class='ls-body'>clears the door</text>
+      </g>
+
+      <!-- 第 4 列：将原本过长的说明拆成三行 -->
+      <g transform='translate(1064 46)' class='ls-teal'>
+        <use xlink:href='#ls-node'/>
+        <use xlink:href='#ls-i-inject'
+             transform='translate(-15 -15) scale(1.25)'
+             class='ls-icon'/>
+
+        <text x='0' y='54' class='ls-stage'>injected each turn</text>
+        <text x='0' y='76' class='ls-body'>first step of each turn:</text>
+        <text x='0' y='98' class='ls-body'>armed rules only, capped by</text>
+        <text x='0' y='120' class='ls-body'>count and statement chars</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- 13. 次级生命周期状态卡片 -->
+  <!-- 三列各宽 392，高 230，间距 20 -->
+
+  <!-- 13.1 Demotion -->
+  <g id='ls-demotion' transform='translate(32 328)' class='ls-amber'>
+    <rect width='392' height='230' rx='19' class='ls-paper'/>
+    <use xlink:href='#ls-icon-tile'/>
+    <use xlink:href='#ls-i-demote' x='26' y='22'
+         class='ls-icon'/>
+
+    <text x='68' y='41' class='ls-heading ls-ink'>demoted</text>
+    <path d='M20 63.5H372' class='ls-rule'/>
+
+    <g class='ls-body'>
+      <text x='20' y='86'><tspan font-weight='700'>auto:</tspan> an armed rule with</text>
+      <text x='20' y='109'>violation ≥ <tspan class='ls-code'>demoteThreshold</tspan>,</text>
+      <text x='20' y='132'>evidence ≥ <tspan class='ls-code'>demoteMinSamples</tspan> and</text>
+      <text x='20' y='155'>ratio ≥ <tspan class='ls-code'>demoteRatio</tspan> is demoted.</text>
+    </g>
+
+    <rect x='20' y='171' width='3.5' height='40' rx='1.75'
+          class='ls-result-bar'/>
+    <text x='35' y='184'>Bringing it back is a</text>
+    <text x='35' y='207' class='ls-em'>human revive or arm action.</text>
+  </g>
+
+  <!-- 13.2 Decay timer -->
+  <g id='ls-decay' transform='translate(444 328)' class='ls-purple'>
+    <rect width='392' height='230' rx='19' class='ls-paper'/>
+    <use xlink:href='#ls-icon-tile'/>
+    <use xlink:href='#ls-i-clock' x='26' y='22'
+         class='ls-icon'/>
+
+    <text x='68' y='41' class='ls-heading ls-ink'>decay timer</text>
+    <path d='M20 63.5H372' class='ls-rule'/>
+
+    <g class='ls-body'>
+      <text x='20' y='86'><tspan class='ls-code'>runDecay</tspan> runs every <tspan class='ls-code'>decayIntervalMs</tspan>:</text>
+      <text x='20' y='109'>an armed rule with no clean hit and a</text>
+      <text x='20' y='132'>matured window (or already over</text>
+      <text x='20' y='155'>threshold) is undeterminable:</text>
+    </g>
+
+    <rect x='20' y='171' width='3.5' height='40' rx='1.75'
+          class='ls-result-bar'/>
+    <text x='35' y='184'><tspan class='ls-em'>kept armed</tspan>, counted,</text>
+    <text x='35' y='207'>left to a human.</text>
+  </g>
+
+  <!-- 13.3 Rejected / archived -->
+  <g id='ls-rejected' transform='translate(856 328)' class='ls-rose'>
+    <rect width='392' height='230' rx='19' class='ls-paper'/>
+    <use xlink:href='#ls-icon-tile'/>
+    <use xlink:href='#ls-i-archive' x='26' y='22'
+         class='ls-icon'/>
+
+    <text x='68' y='41' class='ls-heading ls-ink'>rejected / archived</text>
+    <path d='M20 63.5H372' class='ls-rule'/>
+
+    <g class='ls-body'>
+      <text x='20' y='86'>human reject clears recurrences;</text>
+      <text x='20' y='109'>archive retires a rule; delete is offered</text>
+      <text x='20' y='132'>only for archived or rejected cards.</text>
+    </g>
+
+    <rect x='20' y='148' width='3.5' height='63' rx='1.75'
+          class='ls-result-bar'/>
+    <text x='35' y='161'>A rejected card recurred</text>
+    <text x='35' y='184'><tspan class='ls-code'>lessonsReviveThreshold</tspan> times</text>
+    <text x='35' y='207' class='ls-em'>goes back to candidate.</text>
+  </g>
+
+  <!-- 14. 阈值和人工操作表格 -->
+  <text x='32' y='600' class='ls-section ls-ink'>What moves a rule<tspan class='ls-section-note ls-muted'> — thresholds and human actions</tspan></text>
+
+  <!-- 表格第一列 344，第二列 872 -->
+  <g id='ls-thresholds' transform='translate(32 620)'>
+    <rect width='1216' height='392' rx='19' class='ls-paper'/>
+
+    <!-- 表头背景 -->
+    <path class='ls-band'
+          d='M1 44V19A18 18 0 0 1 19 1H1197
+             A18 18 0 0 1 1215 19V44Z'/>
+
+    <!-- 人工操作行强调背景 -->
+    <g class='ls-green'>
+      <rect x='1' y='102' width='1214' height='58'
+            fill='currentColor' fill-opacity='.065'/>
+      <rect x='1.5' y='108' width='4' height='46' rx='2'
+            fill='currentColor' fill-opacity='.86'/>
+    </g>
+
+    <!-- 表格横向与纵向分隔线 -->
+    <path class='ls-rule'
+          d='M1 44.5H1215
+             M1 102.5H1215
+             M1 160.5H1215
+             M1 218.5H1215
+             M1 276.5H1215
+             M1 334.5H1215
+             M344.5 1V391'/>
+
+    <!-- 表头 -->
+    <g class='ls-table-head ls-muted'>
+      <text x='24' y='28'>trigger</text>
+      <text x='368' y='28'>when it fires</text>
+    </g>
+
+    <!-- 第 1 行：Promote -->
+    <g transform='translate(0 73)' class='ls-blue'>
+      <use xlink:href='#ls-table-tile'/>
+      <use xlink:href='#ls-i-candidate' x='25' y='-12'
+           class='ls-icon'/>
+
+      <text x='68' y='6' class='ls-label ls-ink'>promote</text>
+      <text x='368' y='6'>a pattern confirmed <tspan class='ls-code'>lessonsPromoteThreshold</tspan> times becomes a candidate</text>
+    </g>
+
+    <!-- 第 2 行：人工操作名称改为双行 -->
+    <g transform='translate(0 131)' class='ls-green'>
+      <use xlink:href='#ls-table-tile'/>
+      <use xlink:href='#ls-i-human' x='25' y='-12'
+           class='ls-icon'/>
+
+      <text x='68' y='-5' class='ls-label ls-em'>arm / reject / archive</text>
+      <text x='68' y='17' class='ls-label ls-em'>revive / demote</text>
+
+      <text x='368' y='-5'>human actions; arm clears violation, suppressed, samples and recurrences;</text>
+      <text x='368' y='17'>reject clears recurrences; revive returns to candidate</text>
+    </g>
+
+    <!-- 第 3 行：Demote -->
+    <g transform='translate(0 189)' class='ls-amber'>
+      <use xlink:href='#ls-table-tile'/>
+      <use xlink:href='#ls-i-demote' x='25' y='-12'
+           class='ls-icon'/>
+
+      <text x='68' y='6' class='ls-label ls-ink'>demote</text>
+      <text x='368' y='-5'>armed: violation ≥ threshold, evidence (violation + suppressed) ≥ <tspan class='ls-code'>demoteMinSamples</tspan>,</text>
+      <text x='368' y='17'>violation / evidence ≥ <tspan class='ls-code'>demoteRatio</tspan></text>
+    </g>
+
+    <!-- 第 4 行：Decay -->
+    <g transform='translate(0 247)' class='ls-purple'>
+      <use xlink:href='#ls-table-tile'/>
+      <use xlink:href='#ls-i-clock' x='25' y='-12'
+           class='ls-icon'/>
+
+      <text x='68' y='6' class='ls-label ls-ink'>decay</text>
+      <text x='368' y='-5'>armed and no clean hit for <tspan class='ls-code'>lessonsDecayDays</tspan> days, or over threshold:</text>
+      <text x='368' y='17'>demoted on real evidence, kept armed when undeterminable</text>
+    </g>
+
+    <!-- 第 5 行：Revive -->
+    <g transform='translate(0 305)' class='ls-blue'>
+      <use xlink:href='#ls-table-tile'/>
+      <use xlink:href='#ls-i-cycle' x='25' y='-12'
+           class='ls-icon'/>
+
+      <text x='68' y='6' class='ls-label ls-ink'>revive</text>
+      <text x='368' y='-5'>a rejected rule hit <tspan class='ls-code'>lessonsReviveThreshold</tspan> more times returns to candidate;</text>
+      <text x='368' y='17'>human revive returns any card to candidate</text>
+    </g>
+
+    <!-- 第 6 行：Inject caps -->
+    <g transform='translate(0 363)' class='ls-teal'>
+      <use xlink:href='#ls-table-tile'/>
+      <use xlink:href='#ls-i-inject' x='25' y='-12'
+           class='ls-icon'/>
+
+      <text x='68' y='6' class='ls-label ls-ink'>inject caps</text>
+      <text x='368' y='-5'>armed rules only; at most <tspan class='ls-code'>maxInjectedRules</tspan> per turn</text>
+      <text x='368' y='17'>and <tspan class='ls-code'>lessonsMaxStatementChars</tspan> per statement</text>
+    </g>
+  </g>
+
+  <!-- 15. 底部信息区域 -->
+  <!-- 左卡片 640，间距 20，右卡片 556 -->
+  <!-- 两张卡片高度均为 216，底部保留 32px 外边距 -->
+
+  <!-- 15.1 Storage：参数名称和说明采用独立双列布局 -->
+  <g id='ls-storage' transform='translate(32 1032)' class='ls-teal'>
+    <rect width='640' height='216' rx='19' class='ls-paper'/>
+
+    <use xlink:href='#ls-icon-tile'/>
+    <use xlink:href='#ls-i-database' x='26' y='22'
+         class='ls-icon'/>
+
+    <text x='68' y='41' class='ls-heading ls-ink'>One store under <tspan class='ls-code'>$DSH_HOME</tspan></text>
+
+    <!-- 标题分隔线 -->
+    <path d='M20 63.5H620' class='ls-rule'/>
+
+    <!-- 文件名和说明之间的分隔线 -->
+    <path d='M284.5 75V162' class='ls-rule'/>
+
+    <!-- 数据库文件 -->
+    <text x='20' y='87' class='ls-store-key'>data/sentinel/lessons.db</text>
+    <text x='304' y='87' class='ls-small'>rules and evidence, SQLite</text>
+
+    <!-- 事件日志文件 -->
+    <text x='20' y='111' class='ls-store-key'>cache/sentinel/lessons.jsonl</text>
+    <text x='304' y='111' class='ls-small'>the write-ahead event log beside it</text>
+
+    <!-- 容量上限：说明拆成两行，避免超出卡片 -->
+    <text x='20' y='135' class='ls-store-key'>lessonsMaxLessonsBytes</text>
+    <text x='304' y='135' class='ls-small'>caps rule-card bytes,</text>
+    <text x='304' y='159' class='ls-small'>evicting by status; 0 means no cap</text>
+
+    <!-- 底部独立提示区域 -->
+    <path d='M20 173.5H620' class='ls-rule'/>
+    <circle cx='24' cy='191' r='3.5'
+            fill='currentColor' fill-opacity='.8'/>
+    <text x='37' y='196' class='ls-small ls-muted'>no other process reads or writes either file</text>
+  </g>
+
+  <!-- 15.2 Manual distillation：正文四行和独立提示区域 -->
+  <g id='ls-digest' transform='translate(692 1032)' class='ls-purple'>
+    <rect width='556' height='216' rx='19' class='ls-paper'/>
+
+    <use xlink:href='#ls-icon-tile'/>
+    <use xlink:href='#ls-i-terminal' x='26' y='22'
+         class='ls-icon'/>
+
+    <text x='68' y='41' class='ls-heading ls-ink'>Manual distillation: <tspan class='ls-code'>/lessons-digest</tspan></text>
+
+    <!-- 标题分隔线 -->
+    <path d='M20 63.5H536' class='ls-rule'/>
+
+    <!-- 正文采用固定 24px 行距 -->
+    <g class='ls-small'>
+      <text x='20' y='87'>It hands this session's negative feedback and recent</text>
+      <text x='20' y='111'>lessons to the current model and produces candidate rules.</text>
+      <text x='20' y='135'>It does not run on its own, and it does not share</text>
+      <text x='20' y='159'>a model snapshot across agents.</text>
+    </g>
+
+    <!-- 底部独立超时说明，与左侧提示区域对齐 -->
+    <path d='M20 173.5H536' class='ls-rule'/>
+    <circle cx='24' cy='191' r='3.5'
+            fill='currentColor' fill-opacity='.8'/>
+    <text x='37' y='196' class='ls-small ls-muted'><tspan class='ls-code ls-em'>digestTimeoutMs</tspan> is its wall-clock cap.</text>
+  </g>
+</svg>

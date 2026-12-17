@@ -1,0 +1,626 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='rs-recovery'
+     data-theme='auto'
+     width='1320' height='1024'
+     viewBox='0 0 1320 1024'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='rs-title'
+     aria-describedby='rs-desc'
+     xml:lang='zh-CN'
+     fill='#13243A'>
+
+  <title id='rs-title'>中断恢复在哪里停，以及它把什么交还给宿主</title>
+  <desc id='rs-desc'>续跑、续写、未完成 todo 三张进程内延迟表；进程重启归宿主 bundle；请求重试阶梯只在宿主 llm-retry 放弃之后才开工。</desc>
+
+  <!-- ====================================================
+       01. 主题系统
+       auto  自动跟随系统或内联页面主题
+       light 强制浅色
+       dark  强制深色
+       ==================================================== -->
+  <style>
+    /* 浅色主题，以及内联页面的浅色覆盖 */
+    #rs-recovery,
+    html[data-theme='light'] #rs-recovery[data-theme='auto'],
+    html.light:not([data-theme]) #rs-recovery[data-theme='auto'] {
+      color-scheme: light;
+
+      --rr-bg:       #F2F6FB;
+      --rr-paper:    #FFFFFF;
+      --rr-edge:     #D4DFEB;
+      --rr-rule:     #DFE7F0;
+
+      --rr-ink:      #13243A;
+      --rr-text:     #30455E;
+      --rr-muted:    #4E627B;
+
+      --rr-teal:     #006D60;
+      --rr-blue:     #2054BB;
+      --rr-purple:   #6B3EB3;
+      --rr-slate:    #405B7C;
+
+      --rr-brand:    #183D73;
+    }
+
+    /* 自动深色主题 */
+    @media (prefers-color-scheme: dark) {
+      #rs-recovery[data-theme='auto'] {
+        color-scheme: dark;
+
+        --rr-bg:       #0B1220;
+        --rr-paper:    #142034;
+        --rr-edge:     #32455D;
+        --rr-rule:     #2D4058;
+
+        --rr-ink:      #F2F6FF;
+        --rr-text:     #D4DFEF;
+        --rr-muted:    #ACBFD8;
+
+        --rr-teal:     #61E4CA;
+        --rr-blue:     #92BCFF;
+        --rr-purple:   #CCB3FF;
+        --rr-slate:    #B5CBE7;
+
+        --rr-brand:    #214C83;
+      }
+    }
+
+    /* 手动深色主题，以及内联页面的深色覆盖 */
+    #rs-recovery[data-theme='dark'],
+    html[data-theme='dark'] #rs-recovery[data-theme='auto'],
+    html.dark:not([data-theme]) #rs-recovery[data-theme='auto'] {
+      color-scheme: dark;
+
+      --rr-bg:       #0B1220;
+      --rr-paper:    #142034;
+      --rr-edge:     #32455D;
+      --rr-rule:     #2D4058;
+
+      --rr-ink:      #F2F6FF;
+      --rr-text:     #D4DFEF;
+      --rr-muted:    #ACBFD8;
+
+      --rr-teal:     #61E4CA;
+      --rr-blue:     #92BCFF;
+      --rr-purple:   #CCB3FF;
+      --rr-slate:    #B5CBE7;
+
+      --rr-brand:    #214C83;
+    }
+
+    /* ==================================================
+       全局排版
+       ================================================== */
+    #rs-recovery {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      font-family: Inter, -apple-system, BlinkMacSystemFont,
+                   'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+                   'Noto Sans CJK SC', 'Source Han Sans SC',
+                   sans-serif;
+      font-size: 17px;
+      font-weight: 400;
+      letter-spacing: 0;
+      font-variant-numeric: tabular-nums;
+      text-rendering: optimizeLegibility;
+      shape-rendering: geometricPrecision;
+      fill: #13243A;
+      fill: var(--rr-ink);
+    }
+
+    /* 画布与基础容器 */
+    .rr-bg {
+      fill: #F2F6FB;
+      fill: var(--rr-bg);
+    }
+
+    .rr-paper, .rr-panel {
+      fill: #FFFFFF;
+      fill: var(--rr-paper);
+    }
+
+    .rr-panel {
+      stroke: #D4DFEB;
+      stroke: var(--rr-edge);
+      stroke-width: 1.2;
+    }
+
+    .rr-rule {
+      fill: none;
+      stroke: #DFE7F0;
+      stroke: var(--rr-rule);
+      stroke-width: 1;
+    }
+
+    .rr-brand {
+      fill: #183D73;
+      fill: var(--rr-brand);
+    }
+
+    /* 文本颜色 */
+    .rr-ink, .rr-strong, .rr-heading, .rr-title, .rr-step {
+      fill: #13243A;
+      fill: var(--rr-ink);
+    }
+
+    .rr-copy {
+      fill: #30455E;
+      fill: var(--rr-text);
+    }
+
+    .rr-muted, .rr-key, .rr-index {
+      fill: #4E627B;
+      fill: var(--rr-muted);
+    }
+
+    /* 功能色仅通过 color 传递，不覆盖普通正文 */
+    .rr-teal {
+      color: #006D60;
+      color: var(--rr-teal);
+    }
+
+    .rr-blue {
+      color: #2054BB;
+      color: var(--rr-blue);
+    }
+
+    .rr-purple {
+      color: #6B3EB3;
+      color: var(--rr-purple);
+    }
+
+    .rr-slate {
+      color: #405B7C;
+      color: var(--rr-slate);
+    }
+
+    .rr-accent {
+      fill: currentColor;
+      font-weight: 700;
+    }
+
+    /* 标题层级 */
+    .rr-title {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+    }
+
+    .rr-subtitle {
+      font-size: 17px;
+      font-weight: 400;
+    }
+
+    .rr-heading {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .rr-strong {
+      font-weight: 700;
+    }
+
+    .rr-label {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    /* 等宽字体：配置名、数值、行内代码 */
+    .rr-mono, .rr-key, .rr-value, .rr-token, .rr-index {
+      font-family: ui-monospace, 'SFMono-Regular', Menlo,
+                   Monaco, Consolas, 'Liberation Mono',
+                   'DejaVu Sans Mono', monospace;
+      font-variant-ligatures: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rr-key {
+      font-size: 15px;
+      font-weight: 400;
+    }
+
+    .rr-value {
+      font-size: 24px;
+      font-weight: 700;
+      text-anchor: end;
+      fill: currentColor;
+    }
+
+    .rr-token {
+      font-size: 15.5px;
+      font-weight: 600;
+      fill: currentColor;
+    }
+
+    .rr-note {
+      font-size: 14.5px;
+      font-weight: 400;
+    }
+
+    /* 阶梯图文字 */
+    .rr-step {
+      font-size: 26px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .rr-index {
+      font-size: 15px;
+      font-weight: 600;
+      text-anchor: middle;
+    }
+
+    /* 统一线性图标 */
+    .rr-icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .rr-tint {
+      fill: currentColor;
+      fill-opacity: 0.105;
+    }
+
+    .rr-soft {
+      fill: currentColor;
+      fill-opacity: 0.075;
+    }
+  </style>
+
+  <!-- ====================================================
+       02. 公共组件与复用图形
+       ==================================================== -->
+  <defs>
+    <!-- 标题区域的信号波形 -->
+    <path id='rr-wave'
+          d='M0 -2V2 M12 -5V5 M24 -11V11
+             M36 -6V6 M48 -17V17 M60 -27V27
+             M72 -14V14 M84 -21V21 M96 -10V10
+             M108 -5V5 M120 -2V2'
+          fill='none'
+          stroke='currentColor'
+          stroke-width='5'
+          stroke-linecap='round'/>
+
+    <!-- 通用图标底座 -->
+    <rect id='rr-icon-tile' class='rr-tint'
+          x='22' y='14' width='40' height='40' rx='12'/>
+
+    <!-- 信息提示图标 -->
+    <g id='rr-info' fill='none' stroke='currentColor'
+       stroke-width='1.6' stroke-linecap='round'>
+      <circle r='8'/>
+      <path d='M0 -0.5V4'/>
+      <circle cy='-3.8' r='1'
+              fill='currentColor' stroke='none'/>
+    </g>
+
+    <!-- 参数卡片公共结构：400 × 320 -->
+    <g id='rr-table'>
+      <rect class='rr-panel' width='400' height='320' rx='20'/>
+
+      <!-- 标题图标底座 -->
+      <use xlink:href='#rr-icon-tile'/>
+
+      <!-- 参数行之间的分隔线 -->
+      <path class='rr-rule'
+            d='M22 68H378 M22 134H378 M22 200H378'/>
+
+      <!-- 参数类型 -->
+      <g class='rr-label rr-ink'>
+        <text x='22' y='94'>延迟</text>
+        <text x='22' y='160'>冷却</text>
+        <text x='22' y='226'>上限</text>
+      </g>
+
+      <!-- 底部说明区域 -->
+      <path class='rr-soft'
+            d='M1 266H399V300
+               A19 19 0 0 1 380 319
+               H20A19 19 0 0 1 1 300Z'/>
+
+      <use xlink:href='#rr-info' x='30' y='293'/>
+    </g>
+
+    <!-- 重点说明装饰条 -->
+    <rect id='rr-emphasis' x='34' y='229'
+          width='4' height='18' rx='2'
+          fill='currentColor'/>
+
+    <!-- 阶梯节点 -->
+    <circle id='rr-point' r='5.5'
+            class='rr-paper'
+            stroke='currentColor'
+            stroke-width='3.2'/>
+  </defs>
+
+  <!-- ====================================================
+       03. 画布与主标题
+       ==================================================== -->
+  <rect class='rr-bg' width='1320' height='1024'/>
+
+  <!-- 主标识：恢复与继续 -->
+  <g transform='translate(36 30)' aria-hidden='true'>
+    <rect class='rr-brand' width='68' height='68' rx='20'/>
+
+    <path d='M52 45A21 21 0 1 1 51 22 M51 11V22H40'
+          fill='none' stroke='#FFFFFF'
+          stroke-width='3.5'
+          stroke-linecap='round'
+          stroke-linejoin='round'/>
+
+    <path d='M29 25L44 34L29 43Z'
+          fill='#77F2D6'/>
+  </g>
+
+  <text x='124' y='59' class='rr-title'>中断之后接手</text>
+
+  <text x='125' y='92' class='rr-subtitle rr-muted'>只管一个进程内发生的事：瞬时 provider 失败、被截断的输出、未完成的 todo 清单</text>
+
+  <!-- 中断与恢复的信号示意 -->
+  <g transform='translate(952 64)' aria-hidden='true'>
+    <use xlink:href='#rr-wave' class='rr-teal'/>
+
+    <use xlink:href='#rr-wave' class='rr-purple'
+         transform='translate(328 0) scale(-1 1)'/>
+
+    <g class='rr-blue'>
+      <path d='M146 0H182'
+            fill='none' stroke='currentColor'
+            stroke-width='3' stroke-linecap='round'
+            stroke-dasharray='1 8' opacity='0.65'/>
+
+      <g fill='currentColor'>
+        <circle cx='136' r='10' opacity='0.12'/>
+        <circle cx='192' r='10' opacity='0.12'/>
+        <circle cx='136' r='4.5'/>
+        <circle cx='192' r='4.5'/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ====================================================
+       04. 进程内恢复参数
+       三列布局：400 × 320，间距 24
+       ==================================================== -->
+
+  <!-- A. 续跑回合 -->
+  <g transform='translate(36 128)' class='rr-teal'>
+    <title>续跑回合：10000 / 120000 / 3</title>
+
+    <use xlink:href='#rr-table'/>
+
+    <g class='rr-icon' transform='translate(30 22)'>
+      <path d='M20 9A8.5 8.5 0 1 0 20.4 14.5 M20 3V9H14'/>
+      <path d='M10 9L15 12L10 15Z'
+            fill='currentColor' stroke-width='1.2'/>
+    </g>
+
+    <text x='76' y='42' class='rr-heading'>续跑回合</text>
+
+    <!-- 配置名独立一行 -->
+    <g class='rr-key'>
+      <text x='22' y='118'>rescueResumeDelayMs</text>
+      <text x='22' y='184'>rescueResumeCooldownMs</text>
+      <text x='22' y='250'>rescueMaxResumes</text>
+    </g>
+
+    <!-- 参数值统一右对齐 -->
+    <g class='rr-value'>
+      <text x='378' y='109'>10000</text>
+      <text x='378' y='175'>120000</text>
+      <text x='378' y='241'>3</text>
+    </g>
+
+    <text x='48' y='298' class='rr-note rr-mono rr-copy'>rescueChainResumeDelayMs · <tspan class='rr-accent'>60000</tspan></text>
+  </g>
+
+  <!-- B. 续写输出 -->
+  <g transform='translate(460 128)' class='rr-blue'>
+    <title>续写输出：3000 / 60000 / 3</title>
+
+    <use xlink:href='#rr-table'/>
+
+    <g class='rr-icon' transform='translate(30 22)'>
+      <path d='M4 16L16.5 3.5A2.83 2.83 0 0 1 20.5 7.5L8 20L3 21Z'/>
+      <path d='M14 6L18 10 M13 20.5H21'/>
+    </g>
+
+    <text x='76' y='42' class='rr-heading'>续写输出</text>
+
+    <g class='rr-key'>
+      <text x='22' y='118'>rescueContinueDelayMs</text>
+      <text x='22' y='184'>rescueContinueCooldownMs</text>
+      <text x='22' y='250'>rescueMaxContinues</text>
+    </g>
+
+    <g class='rr-value'>
+      <text x='378' y='109'>3000</text>
+      <text x='378' y='175'>60000</text>
+      <text x='378' y='241'>3</text>
+    </g>
+
+    <text x='48' y='298' class='rr-note rr-copy'>每张表各有上限；一条没走完的表不借别张的配额</text>
+  </g>
+
+  <!-- C. 处理未完成 todo -->
+  <g transform='translate(884 128)' class='rr-purple'>
+    <title>处理未完成 todo：5000 / 120000 / 2</title>
+
+    <use xlink:href='#rr-table'/>
+
+    <g class='rr-icon' transform='translate(30 22)'>
+      <path d='M3 6L5 8L9 4 M12 6H21'/>
+      <path d='M3 13L5 15L9 11 M12 13H21'/>
+      <path d='M4 20H8 M12 20H21'/>
+    </g>
+
+    <text x='76' y='42' class='rr-heading'>处理未完成 todo</text>
+
+    <g class='rr-key'>
+      <text x='22' y='118'>rescueUnfinishedDelayMs</text>
+      <text x='22' y='184'>rescueUnfinishedCooldownMs</text>
+      <text x='22' y='250'>rescueMaxUnfinished</text>
+    </g>
+
+    <g class='rr-value'>
+      <text x='378' y='109'>5000</text>
+      <text x='378' y='175'>120000</text>
+      <text x='378' y='241'>2</text>
+    </g>
+
+    <text x='48' y='298' class='rr-note rr-mono rr-copy'>rescueUnfinishedSteerMode · <tspan class='rr-accent'>false</tspan></text>
+  </g>
+
+  <!-- ====================================================
+       05. 进程边界与请求重试
+       ==================================================== -->
+
+  <!-- 左侧：进程边界 -->
+  <g transform='translate(36 472)' class='rr-slate'>
+    <rect class='rr-panel' width='588' height='276' rx='20'/>
+
+    <use xlink:href='#rr-icon-tile'/>
+
+    <g class='rr-icon' transform='translate(30 22)'>
+      <rect x='3' y='3' width='18' height='7' rx='2'/>
+      <rect x='3' y='14' width='18' height='7' rx='2'/>
+      <path d='M7 6.5H7.1 M7 17.5H7.1' stroke-width='2.8'/>
+      <path d='M12 6.5H17 M12 17.5H17' stroke-width='1.5'/>
+    </g>
+
+    <text x='76' y='42' class='rr-heading'>进程边界归宿主</text>
+
+    <path class='rr-rule' d='M22 68H566'/>
+
+    <g class='rr-copy'>
+      <text x='24' y='99'><tspan class='rr-token'>@deepseek-ai/dsh-session-auto-resume</tspan> 是宿主可选 bundle。</text>
+
+      <text x='24' y='132'><tspan class='rr-strong'>装了：</tspan>总览页展示它那个队列，并把续跑与忽略的裁决转给它。</text>
+
+      <text x='24' y='165'><tspan class='rr-strong'>没装：</tspan>总览页仍保留恢复队列分区，并写明官方服务未启用——</text>
+      <text x='75' y='196'>不假装提供一个自己服务不了的队列。</text>
+    </g>
+
+    <!-- 重点结论 -->
+    <rect class='rr-soft' x='20' y='216'
+          width='548' height='44' rx='11'/>
+    <use xlink:href='#rr-emphasis'/>
+
+    <text x='50' y='244' class='rr-strong'>本包只管一个进程内发生的事。</text>
+  </g>
+
+  <!-- 右侧：请求重试 -->
+  <g transform='translate(648 472)' class='rr-blue'>
+    <rect class='rr-panel' width='636' height='276' rx='20'/>
+
+    <use xlink:href='#rr-icon-tile'/>
+
+    <g class='rr-icon' transform='translate(30 22)'>
+      <path d='M3 11V9A4 4 0 0 1 7 5H20 M17 2L20 5L17 8'/>
+      <path d='M21 13V15A4 4 0 0 1 17 19H4 M7 16L4 19L7 22'/>
+    </g>
+
+    <text x='76' y='42' class='rr-heading'>请求重试：宿主先走，接官方放弃之后</text>
+
+    <path class='rr-rule' d='M22 68H614'/>
+
+    <g class='rr-copy'>
+      <text x='24' y='99'><tspan class='rr-token'>llm-retry</tspan> 是 base 的一行，也已盖住限速。</text>
+
+      <text x='24' y='132'>只在它放弃之后，中断恢复才去读 <tspan class='rr-token'>agent/request-error</tspan> 上的那条错误。</text>
+
+      <text x='24' y='165'>宿主持有 <tspan class='rr-token'>retryPolicy</tspan>；想把限速码从官方策略里排除由 <tspan class='rr-token'>profile</tspan> 决定。</text>
+
+      <text x='24' y='196'>中断恢复阶梯：5 级，<tspan class='rr-strong'>2s · 5s · 10s · 20s · 30s</tspan>，单级最多等 30 秒；</text>
+    </g>
+
+    <!-- 优先级说明 -->
+    <rect class='rr-soft' x='20' y='216'
+          width='596' height='44' rx='11'/>
+    <use xlink:href='#rr-emphasis'/>
+
+    <text x='50' y='244' class='rr-copy'>提供方给的 <tspan class='rr-token'>Retry-After</tspan> 优先于阶梯；超过封顶就不等。</text>
+  </g>
+
+  <!-- ====================================================
+       06. 五级请求重试阶梯
+       基线 Y=178，每秒对应 4 个坐标单位
+       2s=170，5s=158，10s=138，20s=98，30s=58
+       ==================================================== -->
+  <g transform='translate(36 772)' class='rr-blue'>
+    <rect class='rr-panel' width='1248' height='216' rx='20'/>
+
+    <use xlink:href='#rr-icon-tile'/>
+
+    <g class='rr-icon' transform='translate(30 22)'>
+      <path d='M2 19H8V13H15V6H22'/>
+      <path d='M18 2L22 6L18 10'/>
+    </g>
+
+    <text x='76' y='42' class='rr-heading'>请求重试的五级阶梯</text>
+
+    <!-- 弱化的辅助网格 -->
+    <path class='rr-rule'
+          d='M264 76V178 M504 76V178
+             M744 76V178 M984 76V178'
+          stroke-dasharray='3 6'/>
+
+    <!-- 底部基线 -->
+    <path class='rr-rule' d='M24 178H1224'/>
+
+    <!-- 阶梯面积，与折线使用同一功能色 -->
+    <path d='M24 170
+             H264V158
+             H504V138
+             H744V98
+             H984V58
+             H1224V178H24Z'
+          fill='currentColor'
+          fill-opacity='0.10'/>
+
+    <!-- 阶梯主线 -->
+    <path d='M24 170
+             H264V158
+             H504V138
+             H744V98
+             H984V58
+             H1224'
+          fill='none'
+          stroke='currentColor'
+          stroke-width='3.5'
+          stroke-linecap='round'
+          stroke-linejoin='round'/>
+
+    <!-- 五个时间节点 -->
+    <use xlink:href='#rr-point' x='144' y='170'/>
+    <use xlink:href='#rr-point' x='384' y='158'/>
+    <use xlink:href='#rr-point' x='624' y='138'/>
+    <use xlink:href='#rr-point' x='864' y='98'/>
+    <use xlink:href='#rr-point' x='1104' y='58'/>
+
+    <!-- 等待时间 -->
+    <g class='rr-step'>
+      <text x='144' y='152'>2 s</text>
+      <text x='384' y='140'>5 s</text>
+      <text x='624' y='120'>10 s</text>
+      <text x='864' y='80'>20 s</text>
+      <text x='1104' y='40'>30 s</text>
+    </g>
+
+    <!-- 级别统一排列在基线下方 -->
+    <g class='rr-index'>
+      <text x='144' y='202'>#1</text>
+      <text x='384' y='202'>#2</text>
+      <text x='624' y='202'>#3</text>
+      <text x='864' y='202'>#4</text>
+      <text x='1104' y='202'>#5</text>
+    </g>
+  </g>
+</svg>

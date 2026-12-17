@@ -1,0 +1,625 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     width='1200'
+     height='2304'
+     viewBox='0 0 1200 2304'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='gt-title gt-desc'
+     xml:lang='en'
+     font-family='Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, Liberation Sans, DejaVu Sans, sans-serif'
+     font-size='17'
+     style='max-width:100%;height:auto'>
+
+  <title id='gt-title'>What the gate runs, and where it stops claiming</title>
+  <desc id='gt-desc'>
+    A turn-end gate prefers the project's own declaration,
+    falls back to nine language families plus Bazel and Makefile test entries,
+    folds every result into pass, code-failure or not-run, and remembers eight
+    boundaries. A failed batch steers the agent in the same turn and retries the batch.
+  </desc>
+
+  <defs>
+    <style>
+      /* ================================
+         01. Light theme
+         ================================ */
+      .gt-bg { fill:#f5f7fb; }
+      .gt-panel { fill:#ffffff; stroke:#dce3ee; stroke-width:1.3; }
+      .gt-rule { fill:none; stroke:#dce3ee; stroke-width:1.3; }
+      .gt-ink { fill:#15223a; }
+      .gt-copy { fill:#394961; }
+      .gt-muted { fill:#586981; }
+      .gt-accent { fill:#4c4acb; }
+      .gt-soft { fill:#eeefff; }
+      .gt-dot { fill:#aab4d1; }
+
+      .gt-icon {
+        fill:none;
+        stroke:#5554d8;
+        stroke-width:1.9;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+      }
+      .gt-wire {
+        fill:none;
+        stroke:#929dc3;
+        stroke-width:1.8;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+      }
+      .gt-plane {
+        fill:#e2e5ff;
+        stroke:#6566de;
+        stroke-width:1.6;
+        stroke-linejoin:round;
+      }
+
+      .gt-pass { color:#087556; fill:#087556; }
+      .gt-fail { color:#bf3653; fill:#bf3653; }
+      .gt-skip { color:#99600b; fill:#99600b; }
+
+      .gt-pass-panel {
+        fill:#ecf9f3; stroke:#b8e4d2; stroke-width:1.4;
+      }
+      .gt-fail-panel {
+        fill:#fff1f3; stroke:#f2c8d2; stroke-width:1.4;
+      }
+      .gt-skip-panel {
+        fill:#fff7e8; stroke:#ecd6aa; stroke-width:1.4;
+      }
+      .gt-pass-rule { stroke:#b8e4d2; }
+      .gt-skip-rule { stroke:#ecd6aa; }
+
+      .gt-status-icon {
+        fill:none;
+        stroke:currentColor;
+        stroke-width:2.2;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+      }
+
+      /* ================================
+         02. Dark theme
+         ================================ */
+      @media (prefers-color-scheme: dark) {
+        .gt-bg { fill:#0c1220; }
+        .gt-panel { fill:#151e2e; stroke:#2a384d; }
+        .gt-rule { stroke:#2d3b50; }
+        .gt-ink { fill:#f0f4ff; }
+        .gt-copy { fill:#cbd6e8; }
+        .gt-muted { fill:#a2b2cb; }
+        .gt-accent { fill:#b0adff; }
+        .gt-soft { fill:#292c4e; }
+        .gt-icon { stroke:#aaa7ff; }
+        .gt-wire { stroke:#69769e; }
+        .gt-plane { fill:#303562; stroke:#9695ff; }
+        .gt-dot { fill:#68769d; }
+
+        .gt-pass { color:#63e6b4; fill:#63e6b4; }
+        .gt-fail { color:#ff9bae; fill:#ff9bae; }
+        .gt-skip { color:#ffd080; fill:#ffd080; }
+
+        .gt-pass-panel { fill:#102d29; stroke:#245647; }
+        .gt-fail-panel { fill:#321e2c; stroke:#613345; }
+        .gt-skip-panel { fill:#30291c; stroke:#5d4b2c; }
+        .gt-pass-rule { stroke:#285c4c; }
+        .gt-skip-rule { stroke:#63502e; }
+      }
+
+      /* ================================
+         03. Typography
+         ================================ */
+      .gt-title {
+        font-size:44px;
+        font-weight:750;
+        letter-spacing:-1.3px;
+      }
+      .gt-heading {
+        font-size:30px;
+        font-weight:720;
+        letter-spacing:-0.85px;
+      }
+      .gt-kicker {
+        font-size:13px;
+        font-weight:750;
+        letter-spacing:1.8px;
+      }
+      .gt-intro { font-size:18px; }
+      .gt-subheading {
+        font-size:20px;
+        font-weight:700;
+        letter-spacing:-0.35px;
+      }
+      .gt-name {
+        font-size:18px;
+        font-weight:680;
+        letter-spacing:-0.25px;
+      }
+      .gt-status {
+        font-size:23px;
+        font-weight:730;
+        letter-spacing:-0.5px;
+      }
+      .gt-body { font-size:17px; font-weight:400; }
+      .gt-small { font-size:16px; }
+      .gt-tiny { font-size:14px; }
+      .gt-bold { font-weight:650; }
+
+      .gt-mono,
+      .gt-file,
+      .gt-code,
+      .gt-tag,
+      .gt-number {
+        font-family:SFMono-Regular, Consolas, Liberation Mono, Menlo, monospace;
+      }
+      .gt-mono { font-size:15px; }
+      .gt-file { font-size:15px; font-weight:400; }
+      .gt-code {
+        font-size:17px;
+        font-weight:650;
+        letter-spacing:-0.3px;
+      }
+      .gt-tag { font-size:13px; font-weight:650; }
+      .gt-number { font-size:15px; font-weight:700; }
+
+      /* Allow additional horizontal breathing room in the table. */
+      #boundaries .gt-name {
+        font-size:17px;
+        font-weight:700;
+        letter-spacing:-0.2px;
+      }
+      #boundaries .gt-body {
+        font-size:16.5px;
+        font-weight:400;
+      }
+    </style>
+
+    <!-- Background dots -->
+    <pattern id='gt-dots' width='16' height='16' patternUnits='userSpaceOnUse'>
+      <circle class='gt-dot' cx='2' cy='2' r='1'/>
+    </pattern>
+
+    <!-- Status icons -->
+    <g id='gt-check-icon' class='gt-status-icon'>
+      <circle r='13'/>
+      <path d='M-6 0l4 4 8-9'/>
+    </g>
+
+    <g id='gt-cross-icon' class='gt-status-icon'>
+      <path d='M-5.4-13H5.4L13-5.4V5.4L5.4 13H-5.4L-13 5.4V-5.4Z'/>
+      <path d='M-4.5-4.5l9 9m0-9-9 9'/>
+    </g>
+
+    <g id='gt-minus-icon' class='gt-status-icon'>
+      <circle r='13'/>
+      <path d='M-5.5 0H5.5'/>
+    </g>
+
+    <!-- Declaration icon -->
+    <g id='gt-document-icon' class='gt-icon'>
+      <path d='M5 2h10l6 6v16H5Z'/>
+      <path d='M15 2v6h6'/>
+      <path d='M9 13h8M9 17h8M9 21h4'/>
+    </g>
+
+    <!-- Language families icon -->
+    <g id='gt-layers-icon' class='gt-icon'>
+      <path d='M1 7 13 1l12 6-12 6Z'/>
+      <path d='m1 13 12 6 12-6'/>
+      <path d='m1 19 12 6 12-6'/>
+    </g>
+
+    <!-- Outcomes icon -->
+    <g id='gt-branch-icon' class='gt-icon'>
+      <circle cx='4' cy='13' r='3'/>
+      <circle cx='22' cy='4' r='3'/>
+      <circle cx='22' cy='13' r='3'/>
+      <circle cx='22' cy='22' r='3'/>
+      <path d='M7 13h12M12 13V7q0-3 3-3h4M12 13v6q0 3 3 3h4'/>
+    </g>
+
+    <!-- Information icon -->
+    <g id='gt-info-icon' class='gt-icon'>
+      <circle r='9'/>
+      <path d='M0-4v.3M0 0v4'/>
+    </g>
+
+    <!-- Decorative gate -->
+    <path id='gt-gate-plane' class='gt-plane'
+          d='M0 36 Q0 29 6 26 L48 5 Q56 1 56 10
+             V79 Q56 86 50 89 L8 110 Q0 114 0 105Z'/>
+
+    <!-- Reusable number badge -->
+    <rect id='gt-number-badge' class='gt-soft' width='34' height='32' rx='9'/>
+
+    <!-- Reusable declaration card -->
+    <g id='gt-declaration-card'>
+      <rect class='gt-panel' width='352' height='136' rx='17'/>
+      <path class='gt-rule' d='M22 60H330'/>
+    </g>
+  </defs>
+
+  <!-- ========================================
+       CANVAS: 1200 × 2304
+       ======================================== -->
+  <rect class='gt-bg' width='1200' height='2304'/>
+
+  <!-- ========================================
+       HEADER — optimized typography
+       ======================================== -->
+  <g id='header'>
+    <g transform='translate(54 34)'>
+      <rect class='gt-accent' width='26' height='26' rx='7'/>
+      <path d='M6 7h7v5h7M6 19h7v-5h7'
+            fill='none' stroke='#ffffff' stroke-width='1.9'
+            stroke-linecap='round' stroke-linejoin='round'/>
+    </g>
+
+    <text class='gt-kicker gt-accent' x='92' y='52'>TURN-END GATE</text>
+
+    <text class='gt-title gt-ink' x='54' y='104'>The gate at the end of a turn</text>
+
+    <!-- Two lines prevent collision with the schematic. -->
+    <text class='gt-intro gt-copy' x='56' y='138'>
+      <tspan x='56' y='138'>declared checks first, nine language families</tspan>
+      <tspan x='56' y='163'>plus Bazel/Makefile test entries as the fallback, and no silent pass</tspan>
+    </text>
+
+    <!-- Decorative schematic -->
+    <g transform='translate(842 21)'>
+      <rect width='304' height='144' fill='url(#gt-dots)' opacity='.42'/>
+      <path class='gt-wire' d='M10 68H74'/>
+      <circle class='gt-accent' cx='10' cy='68' r='4'/>
+
+      <use xlink:href='#gt-gate-plane' transform='translate(40 10)' opacity='.38'/>
+      <use xlink:href='#gt-gate-plane' transform='translate(70 10)' opacity='.7'/>
+      <use xlink:href='#gt-gate-plane' transform='translate(100 10)'/>
+
+      <path class='gt-icon' d='M118 70l7 6 14-19' style='stroke-width:2.8'/>
+      <path class='gt-wire'
+            d='M156 68h39 M195 68h66
+               M195 68C226 68 215 24 245 24h16
+               M195 68C226 68 215 112 245 112h16'/>
+      <circle class='gt-accent' cx='195' cy='68' r='4'/>
+
+      <g class='gt-pass' transform='translate(278 24)'>
+        <use xlink:href='#gt-check-icon'/>
+      </g>
+      <g class='gt-fail' transform='translate(278 68)'>
+        <use xlink:href='#gt-cross-icon'/>
+      </g>
+      <g class='gt-skip' transform='translate(278 112)'>
+        <use xlink:href='#gt-minus-icon'/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================
+       FLOW OVERVIEW
+       ======================================== -->
+  <g id='flow' transform='translate(54 184)'>
+    <rect class='gt-panel' width='1092' height='100' rx='19'/>
+
+    <rect class='gt-soft' x='24' y='26' width='48' height='48' rx='13'/>
+    <use xlink:href='#gt-document-icon' transform='translate(35 37)'/>
+    <text class='gt-subheading gt-ink' x='88' y='45'>Declaration</text>
+    <text class='gt-file gt-muted' x='88' y='69'>preferred</text>
+
+    <text class='gt-tiny gt-muted gt-bold' x='293' y='40' text-anchor='middle'>else</text>
+    <path class='gt-wire' d='M239 57H348m-7-6 7 6-7 6'/>
+
+    <rect class='gt-soft' x='380' y='26' width='48' height='48' rx='13'/>
+    <use xlink:href='#gt-layers-icon' transform='translate(391 37)'/>
+    <text class='gt-subheading gt-ink' x='444' y='45'>Language families</text>
+    <text class='gt-file gt-muted' x='444' y='69'>fallback</text>
+
+    <text class='gt-tiny gt-muted gt-bold' x='701' y='40' text-anchor='middle'>fold</text>
+    <path class='gt-wire' d='M658 57H744m-7-6 7 6-7 6'/>
+
+    <rect class='gt-soft' x='774' y='26' width='48' height='48' rx='13'/>
+    <use xlink:href='#gt-branch-icon' transform='translate(785 37)'/>
+    <text class='gt-subheading gt-ink' x='838' y='45'>Each check</text>
+    <text class='gt-file gt-muted' x='838' y='69'>one of three outcomes</text>
+  </g>
+
+  <!-- ========================================
+       SECTION 01 — WHAT RUNS
+       ======================================== -->
+  <g id='what-runs'>
+    <text class='gt-kicker gt-accent' x='54' y='334'>01 — WHAT RUNS</text>
+    <path class='gt-rule' d='M227 329H1146'/>
+    <text class='gt-heading gt-ink' x='54' y='376'>What runs</text>
+    <text class='gt-body gt-muted' x='1146' y='374' text-anchor='end'>project declaration first; whichever is declared is what runs</text>
+
+    <!-- Declaration card 1 -->
+    <g transform='translate(54 400)'>
+      <use xlink:href='#gt-declaration-card'/>
+      <text class='gt-code gt-ink' x='22' y='40'>package.json</text>
+      <rect class='gt-soft' x='243' y='19' width='87' height='29' rx='8'/>
+      <text class='gt-tag gt-accent' x='286.5' y='38' text-anchor='middle'>declared</text>
+      <text class='gt-body gt-copy'>
+        <tspan x='22' y='88'>its check script, test appended</tspan>
+        <tspan x='22' y='112'>as one test gate</tspan>
+      </text>
+    </g>
+
+    <!-- Declaration card 2: wider tag -->
+    <g transform='translate(424 400)'>
+      <use xlink:href='#gt-declaration-card'/>
+      <text class='gt-code gt-ink' x='22' y='40'>gatePnpmScripts</text>
+      <rect class='gt-soft' x='202' y='19' width='128' height='29' rx='8'/>
+      <text class='gt-tag gt-accent' x='266' y='38' text-anchor='middle'>extra scripts</text>
+      <text class='gt-body gt-copy'>
+        <tspan x='22' y='88'>pnpm scripts named here that</tspan>
+        <tspan x='22' y='112'>exist in package.json scripts</tspan>
+      </text>
+    </g>
+
+    <!-- Declaration card 3 -->
+    <g transform='translate(794 400)'>
+      <use xlink:href='#gt-declaration-card'/>
+      <text class='gt-code gt-ink' x='22' y='40'>Makefile / Rakefile</text>
+      <rect class='gt-soft' x='255' y='19' width='75' height='29' rx='8'/>
+      <text class='gt-tag gt-accent' x='292.5' y='38' text-anchor='middle'>target</text>
+      <text class='gt-body gt-copy'>
+        <tspan x='22' y='88'>the check target; test appended</tspan>
+        <tspan x='22' y='112'>as one test gate</tspan>
+      </text>
+    </g>
+
+    <!-- Nine language families -->
+    <g transform='translate(54 554)'>
+      <rect class='gt-panel' width='1092' height='332' rx='18'/>
+      <use xlink:href='#gt-layers-icon' transform='translate(24 17)'/>
+      <text class='gt-subheading gt-ink' x='64' y='38'>nine families + Bazel/Make</text>
+      <text class='gt-file gt-muted' x='1068' y='37' text-anchor='end'>used when no declaration exists</text>
+
+      <path class='gt-rule' d='M0 60H1092 M364 79V263 M728 79V263'/>
+
+      <!-- Column 1 -->
+      <g>
+        <text class='gt-number gt-accent' x='24' y='90'>01</text>
+        <text class='gt-name gt-ink' x='62' y='90'>JS / TS</text>
+        <text class='gt-file gt-muted' x='62' y='115'>package.json</text>
+
+        <text class='gt-number gt-accent' x='24' y='164'>02</text>
+        <text class='gt-name gt-ink' x='62' y='164'>Python</text>
+        <text class='gt-file gt-muted' x='62' y='189'>pyproject.toml</text>
+
+        <text class='gt-number gt-accent' x='24' y='238'>03</text>
+        <text class='gt-name gt-ink' x='62' y='238'>C / C++</text>
+        <text class='gt-file gt-muted' x='62' y='263'>CMakeLists.txt / Makefile</text>
+      </g>
+
+      <!-- Column 2 -->
+      <g transform='translate(364 0)'>
+        <text class='gt-number gt-accent' x='24' y='90'>04</text>
+        <text class='gt-name gt-ink' x='62' y='90'>Rust</text>
+        <text class='gt-file gt-muted' x='62' y='115'>Cargo.toml</text>
+
+        <text class='gt-number gt-accent' x='24' y='164'>05</text>
+        <text class='gt-name gt-ink' x='62' y='164'>Ruby</text>
+        <text class='gt-file gt-muted' x='62' y='189'>Gemfile</text>
+
+        <text class='gt-number gt-accent' x='24' y='238'>06</text>
+        <text class='gt-name gt-ink' x='62' y='238'>C# / PHP</text>
+        <text class='gt-file gt-muted' x='62' y='263'>*.csproj / composer.json</text>
+      </g>
+
+      <!-- Column 3 -->
+      <g transform='translate(728 0)'>
+        <text class='gt-number gt-accent' x='24' y='90'>07</text>
+        <text class='gt-name gt-ink' x='62' y='90'>Go</text>
+        <text class='gt-file gt-muted' x='62' y='115'>go.mod</text>
+
+        <text class='gt-number gt-accent' x='24' y='164'>08</text>
+        <text class='gt-name gt-ink' x='62' y='164'>Java / Kotlin</text>
+        <text class='gt-file gt-muted' x='62' y='189'>pom.xml / build.gradle</text>
+
+        <text class='gt-number gt-accent' x='24' y='238'>09</text>
+        <text class='gt-name gt-ink' x='62' y='238'>Bazel</text>
+        <text class='gt-file gt-muted' x='62' y='263'>MODULE.bazel / WORKSPACE</text>
+      </g>
+
+      <!-- Footer -->
+      <path class='gt-rule' d='M0 282H1092'/>
+      <use xlink:href='#gt-info-icon' transform='translate(33 307)'/>
+      <text class='gt-small gt-muted' x='54' y='313'>each family emits only when its own marker is present; a made-up check that always fails is worse than none</text>
+    </g>
+  </g>
+
+  <!-- ========================================
+       SECTION 02 — OUTCOMES
+       ======================================== -->
+  <g id='outcomes'>
+    <text class='gt-kicker gt-accent' x='54' y='938'>02 — OUTCOMES</text>
+    <path class='gt-rule' d='M224 933H1146'/>
+    <text class='gt-heading gt-ink' x='54' y='980'>One of three outcomes per check</text>
+
+    <!-- PASS -->
+    <g transform='translate(54 1006)'>
+      <rect class='gt-pass-panel' width='264' height='210' rx='18'/>
+      <g class='gt-pass' transform='translate(36 36)'>
+        <use xlink:href='#gt-check-icon'/>
+      </g>
+      <text class='gt-status gt-pass' x='62' y='44'>pass</text>
+      <text class='gt-small gt-copy' x='22' y='85'>actually ran and exited 0</text>
+      <path class='gt-pass-rule' stroke-width='1.3' d='M22 113H242'/>
+      <text class='gt-mono gt-pass gt-bold' x='22' y='146'>ran</text>
+      <text class='gt-mono gt-muted' x='22' y='177'>exit code = 0</text>
+    </g>
+
+    <!-- CODE FAILURE: reflowed long lines -->
+    <g transform='translate(336 1006)'>
+      <rect class='gt-fail-panel' width='390' height='210' rx='18'/>
+      <g class='gt-fail' transform='translate(36 36)'>
+        <use xlink:href='#gt-cross-icon'/>
+      </g>
+      <text class='gt-status gt-fail' x='62' y='44'>code-failure</text>
+
+      <text class='gt-small gt-copy' x='22' y='78'>ran and reported a code error</text>
+      <text class='gt-small gt-fail gt-bold' x='22' y='106'>→ pending checks</text>
+
+      <text class='gt-small gt-copy' x='22' y='134'><tspan class='gt-fail gt-bold'>→ </tspan><tspan class='gt-mono gt-bold'>agent.steer</tspan><tspan> resumes the same turn;</tspan></text>
+
+      <text class='gt-small gt-copy'>
+        <tspan x='22' y='160'>open todos merge into</tspan>
+        <tspan x='22' y='182'>the same message</tspan>
+      </text>
+    </g>
+
+    <!-- NOT RUN: four balanced lines -->
+    <g transform='translate(744 1006)'>
+      <rect class='gt-skip-panel' width='402' height='210' rx='18'/>
+      <g class='gt-skip' transform='translate(36 36)'>
+        <use xlink:href='#gt-minus-icon'/>
+      </g>
+      <text class='gt-status gt-skip' x='62' y='44'>not run</text>
+
+      <text class='gt-small gt-copy'>
+        <tspan x='22' y='76'>never ran: sandbox refusal,</tspan>
+        <tspan x='22' y='97'>runner failure, timeout, cancel,</tspan>
+        <tspan x='22' y='118'>tool or dependency missing,</tspan>
+        <tspan x='22' y='139'>unattributed signal</tspan>
+      </text>
+
+      <path class='gt-skip-rule' stroke-width='1.3' d='M22 153H380'/>
+      <text class='gt-mono gt-skip gt-bold' x='22' y='183'>no execution result is invented</text>
+    </g>
+  </g>
+
+  <!-- ========================================
+       SECTION 03 — BOUNDARIES
+       ======================================== -->
+  <g id='boundaries'>
+    <text class='gt-kicker gt-accent' x='54' y='1268'>03 — BOUNDARIES</text>
+    <path class='gt-rule' d='M246 1263H1146'/>
+    <text class='gt-heading gt-ink' x='54' y='1310'>Eight places where a gate usually lies</text>
+
+    <!-- Main table -->
+    <g transform='translate(54 1336)'>
+      <rect class='gt-panel' width='1092' height='904' rx='20'/>
+
+      <path class='gt-rule'
+            d='M24 113H1068
+               M24 201H1068
+               M24 289H1068
+               M24 402H1068
+               M24 515H1068
+               M24 653H1068
+               M24 816H1068'/>
+      <path class='gt-rule' d='M348 22V882'/>
+
+      <!-- 01: Budget pool. Four lines instead of three. -->
+      <g>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>01</text>
+        <text class='gt-name gt-ink' x='72' y='39'>budget pool</text>
+        <text class='gt-file gt-muted' x='72' y='68'>gateBudgetMs</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='27'>gateBudgetMs is one pool shared by a single batch, not the whole run</tspan>
+          <tspan x='372' y='50'>and not a per-check timeout; each same-turn retry takes a fresh pool;</tspan>
+          <tspan x='372' y='73'>each check reserves 5 s (MIN_USEFUL_GATE_MS);</tspan>
+          <tspan x='372' y='96'>one that never got it reports did not run.</tspan>
+        </text>
+      </g>
+
+      <!-- 02: Environment, not defect -->
+      <g transform='translate(0 113)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>02</text>
+        <text class='gt-name gt-ink' x='72' y='39'>environment, not defect</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>A missing tool or dependency, exit 126 or 127, a timeout,</tspan>
+          <tspan x='372' y='63'>a cancellation or an unattributed signal death all count as not run.</tspan>
+        </text>
+      </g>
+
+      <!-- 03: Head and tail -->
+      <g transform='translate(0 201)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>03</text>
+        <text class='gt-name gt-ink' x='72' y='39'>head and tail, bounded</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>Captured output keeps the tail and reads the first 4 KiB back</tspan>
+          <tspan x='372' y='63'>from the spilled file; gateStdoutMaxBytes is 4096..1048576 bytes.</tspan>
+        </text>
+      </g>
+
+      <!-- 04: TypeScript environment -->
+      <g transform='translate(0 289)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>04</text>
+        <text class='gt-name gt-ink' x='72' y='39'>tsc type environment</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>A bare TS2688 / TS6305 / TS6306 / TS6307 is an environment not ready</tspan>
+          <tspan x='372' y='63'>→ not run. With a locatable real error in the same output it is</tspan>
+          <tspan x='372' y='88'>a code failure naming the mixed codes.</tspan>
+        </text>
+      </g>
+
+      <!-- 05: Audit exit codes -->
+      <g transform='translate(0 402)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>05</text>
+        <text class='gt-name gt-ink' x='72' y='39'>audit exit codes</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>A findings code (1 for npm / pnpm / cargo / pip / bundler,</tspan>
+          <tspan x='372' y='63'>3 for govulncheck, 1/2/3 for composer) is a code failure; network,</tspan>
+          <tspan x='372' y='88'>registry or auth signatures, or a code outside the table, are not run.</tspan>
+        </text>
+      </g>
+
+      <!-- 06: pnpm registry preflight -->
+      <g transform='translate(0 515)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>06</text>
+        <text class='gt-name gt-ink' x='72' y='39'>pnpm registry preflight</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>With a lockfile but no node_modules the direct dependencies are</tspan>
+          <tspan x='372' y='63'>checked against the registry first; missing, unreachable or</tspan>
+          <tspan x='372' y='88'>private-invisible all become not run; only a passed (or genuinely</tspan>
+          <tspan x='372' y='113'>unverifiable) check continues to report dependencies not installed.</tspan>
+        </text>
+      </g>
+
+      <!-- 07: Workspace-write gate roots. Wrapped label. -->
+      <g transform='translate(0 653)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>07</text>
+
+        <text class='gt-name gt-ink'>
+          <tspan x='72' y='39'>workspace-write</tspan>
+          <tspan x='72' y='63'>gate roots</tspan>
+        </text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>An out-of-scope root is registered only when it is an ancestor</tspan>
+          <tspan x='372' y='63'>of the session workspace (a monorepo root); siblings, arbitrary</tspan>
+          <tspan x='372' y='88'>manifest roots and filesystem roots are refused and the whole batch</tspan>
+          <tspan x='372' y='113'>is not run; after registration the policy must re-resolve and reflect it</tspan>
+          <tspan x='372' y='138'>or the handles are released and the batch is not run.</tspan>
+        </text>
+      </g>
+
+      <!-- 08: Edit evidence -->
+      <g transform='translate(0 816)'>
+        <use xlink:href='#gt-number-badge' x='24' y='18'/>
+        <text class='gt-number gt-accent' x='41' y='39' text-anchor='middle'>08</text>
+        <text class='gt-name gt-ink' x='72' y='39'>edit evidence</text>
+
+        <text class='gt-body gt-copy'>
+          <tspan x='372' y='38'>Only edits with a successful settled tool/result count; failed,</tspan>
+          <tspan x='372' y='63'>cancelled, unsettled or callId-less edits never participate.</tspan>
+        </text>
+      </g>
+    </g>
+  </g>
+</svg>

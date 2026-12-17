@@ -1,0 +1,722 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='gw-diagram'
+     data-theme='auto'
+     width='1440' height='1080'
+     viewBox='0 0 1440 1080'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='gw-title'
+     aria-describedby='gw-desc'>
+
+  <title id='gw-title'>Where the guard decides, and where it stands down</title>
+  <desc id='gw-desc'>Four steps from one tool call to one verdict; a matrix of four presets with five rule classes, where full access splits into three exits; the sandbox owns file effects and the guard keeps network, process and git.</desc>
+
+  <style>
+    /* ================================================
+       THEME TOKENS · LIGHT
+       ================================================ */
+    #gw-diagram {
+      --gw-bg:      #F0F4FA;
+      --gw-card:    #FFFFFF;
+      --gw-bar:     #F3F6FB;
+      --gw-edge:    #D5DFEC;
+      --gw-line:    #E1E8F1;
+      --gw-ink:     #10213B;
+      --gw-body:    #344760;
+      --gw-muted:   #526680;
+      --gw-accent:  #2455C6;
+      --gw-allow:   #006849;
+      --gw-deny:    #AE2545;
+      --gw-ask:     #895000;
+      --gw-tint:    .09;
+      --gw-outline: .17;
+      --gw-dots:    .17;
+      --gw-rail:    .045;
+
+      color-scheme: light dark;
+      display: block;
+      max-width: 100%;
+      height: auto;
+      font-family: Inter, -apple-system, BlinkMacSystemFont,
+                   'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+                   'Liberation Sans', sans-serif;
+      font-size: 15.5px;
+      font-weight: 400;
+      fill: var(--gw-body);
+      color: var(--gw-accent);
+    }
+
+    /* ================================================
+       THEME TOKENS · AUTOMATIC DARK
+       ================================================ */
+    @media (prefers-color-scheme: dark) {
+      #gw-diagram:not([data-theme='light']) {
+        --gw-bg:      #0B1220;
+        --gw-card:    #131F31;
+        --gw-bar:     #1B293E;
+        --gw-edge:    #32445D;
+        --gw-line:    #293A51;
+        --gw-ink:     #F1F6FF;
+        --gw-body:    #D1DDEF;
+        --gw-muted:   #AFBFD6;
+        --gw-accent:  #94B9FF;
+        --gw-allow:   #6BE3B6;
+        --gw-deny:    #FF9FB2;
+        --gw-ask:     #FFD080;
+        --gw-tint:    .13;
+        --gw-outline: .23;
+        --gw-dots:    .24;
+        --gw-rail:    .055;
+      }
+    }
+
+    /* Manual theme overrides */
+    #gw-diagram[data-theme='light'] {
+      color-scheme: light;
+    }
+
+    #gw-diagram[data-theme='dark'] {
+      color-scheme: dark;
+      --gw-bg:      #0B1220;
+      --gw-card:    #131F31;
+      --gw-bar:     #1B293E;
+      --gw-edge:    #32445D;
+      --gw-line:    #293A51;
+      --gw-ink:     #F1F6FF;
+      --gw-body:    #D1DDEF;
+      --gw-muted:   #AFBFD6;
+      --gw-accent:  #94B9FF;
+      --gw-allow:   #6BE3B6;
+      --gw-deny:    #FF9FB2;
+      --gw-ask:     #FFD080;
+      --gw-tint:    .13;
+      --gw-outline: .23;
+      --gw-dots:    .24;
+      --gw-rail:    .055;
+    }
+
+    /* ================================================
+       SURFACES
+       ================================================ */
+    .gw-page {
+      fill: var(--gw-bg);
+    }
+
+    .gw-card {
+      fill: var(--gw-card);
+      stroke: var(--gw-edge);
+      stroke-width: 1.15;
+    }
+
+    .gw-bar {
+      fill: var(--gw-bar);
+    }
+
+    .gw-line {
+      fill: none;
+      stroke: var(--gw-line);
+      stroke-width: 1;
+    }
+
+    .gw-border {
+      fill: none;
+      stroke: var(--gw-edge);
+      stroke-width: 1.15;
+    }
+
+    .gw-tinted {
+      fill: currentColor;
+      fill-opacity: var(--gw-tint);
+      stroke: currentColor;
+      stroke-opacity: var(--gw-outline);
+      stroke-width: 1;
+    }
+
+    .gw-soft {
+      fill: currentColor;
+      fill-opacity: var(--gw-tint);
+    }
+
+    /* ================================================
+       TYPOGRAPHY
+       ================================================ */
+    .gw-title {
+      fill: var(--gw-ink);
+      font-size: 44px;
+      font-weight: 750;
+      letter-spacing: -1.65px;
+    }
+
+    .gw-heading {
+      fill: var(--gw-ink);
+      font-weight: 700;
+      letter-spacing: -.48px;
+    }
+
+    .gw-step-heading {
+      fill: var(--gw-ink);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -.42px;
+    }
+
+    .gw-section-heading {
+      fill: var(--gw-ink);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -.45px;
+    }
+
+    .gw-body {
+      fill: var(--gw-body);
+    }
+
+    .gw-muted {
+      fill: var(--gw-muted);
+    }
+
+    .gw-accent {
+      fill: var(--gw-accent);
+    }
+
+    .gw-strong {
+      fill: var(--gw-ink);
+      font-weight: 650;
+    }
+
+    .gw-key {
+      fill: var(--gw-ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo,
+                   Consolas, 'Liberation Mono', monospace;
+      font-size: 14.3px;
+      font-weight: 500;
+    }
+
+    .gw-code {
+      fill: var(--gw-accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo,
+                   Consolas, 'Liberation Mono', monospace;
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .gw-column {
+      fill: var(--gw-muted);
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    /* ================================================
+       ICONS AND VERDICTS
+       ================================================ */
+    .gw-icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .gw-positive {
+      color: var(--gw-allow);
+      fill: currentColor;
+    }
+
+    .gw-negative {
+      color: var(--gw-deny);
+      fill: currentColor;
+    }
+
+    .gw-question {
+      color: var(--gw-ask);
+      fill: currentColor;
+    }
+
+    .gw-neutral {
+      color: var(--gw-muted);
+      fill: currentColor;
+    }
+
+    .gw-status {
+      font-size: 14.5px;
+      font-weight: 650;
+      text-anchor: middle;
+    }
+
+    .gw-station {
+      fill: var(--gw-card);
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-opacity: .36;
+    }
+
+    .gw-flow-line {
+      fill: none;
+      stroke: currentColor;
+      stroke-opacity: .28;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+    }
+  </style>
+
+  <defs>
+    <!-- Brand gradient -->
+    <linearGradient id='gw-brand' x1='0%' y1='0%' x2='90%' y2='100%'>
+      <stop offset='0%' stop-color='#6090FF'/>
+      <stop offset='55%' stop-color='#386CE8'/>
+      <stop offset='100%' stop-color='#244CBA'/>
+    </linearGradient>
+
+    <!-- Subtle technical grid -->
+    <pattern id='gw-grid' width='15' height='15' patternUnits='userSpaceOnUse'>
+      <circle cx='7.5' cy='7.5' r='1.1' fill='currentColor'/>
+    </pattern>
+
+    <!-- Status symbols -->
+    <path id='gw-check' class='gw-icon'
+          d='M-5.5 0 L-1.5 4 L5.5 -4.5'/>
+
+    <path id='gw-cross' class='gw-icon'
+          d='M-4.5 -4.5 L4.5 4.5 M4.5 -4.5 L-4.5 4.5'/>
+
+    <path id='gw-query' class='gw-icon'
+          d='M-3.5 -2.9 C-3.5 -7.3 3.5 -7.3 3.5 -3
+             C3.5 -.4 0 -.4 0 2 M0 5.4 V5.6'/>
+
+    <!-- Reusable verdict badges -->
+    <rect id='gw-pill' class='gw-tinted'
+          x='-44' y='-16' width='88' height='32' rx='9'/>
+
+    <g id='gw-deny' class='gw-status gw-negative'>
+      <use xlink:href='#gw-pill'/>
+      <use xlink:href='#gw-cross' x='-22'/>
+      <text x='9' y='5'>deny</text>
+    </g>
+
+    <g id='gw-deny-star' class='gw-status gw-negative'>
+      <use xlink:href='#gw-pill'/>
+      <use xlink:href='#gw-cross' x='-24'/>
+      <text x='9' y='5'>deny*</text>
+    </g>
+
+    <g id='gw-allow' class='gw-status gw-positive'>
+      <use xlink:href='#gw-pill'/>
+      <use xlink:href='#gw-check' x='-23'/>
+      <text x='9' y='5'>allow</text>
+    </g>
+
+    <g id='gw-ask' class='gw-status gw-question'>
+      <use xlink:href='#gw-pill'/>
+      <use xlink:href='#gw-query' x='-17'/>
+      <text x='9' y='5'>ask</text>
+    </g>
+
+    <!-- Shared icon components -->
+    <rect id='gw-tile' x='-20' y='-20'
+          width='40' height='40' rx='12' class='gw-soft'/>
+
+    <circle id='gw-node' r='22' class='gw-station'/>
+
+    <path id='gw-down' class='gw-icon'
+          d='M-4 -2 L0 2 L4 -2' opacity='.74'/>
+
+    <circle id='gw-endpoint' r='14' class='gw-tinted'/>
+
+    <!-- Terminal -->
+    <g id='gw-terminal' class='gw-icon'>
+      <rect x='-11' y='-9' width='22' height='18' rx='3.5'/>
+      <path d='M-6 -4 L-2 0 L-6 4 M1 4 H6'/>
+    </g>
+
+    <!-- Layer classification -->
+    <g id='gw-layers' class='gw-icon'>
+      <path d='M0 -10 L11 -4.5 L0 1 L-11 -4.5 Z'/>
+      <path d='M-11 1 L0 6.5 L11 1'/>
+      <path d='M-11 6 L0 11.5 L11 6'/>
+    </g>
+
+    <!-- Decision -->
+    <g id='gw-answer' class='gw-icon'>
+      <path d='M-7 -10 H7 Q11 -10 11 -6 V4 Q11 8 7 8
+               H-2 L-8 12 V8 Q-11 8 -11 5 V-6 Q-11 -10 -7 -10 Z'/>
+      <path d='M-5 -1 L-1 3 L5 -4'/>
+    </g>
+
+    <!-- Stand down -->
+    <g id='gw-shield-minus' class='gw-icon'>
+      <path d='M0 -11 L10 -7 V-1 Q10 7 0 12 Q-10 7 -10 -1 V-7 Z'/>
+      <path d='M-4 0 H4'/>
+    </g>
+
+    <!-- Matrix -->
+    <g id='gw-table' class='gw-icon'>
+      <rect x='-11' y='-10' width='22' height='20' rx='3'/>
+      <path d='M-11 -3 H11 M-11 3.5 H11 M-4 -3 V10 M4 -3 V10'/>
+    </g>
+
+    <!-- Lock -->
+    <g id='gw-lock' class='gw-icon'>
+      <rect x='-9' y='-2' width='18' height='13' rx='3'/>
+      <path d='M-5 -2 V-6 A5 5 0 0 1 5 -6 V-2 M0 3 V6'/>
+    </g>
+
+    <!-- Sandbox -->
+    <g id='gw-cube' class='gw-icon'>
+      <path d='M0 -11 L10 -5.5 V5.5 L0 11 L-10 5.5 V-5.5 Z'/>
+      <path d='M-10 -5.5 L0 0 L10 -5.5 M0 0 V11'/>
+    </g>
+
+    <!-- Header shield container -->
+    <path id='gw-hexagon'
+          d='M-6 -37 Q0 -40 6 -37 L29 -24 Q34 -21 34 -15
+             V15 Q34 21 29 24 L6 37 Q0 40 -6 37 L-29 24
+             Q-34 21 -34 15 V-15 Q-34 -21 -29 -24 Z'/>
+  </defs>
+
+  <!-- ==================================================
+       01 · CANVAS
+       ================================================== -->
+  <rect width='1440' height='1080' class='gw-page'/>
+
+  <!-- ==================================================
+       02 · HEADER
+       ================================================== -->
+  <g>
+    <text x='34' y='69' class='gw-title'>The guard decides <tspan class='gw-accent'>before dispatch</tspan></text>
+    <text x='37' y='104' class='gw-muted' font-size='18'>one pure function over permission facts, four presets, a matrix of rule classes</text>
+  </g>
+
+  <!-- Decision routing illustration -->
+  <g transform='translate(1162 70)' aria-hidden='true'>
+    <rect x='-226' y='-56' width='462' height='112'
+          fill='url(#gw-grid)' style='opacity:var(--gw-dots)'/>
+
+    <g fill='none' stroke='currentColor' stroke-width='1.8'
+       stroke-linecap='round' stroke-linejoin='round' opacity='.43'>
+      <path d='M-153 0 H-38'/>
+      <path d='M36 0 H184'/>
+      <path d='M82 0 C126 0 108 -37 148 -37 H184'/>
+      <path d='M82 0 C126 0 108 37 148 37 H184'/>
+    </g>
+
+    <path class='gw-icon' d='M-103 -5 L-98 0 L-103 5' opacity='.78'/>
+    <circle cx='82' cy='0' r='3.5' fill='currentColor'/>
+
+    <!-- Input -->
+    <g transform='translate(-178 0)'>
+      <rect x='-25' y='-21' width='50' height='42' rx='12' class='gw-card'/>
+      <path class='gw-icon' d='M-10 -6 L-4 0 L-10 6 M0 6 H9'/>
+    </g>
+
+    <!-- Guard -->
+    <use xlink:href='#gw-hexagon' transform='scale(1.22)'
+         fill='currentColor' fill-opacity='.105'/>
+    <use xlink:href='#gw-hexagon' fill='url(#gw-brand)'/>
+
+    <g fill='none' stroke='#FFFFFF' stroke-width='2.6'
+       stroke-linecap='round' stroke-linejoin='round'>
+      <path d='M0 -16 L13 -11 V-2 C13 6 7 12 0 16
+               C-7 12 -13 6 -13 -2 V-11 Z'/>
+      <path d='M-6 0 L-1.5 4.5 L6.5 -4'/>
+    </g>
+
+    <!-- Three verdicts -->
+    <g transform='translate(198 -37)' class='gw-positive'>
+      <use xlink:href='#gw-endpoint'/>
+      <use xlink:href='#gw-check'/>
+    </g>
+    <g transform='translate(198 0)' class='gw-question'>
+      <use xlink:href='#gw-endpoint'/>
+      <use xlink:href='#gw-query'/>
+    </g>
+    <g transform='translate(198 37)' class='gw-negative'>
+      <use xlink:href='#gw-endpoint'/>
+      <use xlink:href='#gw-cross'/>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       03 · DECISION TIMELINE
+       ================================================== -->
+  <g transform='translate(32 140)'>
+    <rect width='336' height='594' rx='20' class='gw-card'/>
+    <rect x='1' y='1' width='334' height='592' rx='19'
+          fill='currentColor' style='fill-opacity:var(--gw-rail)'/>
+
+    <!-- Timeline rail -->
+    <g aria-hidden='true'>
+      <path class='gw-flow-line' d='M44 40 V488'/>
+      <use xlink:href='#gw-down' x='44' y='146'/>
+      <use xlink:href='#gw-down' x='44' y='310'/>
+      <use xlink:href='#gw-down' x='44' y='452'/>
+      <path class='gw-border' d='M80 146 H312 M80 310 H312 M80 452 H312'/>
+    </g>
+
+    <!-- Step 1 -->
+    <g transform='translate(44 40)'>
+      <use xlink:href='#gw-node'/>
+      <use xlink:href='#gw-terminal'/>
+      <text x='36' y='7' class='gw-step-heading'><tspan class='gw-accent'>1 · </tspan>normalize</text>
+      <text x='36' y='36' class='gw-body'>
+        <tspan x='36'>shell text, interpreter code</tspan>
+        <tspan x='36' dy='22'>and the terminal tool reduce</tspan>
+        <tspan x='36' dy='22'>to one command list</tspan>
+      </text>
+    </g>
+
+    <!-- Step 2 -->
+    <g transform='translate(44 181)'>
+      <use xlink:href='#gw-node'/>
+      <use xlink:href='#gw-layers'/>
+      <text x='36' y='7' class='gw-step-heading'><tspan class='gw-accent'>2 · </tspan>classify</text>
+      <text x='36' y='36' class='gw-body'>
+        <tspan x='36'>each command is matched</tspan>
+        <tspan x='36' dy='22'>against the rule keys; the</tspan>
+        <tspan x='36' dy='22'>key plus the policy facts</tspan>
+        <tspan x='36' dy='22'>pick the verdict</tspan>
+      </text>
+    </g>
+
+    <!-- Step 3 -->
+    <g transform='translate(44 345)'>
+      <use xlink:href='#gw-node'/>
+      <use xlink:href='#gw-answer'/>
+      <text x='36' y='7' class='gw-step-heading'><tspan class='gw-accent'>3 · </tspan>answer</text>
+      <text x='36' y='36' class='gw-body'>
+        <tspan x='36'>allow, deny or ask — a pure</tspan>
+        <tspan x='36' dy='22'>function, pinned by tests for</tspan>
+        <tspan x='36' dy='22'>every key and preset</tspan>
+      </text>
+    </g>
+
+    <!-- Step 4 -->
+    <g transform='translate(44 488)'>
+      <use xlink:href='#gw-node'/>
+      <use xlink:href='#gw-shield-minus'/>
+      <text x='36' y='7' class='gw-step-heading'><tspan class='gw-accent'>4 · </tspan>stand down</text>
+      <text x='36' y='36' class='gw-body'>
+        <tspan x='36'>a write rule the sandbox can</tspan>
+        <tspan x='36' dy='22'>already stop is not judged</tspan>
+        <tspan x='36' dy='22'>a second time here</tspan>
+      </text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       04 · VERDICT MATRIX
+       ================================================== -->
+  <g transform='translate(388 140)'>
+    <rect width='1020' height='594' rx='20' class='gw-card'/>
+
+    <!-- Matrix heading -->
+    <g transform='translate(44 48)'>
+      <use xlink:href='#gw-tile'/>
+      <use xlink:href='#gw-table'/>
+    </g>
+
+    <text x='82' y='42' class='gw-heading' font-size='25'>Four presets × five rule classes</text>
+    <text x='82' y='70' class='gw-muted' font-size='15'>cells are the verdict of <tspan class='gw-code'>decideRule</tspan>; “sandbox-covered rmrf” allows under workspace-write and read-only</text>
+
+    <!-- Column surfaces -->
+    <rect x='1' y='96' width='1018' height='54' class='gw-bar'/>
+
+    <!-- Highlight the full-access group -->
+    <rect x='624' y='96' width='395' height='402'
+          fill='currentColor' fill-opacity='.04'/>
+    <rect x='624' y='96' width='395' height='54'
+          fill='currentColor' fill-opacity='.07'/>
+
+    <!-- Subtle rule-key column -->
+    <rect x='1' y='150' width='251' height='348'
+          fill='currentColor' fill-opacity='.018'/>
+
+    <!-- Horizontal grid -->
+    <path class='gw-line'
+          d='M1 96 H1019
+             M1 150 H1019
+             M1 208 H1019
+             M1 266 H1019
+             M1 324 H1019
+             M1 382 H1019
+             M1 440 H1019
+             M1 498 H1019'/>
+
+    <!-- Vertical group boundaries -->
+    <path class='gw-border' d='M252 96 V498 M624 96 V498'/>
+
+    <rect x='624' y='96' width='395' height='3'
+          fill='currentColor' fill-opacity='.78'/>
+
+    <!-- Column labels -->
+    <g class='gw-column'>
+      <text x='24' y='128'>rule class</text>
+      <g text-anchor='middle'>
+        <text x='310' y='128'>read-only</text>
+        <text x='438' y='128'>workspace-write</text>
+        <text x='566' y='128'>unknown</text>
+        <g class='gw-accent'>
+          <text x='692' y='128'>full: auto-review</text>
+          <text x='826' y='128'>full: unaskable</text>
+          <text x='958' y='128'>full: askable</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Row 1 -->
+    <g transform='translate(0 179)'>
+      <text x='24' y='5' class='gw-key'>--no-verify</text>
+      <use xlink:href='#gw-deny' x='310'/>
+      <use xlink:href='#gw-deny' x='438'/>
+      <use xlink:href='#gw-deny' x='566'/>
+      <use xlink:href='#gw-deny' x='692'/>
+      <use xlink:href='#gw-deny' x='826'/>
+      <use xlink:href='#gw-deny' x='958'/>
+    </g>
+
+    <!-- Row 2 -->
+    <g transform='translate(0 237)'>
+      <text x='24' y='5' class='gw-key'>rmrf</text>
+      <use xlink:href='#gw-deny-star' x='310'/>
+      <use xlink:href='#gw-deny-star' x='438'/>
+      <use xlink:href='#gw-deny' x='566'/>
+      <use xlink:href='#gw-deny' x='692'/>
+      <use xlink:href='#gw-allow' x='826'/>
+      <use xlink:href='#gw-deny' x='958'/>
+    </g>
+
+    <!-- Row 3 -->
+    <g transform='translate(0 295)'>
+      <text x='24' y='5' class='gw-key'>pipeShell</text>
+      <use xlink:href='#gw-ask' x='310'/>
+      <use xlink:href='#gw-deny' x='438'/>
+      <use xlink:href='#gw-deny' x='566'/>
+      <use xlink:href='#gw-deny' x='692'/>
+      <use xlink:href='#gw-allow' x='826'/>
+      <use xlink:href='#gw-deny' x='958'/>
+    </g>
+
+    <!-- Row 4 -->
+    <g transform='translate(0 353)'>
+      <text x='24' y='5' class='gw-key'>nestedShellUnconfirmed</text>
+      <use xlink:href='#gw-ask' x='310'/>
+      <use xlink:href='#gw-allow' x='438'/>
+      <use xlink:href='#gw-ask' x='566'/>
+      <use xlink:href='#gw-allow' x='692'/>
+      <use xlink:href='#gw-allow' x='826'/>
+      <use xlink:href='#gw-ask' x='958'/>
+    </g>
+
+    <!-- Row 5 -->
+    <g transform='translate(0 411)'>
+      <text x='24' y='5' class='gw-key'>findDelete / secretDelete</text>
+      <use xlink:href='#gw-deny' x='310'/>
+      <use xlink:href='#gw-ask' x='438'/>
+      <use xlink:href='#gw-ask' x='566'/>
+      <use xlink:href='#gw-allow' x='692'/>
+      <use xlink:href='#gw-allow' x='826'/>
+      <use xlink:href='#gw-ask' x='958'/>
+    </g>
+
+    <!-- Row 6 -->
+    <g transform='translate(0 469)'>
+      <text x='24' y='5' class='gw-key'>other 16 keys</text>
+      <use xlink:href='#gw-ask' x='310'/>
+      <use xlink:href='#gw-ask' x='438'/>
+      <use xlink:href='#gw-ask' x='566'/>
+      <use xlink:href='#gw-allow' x='692'/>
+      <use xlink:href='#gw-allow' x='826'/>
+      <use xlink:href='#gw-ask' x='958'/>
+    </g>
+
+    <!-- Footnote -->
+    <rect x='24' y='520' width='3.5' height='52' rx='1.75'
+          fill='currentColor' fill-opacity='.68'/>
+
+    <text x='43' y='539' class='gw-muted' font-size='15'>
+      <tspan x='43'><tspan class='gw-negative' font-weight='700'>*</tspan> <tspan class='gw-key'>rmrf</tspan> turns <tspan class='gw-positive' font-weight='650'>allow</tspan> when the sandbox covers the target and the preset is not unknown;</tspan>
+      <tspan x='43' dy='25'>an unaskable non-full preset turns every <tspan class='gw-question' font-weight='650'>ask</tspan> into <tspan class='gw-negative' font-weight='650'>deny</tspan> (policy downgrade).</tspan>
+    </text>
+  </g>
+
+  <!-- ==================================================
+       05 · SECRET PATHS AND EVIDENCE
+       ================================================== -->
+  <g transform='translate(32 754)'>
+    <rect width='736' height='294' rx='20' class='gw-card'/>
+
+    <g transform='translate(44 40)'>
+      <use xlink:href='#gw-tile'/>
+      <use xlink:href='#gw-lock'/>
+    </g>
+
+    <text x='78' y='47' class='gw-section-heading'>Secret paths and the first-edit evidence gate</text>
+
+    <path class='gw-line' d='M24 136 H712 M24 201 H712'/>
+
+    <!-- Secret paths -->
+    <text x='24' y='93' class='gw-body'>
+      <tspan x='24'><tspan class='gw-strong'>secretRead / secretDelete</tspan> match credential paths: .env*, .ssh, .aws, .npmrc,</tspan>
+      <tspan x='24' dy='22'>.pypirc, id_rsa, *.pem and *.key; <tspan class='gw-code'>guardExtraSecretPatterns</tspan> appends regex sources.</tspan>
+    </text>
+
+    <!-- First edit -->
+    <text x='24' y='158' class='gw-body'>
+      <tspan x='24'><tspan class='gw-strong'>first edit of a file</tspan> needs reference evidence, plus test, e2e and docs layer</tspan>
+      <tspan x='24' dy='22'>evidence where those directories exist; .md / .markdown / .rst / .adoc are exempt.</tspan>
+    </text>
+
+    <!-- Indeterminate evidence -->
+    <text x='24' y='235' class='gw-body'>
+      <tspan x='24'><tspan class='gw-strong'>indeterminate evidence</tspan> allows and records. The prior-read refusal is the host's</tspan>
+      <tspan x='24' dy='22'><tspan class='gw-code'>fs-observation-policy</tspan>; this gate only reads the session's own tool ledger.</tspan>
+    </text>
+  </g>
+
+  <!-- ==================================================
+       06 · RESPONSIBILITY BOUNDARIES
+       ================================================== -->
+  <g transform='translate(788 754)'>
+    <rect width='620' height='294' rx='20' class='gw-card'/>
+
+    <g transform='translate(44 40)'>
+      <use xlink:href='#gw-tile'/>
+      <use xlink:href='#gw-cube'/>
+    </g>
+
+    <text x='78' y='47' class='gw-section-heading'>What the sandbox owns, what the guard keeps</text>
+
+    <!-- Sandbox -->
+    <g class='gw-neutral'>
+      <rect x='24' y='73' width='100' height='30' rx='8' class='gw-tinted'/>
+      <text x='74' y='93' text-anchor='middle'
+            font-size='14' font-weight='650'>sandbox</text>
+    </g>
+
+    <text x='144' y='93' class='gw-body'>
+      <tspan x='144'>file effects only: writes outside the</tspan>
+      <tspan x='144' dy='22'>writable roots are refused</tspan>
+    </text>
+
+    <!-- Guard -->
+    <g>
+      <rect x='24' y='138' width='100' height='30' rx='8' class='gw-tinted'/>
+      <text x='74' y='158' text-anchor='middle' class='gw-accent'
+            font-size='14' font-weight='650'>guard</text>
+    </g>
+
+    <text x='144' y='158' class='gw-body'>
+      <tspan x='144'>network, process, git and infrastructure</tspan>
+      <tspan x='144' dy='22'>faces no preset covers</tspan>
+    </text>
+
+    <path class='gw-line' d='M24 201 H596'/>
+
+    <!-- Dev-server note -->
+    <text x='24' y='224' class='gw-muted'>
+      <tspan x='24'><tspan class='gw-strong'>no dev-server rule:</tspan> a long-running server is promoted</tspan>
+      <tspan x='24' dy='22'>on timeout by the host shell tool's <tspan class='gw-code'>promoteOnTimeout</tspan>;</tspan>
+      <tspan x='24' dy='22'>a second rule here adds a second opinion</tspan>
+    </text>
+  </g>
+</svg>

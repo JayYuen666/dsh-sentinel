@@ -1,0 +1,570 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='sp-settings'
+     data-theme='auto'
+     width='1180'
+     height='620'
+     viewBox='0 0 1180 620'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='sp-title'
+     aria-describedby='sp-desc'
+     font-family='Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif'
+     font-size='15.5'
+     fill='#293D56'>
+
+  <title id='sp-title'>Five settings sections and the detail card</title>
+  <desc id='sp-desc'>Five settings.section entries ordered 33 to 37, plus a plugins.bundle.config detail card keyed by the bundle package name. Each section saves only its own field whitelist through the sentinel-settings namespace; the detail card holds no form and never submits.</desc>
+
+  <defs>
+    <style>
+      /* ================================================
+         01. Light theme · 默认浅色主题
+         ================================================ */
+      #sp-settings {
+        color-scheme: light;
+
+        /* 基础背景 */
+        --sp-bg:           #F4F7FC;
+        --sp-surface:      #FFFFFF;
+        --sp-sidebar:      #F7F9FD;
+        --sp-border:       #D5DFED;
+        --sp-line:         #DFE7F1;
+        --sp-track:        #D0DCEC;
+
+        /* 文字层级 */
+        --sp-heading:      #14253E;
+        --sp-text:         #293D56;
+        --sp-muted:        #51647E;
+        --sp-on-accent:    #FFFFFF;
+
+        /* 分区强调色 */
+        --sp-violet:       #6542C5;
+        --sp-blue:         #2059BF;
+        --sp-teal:         #007365;
+        --sp-amber:        #A04D08;
+        --sp-rose:         #B02E64;
+
+        /* 详情卡片 */
+        --sp-detail-bg:    #EAF2FF;
+        --sp-detail-edge:  #C3D7F6;
+
+        /* 阴影 */
+        --sp-shadow:       #142E54;
+        --sp-shadow-alpha: 0.05;
+
+        fill: var(--sp-text);
+        font-kerning: normal;
+      }
+
+      /* ================================================
+         02. Dark theme · 自动跟随系统
+         ================================================ */
+      @media (prefers-color-scheme: dark) {
+        #sp-settings:not([data-theme='light']) {
+          color-scheme: dark;
+
+          --sp-bg:           #0B1321;
+          --sp-surface:      #141F30;
+          --sp-sidebar:      #182538;
+          --sp-border:       #34455D;
+          --sp-line:         #2C3C52;
+          --sp-track:        #40536E;
+
+          --sp-heading:      #F2F6FF;
+          --sp-text:         #DCE6F4;
+          --sp-muted:        #AFC0D7;
+          --sp-on-accent:    #0B1321;
+
+          --sp-violet:       #C0ACFF;
+          --sp-blue:         #8DBBFF;
+          --sp-teal:         #5CDDC5;
+          --sp-amber:        #FFBF7C;
+          --sp-rose:         #FFA4CC;
+
+          --sp-detail-bg:    #122844;
+          --sp-detail-edge:  #335679;
+
+          --sp-shadow:       #000000;
+          --sp-shadow-alpha: 0.18;
+        }
+      }
+
+      /* ================================================
+         03. Dark theme · 手动强制深色
+         ================================================ */
+      #sp-settings[data-theme='dark'] {
+        color-scheme: dark;
+
+        --sp-bg:           #0B1321;
+        --sp-surface:      #141F30;
+        --sp-sidebar:      #182538;
+        --sp-border:       #34455D;
+        --sp-line:         #2C3C52;
+        --sp-track:        #40536E;
+
+        --sp-heading:      #F2F6FF;
+        --sp-text:         #DCE6F4;
+        --sp-muted:        #AFC0D7;
+        --sp-on-accent:    #0B1321;
+
+        --sp-violet:       #C0ACFF;
+        --sp-blue:         #8DBBFF;
+        --sp-teal:         #5CDDC5;
+        --sp-amber:        #FFBF7C;
+        --sp-rose:         #FFA4CC;
+
+        --sp-detail-bg:    #122844;
+        --sp-detail-edge:  #335679;
+
+        --sp-shadow:       #000000;
+        --sp-shadow-alpha: 0.18;
+      }
+
+      /* ================================================
+         04. Surfaces · 背景与容器
+         ================================================ */
+      #sp-settings .sp-bg {
+        fill: var(--sp-bg);
+      }
+
+      #sp-settings .sp-surface {
+        fill: var(--sp-surface);
+        stroke: var(--sp-border);
+        stroke-width: 1;
+      }
+
+      #sp-settings .sp-sidebar {
+        fill: var(--sp-sidebar);
+      }
+
+      #sp-settings .sp-shadow {
+        fill: var(--sp-shadow);
+        opacity: var(--sp-shadow-alpha);
+      }
+
+      #sp-settings .sp-rule {
+        fill: none;
+        stroke: var(--sp-line);
+        stroke-width: 1;
+      }
+
+      #sp-settings .sp-track {
+        fill: none;
+        stroke: var(--sp-track);
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+
+      #sp-settings .sp-detail {
+        fill: var(--sp-detail-bg);
+        stroke: var(--sp-detail-edge);
+        stroke-width: 1;
+      }
+
+      /* ================================================
+         05. Typography · 字体与文字层级
+         ================================================ */
+      #sp-settings .sp-heading {
+        fill: var(--sp-heading);
+        font-size: 29px;
+        font-weight: 700;
+        letter-spacing: -0.7px;
+      }
+
+      #sp-settings .sp-subtitle {
+        fill: var(--sp-muted);
+        font-size: 15.5px;
+        font-weight: 400;
+      }
+
+      #sp-settings .sp-name {
+        fill: var(--sp-heading);
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.25px;
+      }
+
+      #sp-settings .sp-id,
+      #sp-settings .sp-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Liberation Mono, monospace;
+      }
+
+      #sp-settings .sp-id {
+        fill: var(--sp-muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      #sp-settings .sp-number {
+        fill: var(--sp-on-accent);
+        font-size: 14px;
+        font-weight: 700;
+        text-anchor: middle;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #sp-settings .sp-items {
+        fill: var(--sp-text);
+        font-size: 15.5px;
+        font-weight: 400;
+      }
+
+      #sp-settings .sp-detail-title {
+        fill: var(--sp-heading);
+        font-size: 17.5px;
+        font-weight: 700;
+        letter-spacing: -0.2px;
+      }
+
+      #sp-settings .sp-strong {
+        fill: var(--sp-heading);
+        font-weight: 700;
+      }
+
+      #sp-settings .sp-highlight {
+        fill: var(--sp-blue);
+      }
+
+      /* ================================================
+         06. Accent colors · 分区强调色
+         仅作用于图标、编号背景和项目符号
+         ================================================ */
+      #sp-settings .sp-violet { color: var(--sp-violet); }
+      #sp-settings .sp-blue   { color: var(--sp-blue); }
+      #sp-settings .sp-teal   { color: var(--sp-teal); }
+      #sp-settings .sp-amber  { color: var(--sp-amber); }
+      #sp-settings .sp-rose   { color: var(--sp-rose); }
+
+      #sp-settings .sp-mark {
+        fill: currentColor;
+      }
+
+      #sp-settings .sp-icon {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+    </style>
+
+    <!-- 标题图标渐变：使用固定高对比度颜色 -->
+    <linearGradient id='sp-brand-gradient'
+                    x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#7351E4'/>
+      <stop offset='100%' stop-color='#2458C8'/>
+    </linearGradient>
+
+    <!-- 通用分区组件：编号圆形与图标背景 -->
+    <g id='sp-section-base'>
+      <circle cx='62.5' cy='0' r='13'/>
+      <rect x='87' y='-20' width='40' height='40'
+            rx='12' fill-opacity='0.115'/>
+    </g>
+
+    <!-- 三列项目符号 -->
+    <g id='sp-dots-3'>
+      <rect x='315' y='-3' width='6' height='6' rx='2'/>
+      <rect x='559' y='-3' width='6' height='6' rx='2'/>
+      <rect x='847' y='-3' width='6' height='6' rx='2'/>
+    </g>
+
+    <!-- 四列项目符号 -->
+    <g id='sp-dots-4'>
+      <rect x='315' y='-3' width='6' height='6' rx='2'/>
+      <rect x='467' y='-3' width='6' height='6' rx='2'/>
+      <rect x='691' y='-3' width='6' height='6' rx='2'/>
+      <rect x='899' y='-3' width='6' height='6' rx='2'/>
+    </g>
+  </defs>
+
+  <!-- ==================================================
+       01. Canvas · 画布背景
+       ================================================== -->
+  <rect class='sp-bg'
+        width='1180' height='620'
+        fill='#F4F7FC'/>
+
+  <!-- ==================================================
+       02. Header · 标题区域
+       ================================================== -->
+  <g transform='translate(62.5 49)' aria-hidden='true'>
+    <rect x='-26' y='-23' width='52' height='52'
+          rx='15' fill='#3153C7' opacity='0.12'/>
+
+    <rect x='-26' y='-26' width='52' height='52'
+          rx='15' fill='url(#sp-brand-gradient)'/>
+
+    <!-- 设置滑块图标 -->
+    <g fill='none' stroke='#FFFFFF' stroke-width='2.2'
+       stroke-linecap='round' stroke-linejoin='round'>
+      <path d='M-13 -9H-9 M-1 -9H13
+               M-13 0H1 M9 0H13
+               M-13 9H-9 M-1 9H13'/>
+      <circle cx='-5' cy='-9' r='3.3'/>
+      <circle cx='5' cy='0' r='3.3'/>
+      <circle cx='-5' cy='9' r='3.3'/>
+    </g>
+  </g>
+
+  <text class='sp-heading' x='107' y='45'>One row per section, ordered <tspan class='sp-highlight'>33 to 37</tspan></text>
+
+  <text class='sp-subtitle' x='107' y='72'>each page saves only its own field whitelist through the <tspan class='sp-code' font-size='15' font-weight='600'>sentinel-settings</tspan> namespace</text>
+
+  <!-- ==================================================
+       03. Main panel · 主面板
+       ================================================== -->
+  <g aria-hidden='true'>
+    <!-- 轻量阴影，不使用模糊滤镜 -->
+    <rect class='sp-shadow'
+          x='32.5' y='101.5' width='1115' height='374'
+          rx='18'/>
+
+    <!-- 主卡片 -->
+    <rect class='sp-surface'
+          x='32.5' y='98.5' width='1115' height='374'
+          rx='18' fill='#FFFFFF' stroke='#D5DFED'/>
+
+    <!-- 左侧功能分区背景 -->
+    <path class='sp-sidebar' fill='#F7F9FD'
+          d='M50.5 99
+             H295.5 V472 H50.5
+             A17.5 17.5 0 0 1 33 454.5
+             V116.5
+             A17.5 17.5 0 0 1 50.5 99Z'/>
+
+    <!-- 纵向编号连接轴 -->
+    <path class='sp-track'
+          fill='none' stroke='#D0DCEC'
+          d='M62.5 131V426'/>
+
+    <!-- 左右区域分隔线 -->
+    <path class='sp-rule'
+          fill='none' stroke='#DFE7F1'
+          d='M295.5 99V472'/>
+
+    <!-- 水平分隔线 -->
+    <path class='sp-rule'
+          fill='none' stroke='#DFE7F1'
+          d='M87 162.5H1126
+             M87 226.5H1126
+             M87 302.5H1126
+             M87 378.5H1126'/>
+  </g>
+
+  <!-- ==================================================
+       04. Overview · 概览
+       ================================================== -->
+  <g class='sp-violet' transform='translate(0 131)'>
+    <use xlink:href='#sp-section-base'
+         class='sp-mark' fill='currentColor'/>
+
+    <text class='sp-number' x='62.5' y='5' fill='#FFFFFF'>1</text>
+
+    <!-- 仪表盘图标 -->
+    <g class='sp-icon' transform='translate(107 0)'
+       fill='none' stroke='currentColor' aria-hidden='true'>
+      <rect x='-10' y='-10' width='8' height='11' rx='2'/>
+      <rect x='2' y='-10' width='8' height='6' rx='2'/>
+      <rect x='-10' y='5' width='8' height='5' rx='2'/>
+      <rect x='2' y='0' width='8' height='10' rx='2'/>
+    </g>
+
+    <text class='sp-name' x='142' y='-4'>Overview</text>
+    <text class='sp-id' x='142' y='17'>sentinel-overview</text>
+
+    <use xlink:href='#sp-dots-4'
+         class='sp-mark' fill='currentColor'/>
+
+    <g class='sp-items'>
+      <text x='331' y='5'>four readings</text>
+      <text x='483' y='5'>yielded segment badges</text>
+      <text x='707' y='5'>official restore queue</text>
+      <text x='915' y='5'>resume / dismiss actions</text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       05. Guard · 防护
+       ================================================== -->
+  <g class='sp-blue' transform='translate(0 195)'>
+    <use xlink:href='#sp-section-base'
+         class='sp-mark' fill='currentColor'/>
+
+    <text class='sp-number' x='62.5' y='5' fill='#FFFFFF'>2</text>
+
+    <!-- 盾牌图标 -->
+    <g class='sp-icon' transform='translate(107 0)'
+       fill='none' stroke='currentColor' aria-hidden='true'>
+      <path d='M0 -11L9 -7.5V-1
+               C9 5 5 9 0 11
+               C-5 9 -9 5 -9 -1
+               V-7.5Z'/>
+      <path d='M-4 0L-1 3L4 -2'/>
+    </g>
+
+    <text class='sp-name' x='142' y='-4'>Guard</text>
+    <text class='sp-id' x='142' y='17'>sentinel-guard</text>
+
+    <use xlink:href='#sp-dots-3'
+         class='sp-mark' fill='currentColor'/>
+
+    <g class='sp-items'>
+      <text x='331' y='5'>master switch</text>
+      <text x='575' y='5'>judgement timing switch</text>
+      <text x='863' y='5'>extra secret patterns</text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       06. Gate · 门控
+       ================================================== -->
+  <g class='sp-teal' transform='translate(0 265)'>
+    <use xlink:href='#sp-section-base'
+         class='sp-mark' fill='currentColor'/>
+
+    <text class='sp-number' x='62.5' y='5' fill='#FFFFFF'>3</text>
+
+    <!-- 入口图标 -->
+    <g class='sp-icon' transform='translate(107 0)'
+       fill='none' stroke='currentColor' aria-hidden='true'>
+      <path d='M-2 -10H7
+               A2 2 0 0 1 9 -8
+               V8
+               A2 2 0 0 1 7 10H-2'/>
+      <path d='M-10 0H3 M-2 -5L3 0L-2 5'/>
+    </g>
+
+    <text class='sp-name' x='142' y='-4'>Gate</text>
+    <text class='sp-id' x='142' y='17'>sentinel-gate</text>
+
+    <use xlink:href='#sp-dots-3' y='-12'
+         class='sp-mark' fill='currentColor'/>
+    <use xlink:href='#sp-dots-3' y='12'
+         class='sp-mark' fill='currentColor'/>
+
+    <g class='sp-items'>
+      <text x='331' y='-7'>master switch</text>
+      <text x='575' y='-7'>injection quota per turn</text>
+      <text x='863' y='-7'>batch budget (ms)</text>
+
+      <text x='331' y='17'>extra pnpm scripts</text>
+      <text x='575' y='17'>networked security audit</text>
+      <text x='863' y='17'>read-only deployment values</text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       07. Rescue · 恢复
+       ================================================== -->
+  <g class='sp-amber' transform='translate(0 341)'>
+    <use xlink:href='#sp-section-base'
+         class='sp-mark' fill='currentColor'/>
+
+    <text class='sp-number' x='62.5' y='5' fill='#FFFFFF'>4</text>
+
+    <!-- 救生圈图标 -->
+    <g class='sp-icon' transform='translate(107 0)'
+       fill='none' stroke='currentColor' aria-hidden='true'>
+      <circle cx='0' cy='0' r='10.5'/>
+      <circle cx='0' cy='0' r='4.5'/>
+      <path d='M-7.4 -7.4L-3.2 -3.2
+               M7.4 -7.4L3.2 -3.2
+               M7.4 7.4L3.2 3.2
+               M-7.4 7.4L-3.2 3.2'/>
+    </g>
+
+    <text class='sp-name' x='142' y='-4'>Rescue</text>
+    <text class='sp-id' x='142' y='17'>sentinel-rescue</text>
+
+    <use xlink:href='#sp-dots-3' y='-12'
+         class='sp-mark' fill='currentColor'/>
+    <use xlink:href='#sp-dots-3' y='12'
+         class='sp-mark' fill='currentColor'/>
+
+    <g class='sp-items'>
+      <text x='331' y='-7'>master switch</text>
+      <text x='575' y='-7'>provider exclusions</text>
+      <text x='863' y='-7'>resume / continue delays</text>
+
+      <text x='331' y='17'>three attempt limits</text>
+      <text x='575' y='17'>unfinished todo policy</text>
+      <text x='863' y='17'>chained resume delay</text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       08. Lessons · 学习
+       ================================================== -->
+  <g class='sp-rose' transform='translate(0 426)'>
+    <use xlink:href='#sp-section-base'
+         class='sp-mark' fill='currentColor'/>
+
+    <text class='sp-number' x='62.5' y='5' fill='#FFFFFF'>5</text>
+
+    <!-- 书籍图标 -->
+    <g class='sp-icon' transform='translate(107 0)'
+       fill='none' stroke='currentColor' aria-hidden='true'>
+      <path d='M0 -7
+               Q-5.5 -10.5 -11 -8
+               V8
+               Q-5 5.5 0 9
+               Q5 5.5 11 8
+               V-8
+               Q5.5 -10.5 0 -7Z'/>
+      <path d='M0 -7V9'/>
+      <path d='M-7 -3L-4 -2 M4 -2L7 -3'/>
+    </g>
+
+    <text class='sp-name' x='142' y='-4'>Lessons</text>
+    <text class='sp-id' x='142' y='17'>sentinel-lessons</text>
+
+    <use xlink:href='#sp-dots-3' y='-24'
+         class='sp-mark' fill='currentColor'/>
+    <use xlink:href='#sp-dots-3'
+         class='sp-mark' fill='currentColor'/>
+    <rect class='sp-mark' x='315' y='21'
+          width='6' height='6' rx='2' fill='currentColor'/>
+
+    <g class='sp-items'>
+      <text x='331' y='-19'>master switch</text>
+      <text x='575' y='-19'>consume human feedback</text>
+      <text x='863' y='-19'>inject armed rules</text>
+
+      <text x='331' y='5'>standing prompt section</text>
+      <text x='575' y='5'>promote, demote, decay, revive</text>
+      <text x='863' y='5'>store caps, evidence paging</text>
+
+      <text x='331' y='29'>rule library and evidence</text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       09. Detail card · 只读详情卡片
+       ================================================== -->
+  <rect class='sp-detail'
+        x='32.5' y='488.5' width='1115' height='109'
+        rx='18' fill='#EAF2FF' stroke='#C3D7F6'/>
+
+  <!-- 只读图标 -->
+  <g class='sp-blue' transform='translate(62.5 543)'
+     aria-hidden='true'>
+    <rect x='-21' y='-21' width='42' height='42'
+          rx='13' fill='currentColor' fill-opacity='0.12'/>
+
+    <g class='sp-icon' fill='none' stroke='currentColor'>
+      <path d='M-12 0
+               Q0 -16 12 0
+               Q0 16 -12 0Z'/>
+      <circle cx='0' cy='0' r='3.7'/>
+    </g>
+  </g>
+
+  <text class='sp-detail-title' x='107' y='519'>Detail card — <tspan class='sp-code sp-highlight' font-size='16.5'>plugins.bundle.config</tspan>, keyed by the package name</text>
+
+  <g class='sp-items'>
+    <text x='107' y='547'>A read-only card: its compact view is a one-line subtitle; its page view renders the same overview read (four readings,</text>
+    <text x='107' y='571'>yielded segments, the official restore queue). <tspan class='sp-strong'>It holds no form and never submits;</tspan> the five sections above own the save bar.</text>
+  </g>
+</svg>

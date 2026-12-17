@@ -1,0 +1,5 @@
+// dsh-sentinel/src/tsconfig.json —— 本目录走包内那份 client 程序（一行 extends，不复制任何选项或范围）。
+
+{
+  "extends": "../tsconfig.client.json"
+}

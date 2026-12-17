@@ -1,0 +1,329 @@
+name: publish
+on:
+  workflow_dispatch: {}
+concurrency:
+  group: publish
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  PNPM_VERSION: 12.25.1
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 确认发布只发生在默认分支
+        env:
+          TARGET_REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            echo "::error::发布只能从默认分支（$DEFAULT_BRANCH）派发，当前是 $TARGET_REF。要发版请先把改动合进默认分支再 dispatch。"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - name: 版本号自检（别把已发过的号再发一遍）
+        id: version
+        run: |
+          set -euo pipefail
+          export VERSION
+          VERSION="$(node -p "require('./package.json').version")"
+          NAME="$(node -p "require('./package.json').name")"
+          echo "本仓 package.json 的版本：$VERSION"
+          # 包名取自 package.json：写死在这里的话，改名后这里会去查一个不存在的名字，
+          # 拿到 404 就当成「首发」放行，重复发布检查形同虚设。融合后的包名与四个来源插件
+          # 都不同（@jayyuen66/dsh-sentinel），所以这一条在本仓是正文，不是防御性写法。
+          # registry 上的 scoped 路径要求 `/` 写成 %2f。
+          name="$(node -p "require('./package.json').name.replace('/', '%2f')")"
+          code="$(curl -s -o "$RUNNER_TEMP/meta.json" -w '%{http_code}' "https://registry.npmjs.org/$name")"
+          if [ "$code" = "404" ]; then
+            echo "registry 上没有这个包名：本次是首发"
+          elif [ "$code" = "200" ]; then
+            # 单引号刻意：JS 里不出现 shell 变量，参数一律走 argv / 环境变量。
+            # 这里**不写** `# shellcheck disable=SC2016`：那段 JS 里已经没有 `$`，豁免不会
+            # 命中任何东西，留着就是一条失效指令——而本仓的 actionlint.yaml 只给 ci.yml
+            # 那一段探测开了豁免，别处的失效豁免没有任何东西会替它报红。
+            node -e '
+              const fs = require("node:fs");
+              const meta = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/meta.json", "utf8"));
+              const want = process.env.VERSION;
+              const times = meta.time ?? {};
+              const published = Object.keys(times).filter((v) => v !== "created" && v !== "modified");
+              const latest = meta["dist-tags"]?.latest ?? null;
+              if (Object.hasOwn(times, want)) {
+                console.error("版本 " + want + " 已经发布过（registry 上有 " + published.length + " 个版本，latest=" + (latest ?? "(无)") + "）——先发号再派发");
+                process.exit(1);
+              }
+              // 只比较主次修订号：带预发布段的那种精细序这里不判，判错的代价是把正常发布
+              // 拦下来。所以「低于 latest」只告警——从旧分支发版会把 dist-tags.latest 回退，
+              // 这件事要有人看见，但不该由一段半吊子比较来一票否决。
+              const parts = (v) => v.split("-")[0].split(".").map((n) => Number.parseInt(n, 10));
+              if (latest !== null) {
+                const [a, b] = [parts(want), parts(latest)];
+                const lower =
+                  a.length === 3 && b.length === 3 && a.every(Number.isFinite) && b.every(Number.isFinite)
+                  && (a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2]))));
+                if (lower) {
+                  console.log("::warning::本次版本 " + want + " 低于 registry 上的 latest=" + latest + "——从旧分支发版会把 latest 回退，确认这是有意的");
+                }
+              }
+              console.log("registry 现有 " + published.length + " 个版本，latest=" + (latest ?? "(无)") + "；本次发 " + want);
+            '
+          else
+            echo "读包元数据得到 HTTP $code——这不是 404（没有）也不是 200（有），先别发"; exit 1
+          fi
+          # 预检这一刻的身份：install/check/pack 的生命周期脚本都可能改写 package.json，
+          # 发布侧拿 tarball 里的实际值与之逐字比对。
+          # 本仓的这一条尤其承重：prepack 会连跑 build:client 与 build:host，而
+          # build-host.mjs 是「两个入口、两份产物」的形状——版本号被哪一步改写都会让
+          # 「发出去的 identity」与「预检时看到的 identity」不是同一件事。
+          printf 'pkg_name=%s\npkg_version=%s\n' "$NAME" "$VERSION" >> "$GITHUB_OUTPUT"
+      - name: 规范化静态 token（存在才处理）
+        env:
+          TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          TOKEN_TIDY="$(printf '%s' "${TOKEN:-}" | bash .github/scripts/normalize-token.sh)"
+          if [ -z "$TOKEN_TIDY" ]; then
+            echo "NPM_TOKEN 未配置：按 OIDC 发布，本次不设 NODE_AUTH_TOKEN"
+            exit 0
+          fi
+          if [ "$TOKEN" != "$TOKEN_TIDY" ]; then echo "注意：secret 里含空白/换行，已剔除后使用"; fi
+          echo "::add-mask::$TOKEN_TIDY"
+          case "$TOKEN_TIDY" in
+            npm_*) echo "token 形态：npm access token";;
+            ghp_*|github_pat_*) echo "::warning::这是 GitHub token——发到公共 npm 需要 npm 站点自己的 token（www.npmjs.com → Access Tokens），GH 的 token 对 npmjs 无效。本次不启用它，按 OIDC 发布"; exit 0;;
+            *) echo "注意：前缀不是 npm_，请确认它确实是 npm 的 access token";;
+          esac
+          junk=$(printf %s "$TOKEN_TIDY" | tr -d "A-Za-z0-9_-" | wc -c | tr -d " ")
+          # 只报「有没有杂质」，不报长度：凭据的字符数是关于凭据本身的信息，CI 日志会长期留存。
+          echo "token 度量：非法字符数=$junk"
+          if [ "$junk" != "0" ]; then
+            echo "::warning::凭据里混进了非 token 字符（引号、说明文字之类）——请只贴 npm_ 开头那一串，不要带引号。本次不启用它，按 OIDC 发布"
+            exit 0
+          fi
+          # 只交出形态合格的结论；凭据本身留在本步骤，不写进任何可跨步骤读取的介质。
+      - name: registry 预检（身份与依赖库可见性）
+        id: precheck
+        env:
+          TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          USE_STATIC=false
+          PASS_TOKEN="$(printf '%s' "${TOKEN:-}" | bash .github/scripts/normalize-token.sh)"
+          if [ -n "$PASS_TOKEN" ]; then echo "::add-mask::$PASS_TOKEN"; fi
+          # 形态校验必须在这里再做一次：上一步的结论不跨步骤传递，而这一步会把 PASS_TOKEN
+          # 作为 Bearer 发出去——GitHub token 送到 npm 就是一次凭据泄露。
+          case "$PASS_TOKEN" in
+            "") : ;;
+            ghp_*|github_pat_*) echo "::warning::这是 GitHub token——npmjs 需要 npm 自己的 access token，本次不启用它，按 OIDC 发布"; PASS_TOKEN="";;
+            npm_*) : ;;
+            *) echo "::warning::token 前缀不是 npm_，请确认它确实是 npm 的 access token";;
+          esac
+          if [ -n "$PASS_TOKEN" ]; then
+            junk=$(printf %s "$PASS_TOKEN" | tr -d "A-Za-z0-9_-" | wc -c | tr -d " ")
+            if [ "$junk" != "0" ]; then
+              echo "::warning::凭据里混进了非 token 字符（引号、说明文字之类）——本次不启用它，按 OIDC 发布"
+              PASS_TOKEN=""
+            fi
+          fi
+
+          if [ -n "$PASS_TOKEN" ]; then
+            body="$(mktemp)"
+            code=$(curl -s --max-time 20 --retry 3 --retry-connrefused -o "$body" -w "%{http_code}" -H "Authorization: Bearer $PASS_TOKEN" "https://registry.npmjs.org/-/whoami")
+            case "$code" in
+              200)
+                login=$(sed -n 's/.*"username"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$body")
+                rm -f "$body"
+                USE_STATIC=true
+                # 响应体里是账号名，CI 日志长期留存，只印脱敏摘要。
+                if [ -n "$login" ]; then echo "whoami: HTTP 200，账号 ${login:0:2}***"; else echo "whoami: HTTP 200（响应体未解析出账号名）"; fi
+                ;;
+              401|403)
+                rm -f "$body"
+                echo "::warning::静态 token 被 registry 拒（HTTP $code）——本次不启用它，按 OIDC 发布。这枚 secret 已失效，用完请到 Settings → Secrets 删掉，否则每次发布都留一条本行告警。"
+                PASS_TOKEN=""
+                ;;
+              *)
+                rm -f "$body"
+                echo "whoami 返回 HTTP $code——既不是 200 也不是凭据被拒的 401/403，属 registry 侧异常，先查状态页再发"
+                exit 1
+                ;;
+            esac
+          else
+            echo "whoami: 跳过——本次没有静态 token，按 OIDC 发布"
+          fi
+          # 依赖名同样从 manifest 取：改名或被换成别的 shared 包时，写死的那条会去查一个
+          # 与本包实际依赖无关的名字。
+          shared="$(node -p "Object.keys(require('./package.json').dependencies).find((d) => d.endsWith('/dsh-plugin-shared')).replace('/', '%2f')")"
+          code=$(curl -s --max-time 20 --retry 3 --retry-connrefused -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/$shared")
+          echo "读 $shared：HTTP $code"
+          echo "判读：200=依赖库已公开，可以发；404=shared 还没发到 npmjs，先发它（本包 pnpm install 会因此取不到依赖）"
+          [ "$code" = "200" ] || exit 1
+          # 只交结论、不交凭据：发布 job 据此决定导不导出 NODE_AUTH_TOKEN。
+          printf 'use_static=%s\n' "$USE_STATIC" >> "$GITHUB_OUTPUT"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:ci
+      - run: node scripts/gates.mjs run --only coverage
+      - name: 打包发布物
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pkg
+          pnpm pack --pack-destination /tmp/pkg
+      - name: 留存 tarball 供发布 job 使用
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-tarball
+          path: /tmp/pkg/**/*.tgz
+          retention-days: 7
+          if-no-files-found: error
+    outputs:
+      use_static: ${{ steps.precheck.outputs.use_static }}
+      pkg_name: ${{ steps.version.outputs.pkg_name }}
+      pkg_version: ${{ steps.version.outputs.pkg_version }}
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          registry-url: https://registry.npmjs.org
+      - name: 取回发布物
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-tarball
+          path: /tmp/pkg
+      - name: 校验 tarball（身份、两份宿主入口、registry 冲突）
+        env:
+          EXPECTED_NAME: ${{ needs.build.outputs.pkg_name }}
+          EXPECTED_VERSION: ${{ needs.build.outputs.pkg_version }}
+        run: |
+          set -euo pipefail
+          # 只信任 build job 传来的那份字节：数目必须恰好一枚，多了少了都是意外。
+          count="$(find /tmp/pkg -name '*.tgz' | wc -l | tr -d ' ')"
+          if [ "$count" != "1" ]; then
+            echo "::error::期望恰好一枚 tarball，实际 $count——build job 的打包或上传出了意外"
+            exit 1
+          fi
+          tarball="$(find /tmp/pkg -name '*.tgz' -print -quit)"
+          tar -xzOf "$tarball" package/package.json > "$RUNNER_TEMP/packed.json"
+          tar -tzf "$tarball" > "$RUNNER_TEMP/packed-files.txt"
+          name="$(node -p 'require(process.env.RUNNER_TEMP + "/packed.json").name')"
+          version="$(node -p 'require(process.env.RUNNER_TEMP + "/packed.json").version')"
+          echo "发布物：$name@$version"
+          if [ "$name" != "$EXPECTED_NAME" ] || [ "$version" != "$EXPECTED_VERSION" ]; then
+            echo "::error::tarball 的 ${name}@${version} 与预检时的 ${EXPECTED_NAME}@${EXPECTED_VERSION} 不一致——发布物身份在预检后被改写，拒绝发布"
+            exit 1
+          fi
+          # 本仓独有的一条：**两个宿主入口**都得在 tarball 里。融合之后
+          # `exports["."]` → host.js 与 `exports["./settings"]` → settings.js 是两条独立的
+          # 发布面：host.js 少了整包不装载，settings.js 少了是「装得上、设置卡没有」——
+          # 后者的症状比前者难查得多，因为 `--dump-config` 照样 exit 0。
+          # 判据取自 tarball 里那份 manifest 的 exports，而不是在这里抄一份文件名清单：
+          # 抄来的清单与 exports 是两个真相，增删入口时这一步会静默落后。
+          # 单引号刻意：脚本体里不出现 shell 变量，路径一律走 argv。
+          node -e '
+            const fs = require("node:fs");
+            const os = require("node:os");
+            const path = require("node:path");
+            const tmp = process.argv[1];
+            const manifest = JSON.parse(fs.readFileSync(path.join(tmp, "packed.json"), "utf8"));
+            const listed = new Set(
+              fs.readFileSync(path.join(tmp, "packed-files.txt"), "utf8")
+                .split("\n")
+                .map((line) => line.trim())
+                .filter((line) => line !== "")
+                .map((line) => line.replace(/^package\//u, "")),
+            );
+            const missing = [];
+            for (const [key, spec] of Object.entries(manifest.exports ?? {})) {
+              const target = typeof spec === "string" ? spec : spec?.default;
+              if (typeof target !== "string" || target.includes("*")) continue;
+              if (!listed.has(target.replace(/^\.\//u, ""))) missing.push(key + " → " + target);
+            }
+            if (missing.length > 0) {
+              throw new Error("exports 的目标没进 tarball：" + missing.join("，"));
+            }
+            // 两份宿主入口各自点名判一次：exports 的遍历已经覆盖它们，但那一步红在
+            // 「某个 key 的目标缺失」上；这里补的是「有没有这两个 key」——
+            // 一个都没声明时，上面的循环会一条都不看就通过。
+            for (const key of [".", "./settings"]) {
+              if (!(key in (manifest.exports ?? {}))) throw new Error("exports 缺 " + key + "：宿主入口没随包声明");
+            }
+            console.log("身份校验通过：" + manifest.name + "@" + manifest.version + "，exports 目标与两份宿主入口均随包");
+          ' "$RUNNER_TEMP"
+          # 读 tarball 自己的版本（发布 job 不检出仓库），先判 registry 上有没有同名版本：
+          # 已存在时 pnpm 也会拒，但这里的报错能点名是哪个版本，而不是一句冲突。
+          encoded="${name/\//%2f}"
+          # curl 只把 JSON 落到文件，由 node 另行读文件解析：不是「下载即执行」管道，
+          # curl 的超时/重试语义保留。
+          curl -s --max-time 20 --retry 3 --retry-connrefused -o "$RUNNER_TEMP/dsh-registry.json" "https://registry.npmjs.org/$encoded"
+          state=$(node -e 'const fs=require("node:fs");try{const j=JSON.parse(fs.readFileSync(0,"utf8"));process.stdout.write(Object.keys(j.versions??{}).includes(process.argv[1])?"yes":"no")}catch{process.stdout.write("error")}' "$version" < "$RUNNER_TEMP/dsh-registry.json")
+          case "$state" in
+            yes) echo "::error::$name@$version 已在 registry 上——先改版本再发"; exit 1;;
+            no) : ;;
+            *) echo "::error::读 $name 的元数据失败（响应不是预期的 JSON）——先查 registry 状态"; exit 1;;
+          esac
+          {
+            echo "TARBALL=$tarball"
+            echo "PKG_NAME=$name"
+            echo "PKG_VERSION=$version"
+          } >> "$GITHUB_ENV"
+      - name: 发布
+        env:
+          TOKEN: ${{ secrets.NPM_TOKEN }}
+          USE_STATIC: ${{ needs.build.outputs.use_static }}
+        run: |
+          set -euo pipefail
+          # 只有确实拿到可用静态 token 时才导出 NODE_AUTH_TOKEN。导出空串会让 setup-node
+          # 写进 .npmrc 的 ${NODE_AUTH_TOKEN} 占位被填成空值，认证以空凭据发出——
+          # 那是「配了 OIDC 却没 token」这条正常路径上的失败，不是发布本身的失败。
+          # publish job 不检出仓库，不能调用 .github/scripts 下的脚本；归一化逻辑在这里内联。
+          TOKEN_TIDY="$(printf '%s' "${TOKEN:-}" | tr -d '\r\n[:space:]')"
+          if [ "$USE_STATIC" = "true" ] && [ -n "$TOKEN_TIDY" ]; then
+            echo "::add-mask::$TOKEN_TIDY"
+            export NODE_AUTH_TOKEN="$TOKEN_TIDY"
+            echo "凭据：静态 token 已就位（OIDC 交换成功时 pnpm 仍优先用 OIDC）"
+          else
+            echo "凭据：OIDC trusted publishing"
+          fi
+          pnpm publish "$TARBALL" --ignore-scripts --no-git-checks --access public --provenance
+          # 发布命令成功不等于 registry 已可读：轮询到同名版本出现为止（上限 5 分钟）。
+          # 读不到就红，避免「命令成功、registry 上是空的」被当成发完了。
+          # 判据写成「把 node 的输出收进变量再比较」，不写 `node … | grep -qx yes`：
+          # 在 `set -o pipefail` 下，grep -q 命中后立刻退出会让写端吃到 SIGPIPE，于是
+          # 整条管道以非零结束——本轮明明命中却被判成未命中。shellcheck SC2337 说的就是这一条
+          # （actionlint 在 CI 里会把它判红）。
+          encoded="${PKG_NAME/\//%2f}"
+          for attempt in $(seq 1 30); do
+            curl -s --max-time 20 --retry 3 --retry-connrefused -o "$RUNNER_TEMP/dsh-registry.json" "https://registry.npmjs.org/$encoded" || true
+            state=$(node -e 'const fs=require("node:fs");try{const j=JSON.parse(fs.readFileSync(0,"utf8"));process.stdout.write(Object.keys(j.versions??{}).includes(process.argv[1])?"yes":"no")}catch{process.stdout.write("error")}' "$PKG_VERSION" < "$RUNNER_TEMP/dsh-registry.json")
+            if [ "$state" = "yes" ]; then
+              echo "registry 已可见 $PKG_NAME@$PKG_VERSION"
+              exit 0
+            fi
+            echo "第 ${attempt} 次读取未命中（判读：$state），10 秒后重试"
+            sleep 10
+          done
+          echo "::error::发布命令成功，但 5 分钟内从 registry 读不到 $PKG_NAME@$PKG_VERSION——去 npmjs 面板核对，不要重发同一版本"
+          exit 1

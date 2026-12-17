@@ -1,0 +1,792 @@
+<svg xmlns='http://www.w3.org/2000/svg'
+     xmlns:xlink='http://www.w3.org/1999/xlink'
+     id='ns-sheet'
+     data-theme='auto'
+     width='1280' height='1320'
+     viewBox='0 0 1280 1320'
+     preserveAspectRatio='xMidYMid meet'
+     role='img'
+     aria-labelledby='ns-title ns-desc'>
+
+  <title id='ns-title'>数据命名空间 sentinel：十二个方法，拒绝以数据回执</title>
+  <desc id='ns-desc'>所有调用通过 POST 请求访问 /api/sentinel/&lt;方法&gt;；拒绝回执为 {ok:false, code, status}，不抛异常；四个同能力插件在装配时按段让出，恢复该段需要重新装配。所有数据均在本地存储。</desc>
+
+  <!-- ==================================================
+       01. 主题与全局样式
+       固定画布：1280 × 1320
+       data-theme：auto / light / dark
+       ================================================== -->
+  <style>
+    #ns-sheet {
+      display: block;
+      color-scheme: light dark;
+      font-family: Inter, -apple-system, BlinkMacSystemFont,
+                   'Segoe UI', Arial, 'PingFang SC',
+                   'Microsoft YaHei', 'Noto Sans CJK SC',
+                   'Source Han Sans SC', system-ui, sans-serif;
+      font-size: 15px;
+      font-weight: 400;
+      letter-spacing: 0;
+      word-spacing: 0;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 浅色主题，同时作为静态 SVG 渲染器的默认配色 */
+    #ns-sheet .ns-bg    { fill: #F2F5FA; }
+    #ns-sheet .ns-card  { fill: #FFFFFF; stroke: #D4DEEB; }
+    #ns-sheet .ns-rule  { stroke: #D4DEEB; }
+    #ns-sheet .ns-wire  { stroke: #8496AE; }
+
+    #ns-sheet .ns-ink   { fill: #102039; }
+    #ns-sheet .ns-copy  { fill: #293E57; }
+    #ns-sheet .ns-muted { fill: #485E78; }
+
+    #ns-sheet .ns-blue   { color: #2255B6; fill: currentColor; }
+    #ns-sheet .ns-teal   { color: #006D60; fill: currentColor; }
+    #ns-sheet .ns-purple { color: #6840AF; fill: currentColor; }
+    #ns-sheet .ns-amber  { color: #8C4D06; fill: currentColor; }
+    #ns-sheet .ns-red    { color: #B32649; fill: currentColor; }
+
+    #ns-sheet[data-theme='light'] {
+      color-scheme: light;
+    }
+
+    /* 固定深色主题 */
+    #ns-sheet[data-theme='dark'] {
+      color-scheme: dark;
+    }
+
+    #ns-sheet[data-theme='dark'] .ns-bg    { fill: #0B111D; }
+    #ns-sheet[data-theme='dark'] .ns-card  { fill: #141F30; stroke: #324258; }
+    #ns-sheet[data-theme='dark'] .ns-rule  { stroke: #324258; }
+    #ns-sheet[data-theme='dark'] .ns-wire  { stroke: #8299B7; }
+
+    #ns-sheet[data-theme='dark'] .ns-ink   { fill: #F0F5FF; }
+    #ns-sheet[data-theme='dark'] .ns-copy  { fill: #D5E1F1; }
+    #ns-sheet[data-theme='dark'] .ns-muted { fill: #AFC1D9; }
+
+    #ns-sheet[data-theme='dark'] .ns-blue   { color: #91BCFF; }
+    #ns-sheet[data-theme='dark'] .ns-teal   { color: #60DFC7; }
+    #ns-sheet[data-theme='dark'] .ns-purple { color: #C5ADFF; }
+    #ns-sheet[data-theme='dark'] .ns-amber  { color: #FFCA80; }
+    #ns-sheet[data-theme='dark'] .ns-red    { color: #FF96AD; }
+
+    /* 自动深色主题 */
+    @media (prefers-color-scheme: dark) {
+      #ns-sheet[data-theme='auto'] .ns-bg    { fill: #0B111D; }
+      #ns-sheet[data-theme='auto'] .ns-card  { fill: #141F30; stroke: #324258; }
+      #ns-sheet[data-theme='auto'] .ns-rule  { stroke: #324258; }
+      #ns-sheet[data-theme='auto'] .ns-wire  { stroke: #8299B7; }
+
+      #ns-sheet[data-theme='auto'] .ns-ink   { fill: #F0F5FF; }
+      #ns-sheet[data-theme='auto'] .ns-copy  { fill: #D5E1F1; }
+      #ns-sheet[data-theme='auto'] .ns-muted { fill: #AFC1D9; }
+
+      #ns-sheet[data-theme='auto'] .ns-blue   { color: #91BCFF; }
+      #ns-sheet[data-theme='auto'] .ns-teal   { color: #60DFC7; }
+      #ns-sheet[data-theme='auto'] .ns-purple { color: #C5ADFF; }
+      #ns-sheet[data-theme='auto'] .ns-amber  { color: #FFCA80; }
+      #ns-sheet[data-theme='auto'] .ns-red    { color: #FF96AD; }
+    }
+
+    /* 公共图形 */
+    #ns-sheet .ns-card {
+      stroke-width: 1.2;
+    }
+
+    #ns-sheet .ns-rule {
+      fill: none;
+      stroke-width: 1;
+    }
+
+    #ns-sheet .ns-wire {
+      fill: none;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #ns-sheet .ns-icon {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    #ns-sheet .ns-bits {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 8;
+      stroke-linecap: round;
+    }
+
+    /* 字体与信息层级 */
+    #ns-sheet .ns-mono {
+      font-family: 'SFMono-Regular', 'Cascadia Mono',
+                   Menlo, Monaco, Consolas,
+                   'Liberation Mono', 'DejaVu Sans Mono',
+                   'Courier New', monospace;
+      font-variant-ligatures: none;
+      font-variant-numeric: tabular-nums;
+      font-kerning: none;
+      letter-spacing: 0;
+      word-spacing: 0;
+    }
+
+    #ns-sheet .ns-title-text {
+      font-size: 31px;
+      font-weight: 700;
+    }
+
+    #ns-sheet .ns-subtitle {
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    #ns-sheet .ns-section {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    #ns-sheet .ns-column {
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: .3px;
+    }
+
+    #ns-sheet .ns-category {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #ns-sheet .ns-methods {
+      font-size: 15px;
+    }
+
+    #ns-sheet .ns-methods .ns-ink {
+      font-weight: 700;
+    }
+
+    #ns-sheet .ns-number {
+      font-size: 26px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    #ns-sheet .ns-strong {
+      font-weight: 700;
+    }
+
+    #ns-sheet .ns-panel-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    #ns-sheet .ns-badge-text {
+      font-size: 14px;
+      font-weight: 600;
+      text-anchor: middle;
+    }
+
+    #ns-sheet .ns-plugin-text {
+      font-size: 14px;
+    }
+  </style>
+
+  <!-- ==================================================
+       02. 可复用组件
+       ================================================== -->
+  <defs>
+    <linearGradient id='ns-brand-gradient'
+                    x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#2870E8'/>
+      <stop offset='100%' stop-color='#493ABF'/>
+    </linearGradient>
+
+    <rect id='ns-icon-tile'
+          width='34' height='34' rx='10'
+          fill='currentColor' fill-opacity='.105'/>
+
+    <rect id='ns-large-tile'
+          width='48' height='48' rx='14'
+          fill='currentColor' fill-opacity='.105'/>
+
+    <!-- 方法节点：节点 x=204，箭头 x=702～720 -->
+    <g id='ns-method-node'>
+      <circle cx='204' cy='0' r='3.5' fill='currentColor'/>
+      <path d='M702 0H720M714 -6L720 0L714 6'
+            fill='none' stroke='currentColor'
+            stroke-width='1.65' stroke-opacity='.82'
+            stroke-linecap='round' stroke-linejoin='round'/>
+    </g>
+
+    <g id='ns-nodes-three'>
+      <path d='M204 26V106'
+            fill='none' stroke='currentColor'
+            stroke-width='1.6' stroke-opacity='.32'/>
+      <use xlink:href='#ns-method-node' y='26'/>
+      <use xlink:href='#ns-method-node' y='66'/>
+      <use xlink:href='#ns-method-node' y='106'/>
+    </g>
+
+    <g id='ns-nodes-four'>
+      <path d='M204 106V146'
+            fill='none' stroke='currentColor'
+            stroke-width='1.6' stroke-opacity='.32'/>
+      <use xlink:href='#ns-nodes-three'/>
+      <use xlink:href='#ns-method-node' y='146'/>
+    </g>
+
+    <!-- 状态码卡片 -->
+    <rect id='ns-http-card' width='288' height='104' rx='16'/>
+
+    <rect id='ns-http-tile'
+          x='16' y='24' width='76' height='56' rx='13'
+          fill='currentColor' fill-opacity='.105'/>
+
+    <!-- 插件让出状态标签：以行中心为原点 -->
+    <g id='ns-yield-pill'>
+      <rect x='540' y='-14' width='122' height='28' rx='14'
+            fill='currentColor' fill-opacity='.095'/>
+      <text x='601' y='5' text-anchor='middle'
+            font-size='14' font-weight='600'
+            fill='currentColor'>读得到 → 让出</text>
+    </g>
+  </defs>
+
+  <!-- ==================================================
+       03. 页面背景与标题
+       ================================================== -->
+  <rect class='ns-bg' width='1280' height='1320'/>
+
+  <g transform='translate(40 26)' aria-hidden='true'>
+    <rect width='64' height='64' rx='18'
+          fill='url(#ns-brand-gradient)'/>
+    <path d='M24 23L14 32L24 41M40 23L50 32L40 41M36 16L28 48'
+          fill='none' stroke='#FFFFFF' stroke-width='3'
+          stroke-linecap='round' stroke-linejoin='round'/>
+  </g>
+
+  <text x='124' y='54' class='ns-title-text ns-ink'>数据命名空间：<tspan class='ns-mono ns-blue' font-size='32'>sentinel</tspan></text>
+
+  <text x='124' y='86' class='ns-subtitle ns-muted'>一个命名空间下十二个方法；网关只认 <tspan class='ns-mono ns-blue ns-strong'>POST</tspan>；所有拒绝都以数据返回，不抛异常</text>
+
+  <!-- 方法分布：4 / 3 / 4 / 1 -->
+  <g transform='translate(1022 31)' aria-hidden='true'>
+    <path class='ns-wire' opacity='.65'
+          d='M0 27H34M66 0H46Q34 0 34 12V42Q34 54 46 54H66M34 18H66M34 36H66'/>
+
+    <g class='ns-blue'>
+      <circle cx='0' cy='27' r='13' fill-opacity='.11'/>
+      <circle cx='0' cy='27' r='5.5'/>
+    </g>
+
+    <g opacity='.9'>
+      <g class='ns-teal'>
+        <path class='ns-bits' d='M70 0h24m16 0h24m16 0h24m16 0h24'/>
+      </g>
+      <g class='ns-blue'>
+        <path class='ns-bits' d='M70 18h24m16 0h24m16 0h24'/>
+      </g>
+      <g class='ns-purple'>
+        <path class='ns-bits' d='M70 36h24m16 0h24m16 0h24m16 0h24'/>
+      </g>
+      <g class='ns-amber'>
+        <path class='ns-bits' d='M70 54h24'/>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       04. 十二个接口方法
+       全局范围：x=40～1240，y=112～688
+       表格宽度：1200，高度：576
+
+       内部列坐标：
+       分类图标：18
+       分类文字：62
+       分类节点：204
+       方法名称：226
+       参数内容：382
+       方向箭头：702～720
+       返回内容：740～1180
+       ================================================== -->
+  <g transform='translate(40 112)'>
+    <rect class='ns-card' width='1200' height='576' rx='20'/>
+
+    <path class='ns-blue' fill-opacity='.055'
+          d='M20 0H1180Q1200 0 1200 20V48H0V20Q0 0 20 0Z'/>
+
+    <text x='18' y='30' class='ns-mono ns-blue'
+          font-size='14' font-weight='600'>/api/sentinel/&lt;方法&gt;</text>
+
+    <g class='ns-column ns-muted'>
+      <text x='226' y='30'>方法</text>
+      <text x='382' y='30'>参数</text>
+      <text x='740' y='30'>返回值</text>
+    </g>
+
+    <!-- 分组分隔线 -->
+    <path class='ns-rule'
+          d='M0 48H1200M0 220H1200M0 352H1200M0 524H1200'/>
+
+    <!-- 行分隔线 -->
+    <path class='ns-rule' opacity='.62'
+          d='M226 94H1180M226 134H1180M226 174H1180
+             M226 266H1180M226 306H1180
+             M226 398H1180M226 438H1180M226 478H1180'/>
+
+    <!-- ==============================================
+         reads：4 个方法
+         ============================================== -->
+    <g transform='translate(0 48)'>
+      <g class='ns-teal'>
+        <use xlink:href='#ns-nodes-four'/>
+
+        <g transform='translate(18 69)'>
+          <use xlink:href='#ns-icon-tile'/>
+          <g class='ns-icon' transform='translate(5 5)'>
+            <path d='M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z'/>
+            <circle cx='12' cy='12' r='3.2'/>
+          </g>
+          <text class='ns-category' x='44' y='22'>reads</text>
+        </g>
+      </g>
+
+      <g class='ns-methods ns-mono ns-copy'>
+        <!-- state：最长返回值，独立限制在 387px 内 -->
+        <g transform='translate(0 31)'>
+          <text x='226' class='ns-ink'>state</text>
+          <text x='382' class='ns-muted'>—</text>
+          <text x='740' textLength='387'
+                lengthAdjust='spacingAndGlyphs'>{ok, guard, gate, rescue, lessons, yielded}</text>
+        </g>
+
+        <g transform='translate(0 71)'>
+          <text x='226' class='ns-ink'>stats</text>
+          <text x='382' class='ns-muted'>—</text>
+          <text x='740'>{ok, lessons, guard, gate, rescue}</text>
+        </g>
+
+        <g transform='translate(0 111)'>
+          <text x='226' class='ns-ink'>rules</text>
+          <text x='382' class='ns-muted'>{project?}</text>
+          <text x='740'>{ok, rules}</text>
+        </g>
+
+        <g transform='translate(0 151)'>
+          <text x='226' class='ns-ink'>lessonDetail</text>
+          <text x='382' class='ns-muted'>{id, cursor?}</text>
+          <text x='740'>{ok, id, evidence, nextCursor}</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ==============================================
+         segment control：3 个方法
+         ============================================== -->
+    <g transform='translate(0 220)'>
+      <g class='ns-blue'>
+        <use xlink:href='#ns-nodes-three'/>
+
+        <g transform='translate(18 49)'>
+          <use xlink:href='#ns-icon-tile'/>
+          <g class='ns-icon' transform='translate(5 5)'>
+            <path d='M3 7H6M12 7H21M3 17H12M18 17H21'/>
+            <circle cx='9' cy='7' r='3'/>
+            <circle cx='15' cy='17' r='3'/>
+          </g>
+          <text class='ns-category' x='44' y='22'>segment control</text>
+        </g>
+      </g>
+
+      <g class='ns-methods ns-mono ns-copy'>
+        <g transform='translate(0 31)'>
+          <text x='226' class='ns-ink'>run</text>
+          <text x='382' class='ns-muted'
+                textLength='252' lengthAdjust='spacingAndGlyphs'>{segment:"gate", sessionId?}</text>
+          <text x='740'>{ok, started, cwd, runId}</text>
+        </g>
+
+        <g transform='translate(0 71)'>
+          <text x='226' class='ns-ink'>cancel</text>
+          <text x='382' class='ns-muted'
+                textLength='270' lengthAdjust='spacingAndGlyphs'>{segment:"rescue", sessionId?}</text>
+          <text x='740'>{ok, cancelled}</text>
+        </g>
+
+        <g transform='translate(0 111)'>
+          <text x='226' class='ns-ink'>toggle</text>
+          <text x='382' class='ns-muted'>{segment, enabled}</text>
+          <text x='740'>{ok, enabled}</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ==============================================
+         rescue and recovery：4 个方法
+         分类名称主动换行，避免与节点重叠
+         ============================================== -->
+    <g transform='translate(0 352)'>
+      <g class='ns-purple'>
+        <use xlink:href='#ns-nodes-four'/>
+
+        <g transform='translate(18 69)'>
+          <use xlink:href='#ns-icon-tile'/>
+          <g class='ns-icon' transform='translate(5 5)'>
+            <path d='M3 10A9 9 0 1 1 5 18M3 4V10H9'/>
+            <path d='M12 7V12L16 14'/>
+          </g>
+
+          <text class='ns-category'>
+            <tspan x='44' y='13'>rescue and</tspan>
+            <tspan x='44' y='32'>recovery</tspan>
+          </text>
+        </g>
+      </g>
+
+      <g class='ns-methods ns-mono ns-copy'>
+        <g transform='translate(0 31)'>
+          <text x='226' class='ns-ink'>resume</text>
+          <text x='382' class='ns-muted'
+                textLength='270' lengthAdjust='spacingAndGlyphs'>{sessionId} | {reconnect:true}</text>
+          <text x='740'>{ok, scheduled} | {ok, restored}</text>
+        </g>
+
+        <g transform='translate(0 71)'>
+          <text x='226' class='ns-ink'>reask</text>
+          <text x='382' class='ns-muted'
+                textLength='252' lengthAdjust='spacingAndGlyphs'>{sessionId, text, requestId}</text>
+          <text x='740'>{ok, duplicate?, warning?}</text>
+        </g>
+
+        <g transform='translate(0 111)'>
+          <text x='226' class='ns-ink'>restore</text>
+          <text x='382' class='ns-muted'
+                textLength='270' lengthAdjust='spacingAndGlyphs'>{op:"watch"} + signal (stream)</text>
+          <text x='740' textLength='333'
+                lengthAdjust='spacingAndGlyphs'>official SessionAutoResumeView frames</text>
+        </g>
+
+        <!-- 最长方法名和最长参数分别控制宽度 -->
+        <g transform='translate(0 151)'>
+          <text x='226' class='ns-ink'
+                textLength='117' lengthAdjust='spacingAndGlyphs'>restoreDecide</text>
+          <text x='382' class='ns-muted'
+                textLength='279' lengthAdjust='spacingAndGlyphs'>{resume, dismiss, acknowledge?}</text>
+          <text x='740'>{ok}</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- ==============================================
+         lessons：1 个方法
+         ============================================== -->
+    <g transform='translate(0 524)'>
+      <g class='ns-amber'>
+        <use xlink:href='#ns-method-node' y='26'/>
+
+        <g transform='translate(18 9)'>
+          <use xlink:href='#ns-icon-tile'/>
+          <g class='ns-icon' transform='translate(5 5)'>
+            <path d='M7 3H17Q19 3 19 5V21L12 16L5 21V5Q5 3 7 3Z'/>
+            <path d='M9 8H15'/>
+          </g>
+          <text class='ns-category' x='44' y='22'>lessons</text>
+        </g>
+      </g>
+
+      <g class='ns-methods ns-mono ns-copy'>
+        <g transform='translate(0 31)'>
+          <text x='226' class='ns-ink'>lessonAction</text>
+          <text x='382' class='ns-muted'>{id, action, statement?}</text>
+          <text x='740'>{ok, state, revision}</text>
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       05. 拒绝回执与状态码映射
+       标题区域：y=708～742
+       卡片区域：y=756～860
+       ================================================== -->
+
+  <g class='ns-red' transform='translate(40 708)'>
+    <use xlink:href='#ns-icon-tile'/>
+    <g class='ns-icon' transform='translate(5 5)'>
+      <circle cx='12' cy='12' r='9'/>
+      <path d='M12 7V12.5'/>
+    </g>
+    <circle cx='17' cy='21.5' r='1.25'/>
+  </g>
+
+  <text class='ns-section ns-ink' x='86' y='732'>拒绝回执：错误码与 HTTP 状态码的固定映射</text>
+
+  <path class='ns-rule' d='M544 725H928'/>
+
+  <!-- 固定拒绝回执结构 -->
+  <g class='ns-red' transform='translate(952 708)'>
+    <rect width='288' height='34' rx='10' fill-opacity='.085'/>
+    <text class='ns-mono' x='144' y='22'
+          text-anchor='middle' font-size='15'
+          font-weight='600'>{ok:false, code, status}</text>
+  </g>
+
+  <!-- 状态码映射：四张卡片等宽排列 -->
+  <g class='ns-mono' font-size='15'>
+
+    <!-- 400 -->
+    <g transform='translate(40 756)'>
+      <use class='ns-card' xlink:href='#ns-http-card'/>
+      <g class='ns-red'>
+        <use xlink:href='#ns-http-tile'/>
+        <text class='ns-number' x='54' y='61'>400</text>
+      </g>
+      <g class='ns-copy'>
+        <text x='108' y='45'>BAD_ARGS</text>
+        <text x='108' y='69' textLength='135'
+              lengthAdjust='spacingAndGlyphs'>UNKNOWN_SEGMENT</text>
+      </g>
+    </g>
+
+    <!-- 404 -->
+    <g transform='translate(344 756)'>
+      <use class='ns-card' xlink:href='#ns-http-card'/>
+      <g class='ns-amber'>
+        <use xlink:href='#ns-http-tile'/>
+        <text class='ns-number' x='54' y='61'>404</text>
+      </g>
+      <text class='ns-copy' x='108' y='57'>NOT_FOUND</text>
+    </g>
+
+    <!-- 409 -->
+    <g transform='translate(648 756)'>
+      <use class='ns-card' xlink:href='#ns-http-card'/>
+      <g class='ns-purple'>
+        <use xlink:href='#ns-http-tile'/>
+        <text class='ns-number' x='54' y='61'>409</text>
+      </g>
+      <g class='ns-copy'>
+        <text x='108' y='34'>CONFLICT</text>
+        <text x='108' y='57'>DISABLED</text>
+        <text x='108' y='80'>BUSY</text>
+      </g>
+    </g>
+
+    <!-- 503 -->
+    <g transform='translate(952 756)'>
+      <use class='ns-card' xlink:href='#ns-http-card'/>
+      <g class='ns-blue'>
+        <use xlink:href='#ns-http-tile'/>
+        <text class='ns-number' x='54' y='61'>503</text>
+      </g>
+      <g class='ns-copy'>
+        <text x='108' y='45'>NO_SERVICE</text>
+        <text x='108' y='69'>UNAVAILABLE</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       06. 插件共存机制
+       标题区域：y=880～914
+       卡片区域：y=928～1152
+       左卡宽度：680
+       右卡宽度：504
+       中间间隔：16
+       ================================================== -->
+
+  <g class='ns-teal' transform='translate(40 880)'>
+    <use xlink:href='#ns-icon-tile'/>
+    <g class='ns-icon' transform='translate(5 5)'>
+      <circle cx='5' cy='12' r='3'/>
+      <circle cx='19' cy='5' r='3'/>
+      <circle cx='19' cy='19' r='3'/>
+      <path d='M8 12H10Q12 12 12 10V7Q12 5 14 5H16'/>
+      <path d='M10 12Q12 12 12 14V17Q12 19 14 19H16'/>
+    </g>
+  </g>
+
+  <text class='ns-section ns-ink' x='86' y='904'>插件共存：装配时按段判定是否让出</text>
+  <path class='ns-rule' d='M430 897H1240'/>
+
+  <!-- ================================================
+       左侧：插件与服务键对应表
+       独立表头 + 四行数据，每行高度 46px
+       列起点：18 / 100 / 380 / 540
+       ================================================ -->
+  <g transform='translate(40 928)'>
+    <rect class='ns-card' width='680' height='224' rx='18'/>
+
+    <!-- 表头浅色背景 -->
+    <path class='ns-teal' fill-opacity='.055'
+          d='M18 0H662Q680 0 680 18V40H0V18Q0 0 18 0Z'/>
+
+    <g class='ns-column ns-muted'>
+      <text x='18' y='26'>段</text>
+      <text x='100' y='26'>同能力插件</text>
+      <text x='380' y='26'>服务键</text>
+      <text x='601' y='26' text-anchor='middle'>装配判定</text>
+    </g>
+
+    <path class='ns-rule' d='M0 40H680'/>
+    <path class='ns-rule' opacity='.8'
+          d='M18 86H662M18 132H662M18 178H662'/>
+
+    <g class='ns-mono ns-copy ns-plugin-text'>
+
+      <!-- guard -->
+      <g transform='translate(0 68)'>
+        <text x='18' class='ns-teal ns-strong'>guard</text>
+        <text x='100' textLength='227'
+              lengthAdjust='spacingAndGlyphs'>@jayyuen66/dsh-danger-guard</text>
+        <text x='380' class='ns-muted'
+              textLength='134' lengthAdjust='spacingAndGlyphs'>dangerGuardStats</text>
+      </g>
+
+      <!-- gate -->
+      <g transform='translate(0 114)'>
+        <text x='18' class='ns-teal ns-strong'>gate</text>
+        <text x='100' textLength='227'
+              lengthAdjust='spacingAndGlyphs'>@jayyuen66/dsh-quality-gate</text>
+        <text x='380' class='ns-muted'>qualityGate</text>
+      </g>
+
+      <!-- rescue：最长插件包名 -->
+      <g transform='translate(0 160)'>
+        <text x='18' class='ns-teal ns-strong'>rescue</text>
+        <text x='100' textLength='244'
+              lengthAdjust='spacingAndGlyphs'>@jayyuen66/dsh-session-rescue</text>
+        <text x='380' class='ns-muted'>sessionRescue</text>
+      </g>
+
+      <!-- lessons -->
+      <g transform='translate(0 206)'>
+        <text x='18' class='ns-teal ns-strong'>lessons</text>
+        <text x='100' textLength='218'
+              lengthAdjust='spacingAndGlyphs'>@jayyuen66/dsh-lesson-loop</text>
+        <text x='380' class='ns-muted'>lessonLoop</text>
+      </g>
+    </g>
+
+    <!-- 状态标签与每行中心对齐 -->
+    <g class='ns-teal'>
+      <use xlink:href='#ns-yield-pill' y='63'/>
+      <use xlink:href='#ns-yield-pill' y='109'/>
+      <use xlink:href='#ns-yield-pill' y='155'/>
+      <use xlink:href='#ns-yield-pill' y='201'/>
+    </g>
+  </g>
+
+  <!-- ================================================
+       右侧：运行期说明与迁移顺序
+       长日志单独成行，不和中文说明共用一行
+       ================================================ -->
+  <g transform='translate(736 928)'>
+    <rect class='ns-card' width='504' height='224' rx='18'/>
+
+    <g class='ns-copy' font-size='15'>
+      <text x='20' y='28'><tspan class='ns-ink ns-strong'>装配时若能读到同名服务</tspan>，整段不接线，并记录一条日志：</text>
+
+      <!-- 日志内容独立控制宽度，左右保留安全空间 -->
+      <rect class='ns-blue' x='14' y='39'
+            width='476' height='29' rx='7' fill-opacity='.065'/>
+
+      <text x='252' y='58'
+            class='ns-mono ns-blue'
+            font-size='14'
+            text-anchor='middle'
+            textLength='437'
+            lengthAdjust='spacingAndGlyphs'>[sentinel] &lt;seg&gt; yields to a coexisting plugin &lt;pkg&gt;</text>
+
+      <text x='20' y='89'><tspan class='ns-mono ns-blue'>state.yielded</tspan> 实时反映已让出的段。</text>
+
+      <text x='20' y='114'><tspan class='ns-ink ns-strong'>读不到同名服务：</tspan>该段由 <tspan class='ns-mono ns-blue'>sentinel</tspan> 自行处理。</text>
+
+      <path class='ns-rule' d='M20 128H484'/>
+
+      <text x='20' y='152'><tspan class='ns-ink ns-strong'>迁移顺序：</tspan>先安装本包，确认四段都在运行，</text>
+
+      <text x='20' y='177'>再从 <tspan class='ns-mono ns-blue'>profile</tspan> 中移除这四个插件。</text>
+
+      <text x='20' y='203' class='ns-muted'>恢复让出的段需要重新装配，并非安装期互斥。</text>
+    </g>
+  </g>
+
+  <!-- ==================================================
+       07. 本地数据与存储说明
+       重点修复区域
+
+       原设计：单卡片、左右分栏、长文本单行排列
+       新设计：独立双卡片、信息分行、状态标签独立
+
+       卡片范围：y=1168～1288
+       底部安全边距：32px
+       ================================================== -->
+
+  <!-- 左卡：本地存储 -->
+  <g transform='translate(40 1168)'>
+    <rect class='ns-card' width='680' height='120' rx='18'/>
+
+    <!-- 数据库图标 -->
+    <g class='ns-teal' transform='translate(18 36)'>
+      <use xlink:href='#ns-large-tile'/>
+      <g class='ns-icon' transform='translate(12 12)'>
+        <ellipse cx='12' cy='5' rx='9' ry='3.5'/>
+        <path d='M3 5V19C3 23.7 21 23.7 21 19V5'/>
+        <path d='M3 12C3 16.7 21 16.7 21 12'/>
+      </g>
+    </g>
+
+    <!-- 第一行：存储位置 -->
+    <text x='84' y='34' class='ns-panel-title ns-ink'>所有数据都在 <tspan class='ns-mono ns-teal'>$DSH_HOME</tspan> 下</text>
+
+    <!-- 上传说明独立为状态标签，不再挤在长文本末尾 -->
+    <g class='ns-teal'>
+      <rect x='510' y='13' width='150' height='28' rx='14'
+            fill-opacity='.105'/>
+      <text x='585' y='32' class='ns-badge-text'>不上传任何东西</text>
+    </g>
+
+    <!-- 第二行：数据库与事件日志 -->
+    <g class='ns-copy' font-size='15'>
+      <text x='84' y='63'>数据库：<tspan class='ns-mono'>lessons.db</tspan></text>
+      <text x='280' y='63'>事件日志：<tspan class='ns-mono'>JSONL</tspan></text>
+    </g>
+
+    <!-- 第三行：转存目录与保留策略 -->
+    <text x='84' y='91' class='ns-copy' font-size='15'>转存目录：<tspan class='ns-mono'>cache/sentinel/gate-spills</tspan>（保留 7 天，最多 50 份）</text>
+  </g>
+
+  <!-- 右卡：联网审计提示 -->
+  <g transform='translate(736 1168)'>
+    <rect class='ns-card' width='504' height='120' rx='18'/>
+
+    <!-- 审计图标 -->
+    <g class='ns-amber' transform='translate(18 36)'>
+      <use xlink:href='#ns-large-tile'/>
+      <g class='ns-icon' transform='translate(12 12)'>
+        <path d='M12 2L21 6V11C21 16 17.5 20 12 22C6.5 20 3 16 3 11V6Z'/>
+        <path d='M8 12H16'/>
+      </g>
+    </g>
+
+    <!-- 第一行：标题与默认状态 -->
+    <text x='84' y='34' class='ns-panel-title ns-ink'>联网审计</text>
+
+    <g class='ns-amber'>
+      <rect x='370' y='13' width='114' height='28' rx='14'
+            fill-opacity='.105'/>
+      <text x='427' y='32' class='ns-badge-text'>默认关闭</text>
+    </g>
+
+    <!-- 第二行：配置项名称 -->
+    <text x='84' y='63' class='ns-copy' font-size='15'>配置项：<tspan class='ns-mono ns-amber ns-strong'>gateSecurityAudit</tspan></text>
+
+    <!-- 第三行：默认关闭的原因 -->
+    <text x='84' y='91' class='ns-copy' font-size='15'>原因：开启该选项会执行联网审计。</text>
+  </g>
+</svg>
