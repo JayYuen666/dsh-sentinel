@@ -36,6 +36,7 @@ const AGENT_STATUS = "agent/status";
 const REQUEST_ERROR = "agent/request-error";
 const EVENT_SESSION = "session/event";
 const SESSION_DISPOSED = "session/disposed";
+const TOOL_RESULT = "tools/result";
 
 /** 设置接口写入接口的替身：数据面只判「有没有」，不在这份用例里真写。 */
 const MUTATE = (): void => undefined;
@@ -56,6 +57,7 @@ interface Captured {
   readonly events: Map<string, ((...args: never[]) => unknown)[]>;
   readonly effects: { label: string; factory: () => () => unknown }[];
   readonly guards: unknown[];
+  readonly registered: unknown[];
   readonly injected: string[][];
   readonly disposed: string[];
   readonly reads: string[];
@@ -121,10 +123,20 @@ function rigOf(options: RigOptions = {}): { ctx: Record<string, unknown>; captur
   const events = new Map<string, ((...args: never[]) => unknown)[]>();
   const effects: { label: string; factory: () => () => unknown }[] = [];
   const guards: unknown[] = [];
+  const registered: unknown[] = [];
   const injected: string[][] = [];
   const disposed: string[] = [];
   const reads: string[] = [];
-  const captured: Captured = { provided, events, effects, guards, injected, disposed, reads };
+  const captured: Captured = {
+    provided,
+    events,
+    effects,
+    guards,
+    registered,
+    injected,
+    disposed,
+    reads,
+  };
   onTestFinished(async () => {
     for (const entry of effects.toReversed()) {
       const dispose = entry.factory();
@@ -154,6 +166,13 @@ function rigOf(options: RigOptions = {}): { ctx: Record<string, unknown>; captur
         guards.push(predicate);
         return () => {
           disposed.push("guard");
+        };
+      },
+      register: (tool: unknown): (() => void) => {
+        registered.push(tool);
+        const name = isRecord(tool) && typeof tool["name"] === "string" ? tool["name"] : "?";
+        return () => {
+          disposed.push(`tool:${name}`);
         };
       },
     };
@@ -521,7 +540,7 @@ describe("装配：fs 后端的可选注入", () => {
   it("记录与 fs 都按需注入：先投影、后 fs", async () => {
     const { ctx, captured } = rigOf();
     await apply(ctx);
-    assert.deepEqual(captured.injected, [["sessionProjections"], ["fs"]]);
+    assert.deepEqual(captured.injected, [["sessionProjections"], ["fs"], ["skills"]]);
   });
 
   it("宿主没有 inject 时直接读自己的 fs 位", async () => {
@@ -965,13 +984,34 @@ describe("装配：真按段让出", () => {
     await apply(ctx);
     assert.equal(captured.guards.length, 0, "守卫段让出后不挂 tools.guard");
     const segmentEvents = [...captured.events.keys()].filter(
-      (event) => event !== "settings/document-updated",
+      (event) => event !== "settings/document-updated" && event !== TOOL_RESULT,
     );
-    assert.deepEqual(segmentEvents, [], "四段都不订阅宿主事件");
+    assert.deepEqual(segmentEvents, [], "四段都不订阅宿主事件；tools/result 是插件级读数");
+    assert.ok(captured.events.has(TOOL_RESULT), "结果读数不随四段让出而撤掉");
     assert.equal(captured.provided.has(LESSON_LOOP_SERVICE), false, "经验段让出后不挂 lessonLoop");
     assert.deepEqual(command.registered, [], "经验段让出后不注册 lessons-digest 命令");
     assert.ok(captured.provided.has(SENTINEL_SERVICE), "数据面照常注册");
     assert.equal(fieldOf(captured.provided.get(RUNTIME_SERVICE), "active"), true);
+  });
+
+  it("四段全部让出时仍把 tools/result 的最终结果累计进读数", async () => {
+    const services = new Map<string, unknown>([
+      ["dangerGuardStats", { hits: {} }],
+      ["qualityGate", { stats: () => ({}) }],
+      ["sessionRescue", { stats: () => ({}) }],
+      ["lessonLoop", { stats: () => ({}) }],
+    ]);
+    const { ctx, captured } = rigOf({ services });
+    await apply(ctx);
+    const listeners = captured.events.get(TOOL_RESULT);
+    assert.equal(listeners?.length, 1);
+    const [listener] = listeners;
+    assert.ok(listener !== undefined);
+    applyOf(listener, {}, { isError: false });
+    applyOf(listener, {}, { isError: true });
+    const state = recordOf(applyOf(runtimeDepsOf(captured)["state"]));
+    assert.deepEqual(state["results"], { total: 2, succeeded: 1, failed: 1 });
+    assert.deepEqual(state["guard"], { denied: 0, byRule: {} });
   });
 
   it("只有门禁段的同能力服务在场时，只跳过门禁", async () => {
@@ -1040,5 +1080,131 @@ describe("装配：真按段让出", () => {
     assert.deepEqual(recordOf(applyOf(deps["state"]))["yielded"], ["rescue"]);
     live.delete("sessionRescue");
     assert.deepEqual(recordOf(applyOf(deps["state"]))["yielded"], [], "服务消失后读数不再标让出");
+  });
+});
+
+/** 从已注册定义里按名字取一条；没有就当场失败。 */
+function registeredToolOf(captured: Captured, name: string): Record<string, unknown> {
+  const found = captured.registered.find(
+    (item): item is Record<string, unknown> => isRecord(item) && item["name"] === name,
+  );
+  assert.ok(found !== undefined, `expected tool ${name} to be registered`);
+  return found;
+}
+
+describe("装配：只读工具与运行时技能", () => {
+  it("注册 sentinel_status 与 sentinel_preview，且都能交回稳定形状", async () => {
+    const { ctx, captured } = rigOf();
+    await apply(ctx);
+    const statusTool = registeredToolOf(captured, "sentinel_status");
+    const previewTool = registeredToolOf(captured, "sentinel_preview");
+    const status = recordOf(await applyOf(statusTool["execute"], {}, {}));
+    assert.equal(status["version"], pkg.version);
+    const { segments } = status;
+    assert.ok(Array.isArray(segments));
+    const guardSegment = segments.find(
+      (item): item is Record<string, unknown> => isRecord(item) && item["name"] === "guard",
+    );
+    assert.equal(recordOf(guardSegment)["state"], "active");
+
+    const before = JSON.stringify(invokeOf(runtimeDepsOf(captured), "state"));
+    const outcome = recordOf(
+      await applyOf(
+        previewTool["execute"],
+        { tool: "bash", arguments: { command: "git commit --no-verify -m x" } },
+        { host: { id: "sentinel-test", cwd: "/w" } },
+      ),
+    );
+    assert.equal(outcome["verdict"], "deny");
+    assert.ok(typeof outcome["reason"] === "string" && outcome["reason"].length > 0);
+    const after = JSON.stringify(invokeOf(runtimeDepsOf(captured), "state"));
+    assert.equal(after, before, "预判不能改变运行时计数或读数");
+  });
+
+  it("守卫段让出时只注册 sentinel_status，不注册会误报的预判工具", async () => {
+    const { ctx, captured } = rigOf({
+      services: new Map<string, unknown>([["dangerGuardStats", { hits: {} }]]),
+    });
+    await apply(ctx);
+    const names = captured.registered.filter(isRecord).map((tool) => tool["name"]);
+    assert.deepEqual(names, ["sentinel_status"]);
+  });
+
+  it("向可选的 skills 服务注册 dsh-sentinel 技能", async () => {
+    const definitions: unknown[] = [];
+    const { ctx } = rigOf({
+      injectChild: {
+        skills: {
+          register: (definition: unknown): (() => void) => {
+            definitions.push(definition);
+            return (): void => {
+              /* 注册器撤除无需断言。 */
+            };
+          },
+        },
+      },
+    });
+    await apply(ctx);
+    assert.equal(definitions.length, 1);
+    const skill = recordOf(definitions[0]);
+    assert.equal(skill["name"], "dsh-sentinel");
+    assert.equal(skill["source"], "runtime");
+    assert.equal(skill["provider"], "dsh-sentinel");
+    assert.match(String(skill["content"]), /sentinel_preview/u);
+  });
+
+  it("skills 服务缺少 register 方法时跳过注册", async () => {
+    const { ctx, captured } = rigOf({ injectChild: { skills: {} } });
+    await apply(ctx);
+    assert.equal(fieldOf(captured.provided.get(RUNTIME_SERVICE), "active"), true);
+  });
+
+  it("技能注册的撤除器在 effect 回收时调用", async () => {
+    let disposed = false;
+    let effect: (() => () => unknown) | undefined;
+    const { ctx } = rigOf({
+      injectChild: {
+        skills: {
+          register: (): (() => void) => (): void => {
+            disposed = true;
+          },
+        },
+        effect: (factory: () => () => unknown, label: string): void => {
+          assert.equal(label, "sentinel: skill");
+          effect = factory;
+        },
+      },
+    });
+    await apply(ctx);
+    assert.ok(effect !== undefined);
+    effect()();
+    assert.equal(disposed, true);
+  });
+
+  it("skills 注入抛错时记录告警并继续装配", async () => {
+    const { ctx, captured } = rigOf();
+    const original = ctx["inject"];
+    assert.ok(isCallable(original));
+    ctx["inject"] = (
+      deps: readonly string[],
+      mount: (child: Record<string, unknown>) => unknown,
+    ): void => {
+      if (deps.includes("skills")) {
+        throw new Error("skills boom");
+      }
+      Reflect.apply(original, undefined, [deps, mount]);
+    };
+    await apply(ctx);
+    assert.equal(fieldOf(captured.provided.get(RUNTIME_SERVICE), "active"), true);
+    assert.match(loggedText(), /skills registration skipped: Error: skills boom/u);
+  });
+
+  it("工具注册的撤除器交给 effect 回收", async () => {
+    const { ctx, captured } = rigOf();
+    await apply(ctx);
+    const entry = captured.effects.find((item) => item.label === "sentinel: sentinel_status");
+    assert.ok(entry !== undefined);
+    entry.factory()();
+    assert.ok(captured.disposed.includes("tool:sentinel_status"));
   });
 });

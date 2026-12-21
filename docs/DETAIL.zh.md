@@ -32,6 +32,8 @@
 
 ![十二个命名空间方法、拒绝码、装配时按段让出与隐私边界](images/namespace-flow.zh.svg)
 
+`state` 与 `stats` 带 `results`：宿主通过 `tools/result` 交回的最终结果总数、成功数与失败数。`isError: true` 的结果计入失败；预执行阶段被拒绝的调用以错误结果交回，也计入失败。这组计数只保存在当前进程内，重载后从零开始；计数不区分失败来自哪一段或哪一来源。
+
 ## 与四个旧插件共存及退役
 
 ![装配时按段让出、恢复需重新装配、先装后卸的迁移顺序，以及四条 deprecate 命令](images/retire-flow.zh.svg)

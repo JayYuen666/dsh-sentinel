@@ -126,6 +126,8 @@ export interface GuardDeps {
    * 把它交给审批通道。
    */
   readonly confirmChannel?: boolean;
+  /** 预判只求结论：不记统计、不写上报、不触发降级告警。 */
+  readonly preview?: boolean;
 }
 
 /** 一次 guard 调用的运行时输入：设置运行时值 + 文案表 + 会话 cwd。 */
@@ -252,7 +254,7 @@ function judgeSecretOf(
     return { reason: undefined, cost: idle };
   }
   const patterns = strArray(rt.cfg.guardExtraSecretPatterns, "guardExtraSecretPatterns");
-  if (patterns !== undefined) {
+  if (patterns !== undefined && deps.preview !== true) {
     reportRejectedSecretPatterns(patterns);
   }
   const targets = declaredTargets(args);
@@ -277,16 +279,18 @@ function judgeSecretOf(
   }
   const reason: string = rt.messages[denial.key];
   const forms = opts.resolvedPaths[denial.target] ?? [];
-  reportDeny(reportContextOf(deps, exec, rt.cwd), {
-    category: SECRET_PATH_CATEGORY,
-    signature: denial.target,
-    detail: reason,
-    evidence: {
-      tool: name,
-      judgeMs: Math.round(cost.ms),
-      ...(forms.length === 0 ? {} : { resolvedPaths: forms }),
-    },
-  });
+  if (deps.preview !== true) {
+    reportDeny(reportContextOf(deps, exec, rt.cwd), {
+      category: SECRET_PATH_CATEGORY,
+      signature: denial.target,
+      detail: reason,
+      evidence: {
+        tool: name,
+        judgeMs: Math.round(cost.ms),
+        ...(forms.length === 0 ? {} : { resolvedPaths: forms }),
+      },
+    });
+  }
   return { reason, cost };
 }
 
@@ -310,22 +314,24 @@ function denyFromPolicy(input: {
   readonly cwd: string | undefined;
 }): string {
   const { deps, exec, name, key, verdict, command, fix, facts, messages, cost, cwd } = input;
-  noteRuleHit(key, "deny");
   const flags = policyDenyFlags(facts, key, verdict);
   const deny = policyDenyText({ key, fix, facts, messages });
-  reportDeny(reportContextOf(deps, exec, cwd), {
-    category: DANGEROUS_BASH_CATEGORY,
-    signature: command,
-    detail: deny,
-    evidence: {
-      tool: name,
-      needsUserConfirmation: flags.policyDenied,
-      verdict: flags.verdict,
-      mode: facts.mode,
-      judgeMs: Math.round(cost.ms),
-      judgeLength: cost.length,
-    },
-  });
+  if (deps.preview !== true) {
+    noteRuleHit(key, "deny");
+    reportDeny(reportContextOf(deps, exec, cwd), {
+      category: DANGEROUS_BASH_CATEGORY,
+      signature: command,
+      detail: deny,
+      evidence: {
+        tool: name,
+        needsUserConfirmation: flags.policyDenied,
+        verdict: flags.verdict,
+        mode: facts.mode,
+        judgeMs: Math.round(cost.ms),
+        judgeLength: cost.length,
+      },
+    });
+  }
   return deny;
 }
 
@@ -333,6 +339,7 @@ function denyFromPolicy(input: {
 interface BashSettlement {
   readonly deny: string | undefined;
   readonly denyCode: string;
+  readonly verdict: RuleVerdict;
 }
 
 /**
@@ -357,15 +364,17 @@ function settleBashHit(input: {
   const fix: Fix | undefined = hit.verdict.fix;
   const outcome = effective.verdictOf(key, fix);
   if (outcome.verdict === "allow") {
-    if (!(key === "rmrf" && outcome.facts.sandboxCovers)) {
+    if (deps.preview !== true && !(key === "rmrf" && outcome.facts.sandboxCovers)) {
       noteAllowedHit(key, facts.mode);
       reportPass(reportContextOf(deps, exec, cwd), DANGEROUS_BASH_CATEGORY, hit.command, cost);
     }
-    return { deny: undefined, denyCode: key };
+    return { deny: undefined, denyCode: key, verdict: "allow" };
   }
   if (outcome.verdict === "ask" && deps.confirmChannel === true) {
-    noteAskSkipped(key);
-    return { deny: undefined, denyCode: key };
+    if (deps.preview !== true) {
+      noteAskSkipped(key);
+    }
+    return { deny: undefined, denyCode: key, verdict: "ask" };
   }
   return {
     deny: denyFromPolicy({
@@ -382,6 +391,7 @@ function settleBashHit(input: {
       cwd,
     }),
     denyCode: key,
+    verdict: outcome.verdict,
   };
 }
 
@@ -436,9 +446,16 @@ const NO_DENIAL: ToolGuardDenial | undefined = undefined;
  * @param deps 宿主面（服务读法、设置与文案的实时获取函数、路径解析注入）。
  * @returns 官方 `ToolGuard` 形状的单参同步谓词。
  */
-export function createGuard(
-  input: GuardDeps,
-): (exec: GuardExecution) => ToolGuardDenial | undefined {
+export interface GuardAssessment {
+  readonly verdict: RuleVerdict;
+  readonly denial: ToolGuardDenial | undefined;
+}
+
+/**
+ * 造一只**可预览**的守卫：同一份判定链同时交回三档结论与宿主拒绝形态。
+ * 预判入口用这个；正常挂载由 {@link createGuard} 只取 `denial`。
+ */
+export function createGuardAssessor(input: GuardDeps): (exec: GuardExecution) => GuardAssessment {
   const deps: GuardDeps = {
     ...input,
     deduper: input.deduper ?? new AskDeduper(),
@@ -450,7 +467,7 @@ export function createGuard(
     tempDir: deps.tempDir,
   });
 
-  return (exec: GuardExecution): ToolGuardDenial | undefined => {
+  return (exec: GuardExecution): GuardAssessment => {
     const session = exec.agent?.session;
     const rt: GuardRuntime = {
       cfg: deps.config(),
@@ -460,13 +477,15 @@ export function createGuard(
     };
     const { cfg, messages } = rt;
     if (!cfg.guardEnabled) {
-      return NO_DENIAL;
+      return { verdict: "allow", denial: NO_DENIAL };
     }
     const { name } = exec;
     const args = isRecord(exec.arguments) ? exec.arguments : {};
     const reportContext = (): ReportContext => reportContextOf(deps, exec, rt.cwd);
     const sample = (cost: JudgeCost): void => {
-      sampleJudge(reportContext, cost, cfg.guardJudgeStats, JUDGE_COST_CATEGORY);
+      if (deps.preview !== true) {
+        sampleJudge(reportContext, cost, cfg.guardJudgeStats, JUDGE_COST_CATEGORY);
+      }
     };
 
     const facts = policyFactsOf({
@@ -486,8 +505,11 @@ export function createGuard(
 
     const hit = judge.denial;
     let denial: ToolGuardDenial | undefined;
+    let verdict: RuleVerdict;
     if (hit === undefined) {
-      denial = denialOf(writeGateOf({ deps, exec, rt, name, args, session, sample }), "write-gate");
+      const reason = writeGateOf({ deps, exec, rt, name, args, session, sample });
+      denial = denialOf(reason, "write-gate");
+      verdict = denial === undefined ? "allow" : "deny";
     } else {
       const settled = settleBashHit({
         deps,
@@ -501,7 +523,16 @@ export function createGuard(
         cwd: rt.cwd,
       });
       denial = denialOf(settled.deny, settled.denyCode);
+      verdict = denial === undefined ? settled.verdict : "deny";
     }
-    return denial;
+    return { verdict, denial };
   };
+}
+
+/** 正常挂载的守卫谓词：只保留官方 `ToolGuard` 要的拒绝形态。 */
+export function createGuard(
+  input: GuardDeps,
+): (exec: GuardExecution) => ToolGuardDenial | undefined {
+  const assess = createGuardAssessor(input);
+  return (exec: GuardExecution): ToolGuardDenial | undefined => assess(exec).denial;
 }

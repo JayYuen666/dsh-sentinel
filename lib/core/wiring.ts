@@ -10,9 +10,11 @@ import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { settingsOf, strArray } from "../settings-read.ts";
 import {
   type FactDenyInput,
+  type GuardAssessment,
   type GuardDeps,
   type ToolPresent,
   createGuard,
+  createGuardAssessor,
   effectiveCwdOf,
 } from "../guard/guard.ts";
 import {
@@ -192,7 +194,10 @@ function denyForTargetOf(
  * 多目标（`apply_patch`）任一判拒即整体拒绝，首个拒绝的那条就是交回模型的理由；全部通过时
  * 不逐个上报——一次补丁只算一次"遵守了规则"。
  */
-export function factDenyFactory(deps: FactDenyDeps): (input: FactDenyInput) => string | undefined {
+export function factDenyFactory(
+  deps: FactDenyDeps,
+  preview = false,
+): (input: FactDenyInput) => string | undefined {
   return (input) => {
     const cfg = settingsOf(deps.get);
     const messages = deps.messages();
@@ -216,7 +221,7 @@ export function factDenyFactory(deps: FactDenyDeps): (input: FactDenyInput) => s
         indeterminate = true;
       }
     }
-    if (indeterminate) {
+    if (indeterminate && !preview) {
       // 放行是刻意的：没有会话日志就无从证明"没做过"，拒绝会让模型补完也仍被拒。
       // 但这是一次可观测的降级，必须留下痕迹，不能悄悄走 allow 分支。
       console.warn("[sentinel] fact gate could not verify evidence; the edit is allowed");
@@ -232,6 +237,8 @@ export interface ConfirmDeps {
   readonly messages: () => DangerGuardMessages;
   /** 本机形解析：读取面与写面用同一个注入，软链指向凭据时两侧结论一致。 */
   readonly realpath?: GuardDeps["realpath"];
+  /** 预判不量爆炸半径：那一步会起只读子进程，不属于预判的职责。 */
+  readonly preview?: boolean;
 }
 
 /** 会话 id 只从运行期对象上取；形状不符就当作拿不到，不让一次畸形载荷把判定整条打断。 */
@@ -325,7 +332,7 @@ async function confirmDecisionOf(
     ? undefined
     : BLAST_COMMANDS[ask.key];
   const blast =
-    blastCommand === undefined
+    deps.preview === true || blastCommand === undefined
       ? undefined
       : await measureBlastOf({
           shellRaw: deps.get === undefined ? undefined : deps.get("shell"),
@@ -378,6 +385,22 @@ export function wireTools(host: WiringHost, deps: WireToolsDeps): void {
     reqOf,
     confirmFactory(deps),
   );
+}
+
+/**
+ * 宿主在工具执行完全收尾后发 `tools/result`，这一刻 `isError` 才是最终结果。
+ * 只记成功/失败：post-execute 的 `block` 可以改写结果，途中没有稳定的拒绝来源字段。
+ */
+export function wireResultStats(host: WiringHost, noteResult: (isError: boolean) => void): void {
+  host.on?.("tools/result", (_exec: unknown, resultRaw: unknown) => {
+    if (!isRecord(resultRaw)) {
+      return;
+    }
+    const { isError } = resultRaw;
+    if (typeof isError === "boolean") {
+      noteResult(isError);
+    }
+  });
 }
 
 /** 会话收场：按会话分键的表一起清（幂等，宿主重复 dispose 同一 id 也安全）。 */
@@ -467,9 +490,8 @@ export interface GuardPredicateDeps extends FactDenyDeps {
   readonly deduper?: AskDeduper;
 }
 
-/** 造守卫谓词（把写侧事实门灌进去）。 */
-export function guardPredicateOf(deps: GuardPredicateDeps): ToolGuard {
-  return createGuard({
+function guardDepsOf(deps: GuardPredicateDeps, preview: boolean): GuardDeps {
+  return {
     ...(deps.get === undefined ? {} : { get: deps.get }),
     config: () => settingsOf(deps.get),
     messages: deps.messages,
@@ -478,7 +500,58 @@ export function guardPredicateOf(deps: GuardPredicateDeps): ToolGuard {
     realpath: deps.realpath,
     present: deps.present,
     ...(deps.deduper === undefined ? {} : { deduper: deps.deduper }),
-    factDeny: factDenyFactory(deps),
+    factDeny: factDenyFactory(deps, preview),
     confirmChannel: true,
-  });
+    ...(preview ? { preview: true } : {}),
+  };
+}
+
+/** 造守卫谓词（把写侧事实门灌进去）。 */
+export function guardPredicateOf(deps: GuardPredicateDeps): ToolGuard {
+  return createGuard(guardDepsOf(deps, false));
+}
+
+/** `sentinel_preview` 的三档结论。 */
+export interface GuardPreview {
+  readonly verdict: "allow" | "ask" | "deny";
+  readonly reason?: string | undefined;
+}
+
+/**
+ * 预判一次**假设的**工具调用：复用正常挂载的守卫（含写侧取证、密钥面）与
+ * 需确认档（读取面密钥闸、shell 审批），但不记统计、不上报、不写任何记录。
+ */
+export async function previewDecisionOf(
+  deps: GuardPredicateDeps,
+  exec: Parameters<ConfirmOf>[0],
+): Promise<GuardPreview> {
+  const cfg = settingsOf(deps.get);
+  const messages = deps.messages();
+  if (!cfg.guardEnabled) {
+    return { verdict: "allow" };
+  }
+  if (!isRecord(exec.arguments)) {
+    return { verdict: "deny", reason: messages.unreadableArguments };
+  }
+  const guard: GuardAssessment = createGuardAssessor(guardDepsOf(deps, true))(exec);
+  if (guard.denial !== undefined) {
+    return { verdict: "deny", reason: guard.denial.reason };
+  }
+  const confirm = await confirmDecisionOf(
+    {
+      get: deps.get,
+      config: () => cfg,
+      messages: deps.messages,
+      realpath: deps.realpath,
+      preview: true,
+    },
+    exec,
+  );
+  if (confirm?.kind === "deny") {
+    return { verdict: "deny", reason: confirm.reason };
+  }
+  if (confirm?.kind === "ask") {
+    return { verdict: "ask", reason: confirm.reason };
+  }
+  return { verdict: guard.verdict };
 }

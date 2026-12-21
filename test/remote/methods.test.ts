@@ -265,6 +265,7 @@ function emptyState(): SentinelState {
     gate: { runs: 0, fails: 0 },
     rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
     lessons: { armed: 0, injected: 0 },
+    results: { total: 0, succeeded: 0, failed: 0 },
     yielded: [],
   };
 }
@@ -329,6 +330,7 @@ describe("四段读数", () => {
       gate: { runs: 2, fails: 1 },
       rescue: { resumptions: 3, maxTokensContinues: 1, reasks: 0 },
       lessons: { armed: 5, injected: 2 },
+      results: { total: 8, succeeded: 5, failed: 3 },
       yielded: ["gate"],
     };
     const view = serviceOf({ state: () => state }).state();
@@ -347,6 +349,7 @@ describe("四段读数", () => {
       "byRule 必须拷贝：线上视图被直接改写会污染计数",
     );
     assert.notEqual(view.yielded, state.yielded, "yielded 同理");
+    assert.notEqual(view.results, state.results, "results 同理");
   });
 
   it("stats 把经验库存拼在四段计数旁；经验服务缺席时回空库存", () => {
@@ -355,6 +358,7 @@ describe("四段读数", () => {
       gate: { runs: 1, fails: 0 },
       rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
       lessons: { armed: 2, injected: 1 },
+      results: { total: 4, succeeded: 3, failed: 1 },
       yielded: [],
     };
     const lessons = lessonServiceOf({
@@ -367,6 +371,7 @@ describe("四段读数", () => {
     assert.deepEqual(withLessons.lessons, { rules: { armed: 2, candidate: 1 }, count: 7 });
     assert.deepEqual(withLessons.guard, state.guard);
     assert.deepEqual(withLessons.rescue, state.rescue);
+    assert.deepEqual(withLessons.results, state.results);
     const without = serviceOf({ state: () => state }).stats();
     assert.deepEqual(without.lessons, { rules: {}, count: 0 });
     const oddStats = { rules: { good: 1, bad: "x" }, lessonsCount: "many" };
@@ -1147,6 +1152,7 @@ describe("installSentinelRemote：构造即注册", () => {
       gate: { runs: 6, fails: 2 },
       rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
       lessons: { armed: 0, injected: 0 },
+      results: { total: 0, succeeded: 0, failed: 0 },
       yielded: [],
     };
     installSentinelRemote(ctx, depsOf({ state: () => state }));

@@ -1,6 +1,6 @@
 {
   "name": "@jayyuen66/dsh-sentinel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "dsh 插件：把危险命令拦截、回合门禁、会话中断恢复与经验闭环收进一个包——守卫在派发前拦、门禁在结束前判、中断恢复在中断后续、经验在下一轮生效。",
   "keywords": [
     "cordis",

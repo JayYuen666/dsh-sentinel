@@ -137,4 +137,5 @@ export const LOG_TEMPLATES: readonly string[] = Object.freeze([
   "[sentinel] lesson decay timer registration returned no disposer; decay will not repeat",
   "[sentinel] ledger permission check failed (",
   "[sentinel] stale lock grave cannot be cleaned: ",
+  "[sentinel] skills registration skipped: ",
 ]);

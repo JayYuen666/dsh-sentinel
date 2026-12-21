@@ -200,6 +200,7 @@ const STATE_SHAPE: z.ZodType<SentinelStateView> = z.object({
   gate: z.object({ runs: COUNT, fails: COUNT }),
   rescue: z.object({ resumptions: COUNT, maxTokensContinues: COUNT, reasks: COUNT }),
   lessons: z.object({ armed: COUNT, injected: COUNT }),
+  results: z.object({ total: COUNT, succeeded: COUNT, failed: COUNT }),
   yielded: z.array(TEXT),
   deployment: z.object({
     maxRootDepth: COUNT,
@@ -215,6 +216,7 @@ const STATS_SHAPE: z.ZodType<SentinelStatsView> = z.object({
   guard: z.object({ denied: COUNT, byRule: COUNT_RECORD }),
   gate: z.object({ runs: COUNT, fails: COUNT }),
   rescue: z.object({ resumptions: COUNT, maxTokensContinues: COUNT, reasks: COUNT }),
+  results: z.object({ total: COUNT, succeeded: COUNT, failed: COUNT }),
 });
 
 const REFUSAL_SHAPE: z.ZodType<SentinelRefusal> = z.object({

@@ -1,8 +1,9 @@
-// lib/core/state.ts —— 四段计数与共存让出：设置卡总览页读的那一份事实。
+// lib/core/state.ts —— 四段计数、最终工具结果与共存让出：设置卡总览页读的那一份事实。
 //
 // 为什么要有这一层：四段各自的实现里没有"我这一轮跑了几次"这种跨段读数，而总览页要的是
 // 一张同时看得到四段的表。把计数与让出判定收在一处，四段的实现就只管自己的判定，
-// 不必各自记住"往里加一个计数器"。
+// 不必各自记住"往里加一个计数器"。工具结果另由宿主 `tools/result` 汇进来，记的是
+// 宿主最终交回的结果，不是本包的判定命中。
 
 import { statsSnapshot } from "../guard/judge-stats.ts";
 
@@ -71,6 +72,12 @@ export interface SentinelState {
     readonly reasks: number;
   };
   readonly lessons: { readonly armed: number; readonly injected: number };
+  /** 宿主 `tools/result` 的最终结果：一次执行只计一次，失败原因不在这一层归因。 */
+  readonly results: {
+    readonly total: number;
+    readonly succeeded: number;
+    readonly failed: number;
+  };
   readonly yielded: string[];
 }
 
@@ -84,6 +91,8 @@ export interface SentinelCounters {
   readonly noteRescue: (kind: RescueCount) => void;
   /** 经验侧最近一次的 armed 条数与实际注入条数。 */
   readonly noteLessons: (armed: number, injected: number) => void;
+  /** 宿主交回一次最终工具结果：`isError` 为真时同时计一次失败。 */
+  readonly noteResult: (isError: boolean) => void;
   /** 实时读取一张快照（`yielded` 每次重判：同能力插件可能中途装载或卸载）。 */
   readonly state: () => SentinelState;
 }
@@ -127,6 +136,7 @@ export function createSentinelCounters(options: CountersOptions = {}): SentinelC
   const gate = { runs: 0, fails: 0 };
   const rescue = { resumptions: 0, maxTokensContinues: 0, reasks: 0 };
   const lessons = { armed: 0, injected: 0 };
+  const results = { total: 0, succeeded: 0, failed: 0 };
   const guardOf = options.guardOf ?? guardFromStats;
   // 表驱动而不是一串 if：RescueCount 新增种类时这里缺键会在编译期报错。
   const bumpRescue = {
@@ -154,11 +164,20 @@ export function createSentinelCounters(options: CountersOptions = {}): SentinelC
       lessons.armed = armed;
       lessons.injected = injected;
     },
+    noteResult: (isError: boolean): void => {
+      results.total += 1;
+      if (isError) {
+        results.failed += 1;
+      } else {
+        results.succeeded += 1;
+      }
+    },
     state: (): SentinelState => ({
       guard: guardOf(),
       gate: { runs: gate.runs, fails: gate.fails },
       rescue: { ...rescue },
       lessons: { ...lessons },
+      results: { ...results },
       yielded: options.yieldedOf === undefined ? [] : [...options.yieldedOf()],
     }),
   };

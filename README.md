@@ -71,11 +71,12 @@ Remove with `dsh plugin --profile web remove @jayyuen66/dsh-sentinel`.
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Verify it took
 
-Three checks, in increasing cost:
+Four checks, in increasing cost:
 
 1. `dsh --profile web --dump-config` should end with this package’s layer, `# == @jayyuen66/dsh-sentinel`, plus the `- id: sentinel` row it inserts. That command is not read-only — it rewrites the profile’s assembly file — and the layer line goes to stdout while an unmatched patch target goes to stderr, so a zero exit code on its own proves nothing. Accept either `# == <layer>` or `# == <layer>, patched by <path>`. The `sentinel-settings` row should be listed beside it; if only one of the two appears, that row failed to apply and the runtime half is on its built-in defaults.
 2. Open the settings card. Five sections should render live data, not a skeleton; the detail card under `plugins.bundle.config` draws a one-line subtitle and opens the overview in page view. Change a value, watch Save go from disabled to enabled, click it, and see the write land.
-3. Trigger the behaviour: run a command the guard refuses, or close a turn with a failing check and watch the next turn open with the pending-check message. The counters on the overview section move when either happens.
+3. Trigger the behaviour: run a command the guard refuses, or close a turn with a failing check and watch the next turn open with the pending-check message. The counters on the overview section move when either happens. Each final tool result reported through `tools/result` also increments the tool-result counters; a pre-execute refusal is delivered as an error result, so it counts as failed.
+4. In a model session, ask for `sentinel_status`; it should return the four segment states and counters, including `results`. Use `sentinel_preview` on a hypothetical call and confirm the state and counters stay unchanged.
 
 ## <img src="https://api.iconify.design/lucide/plug.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Enabling it in dsh
 
@@ -84,13 +85,19 @@ Three checks, in increasing cost:
 - **Scope:** one instance lock for the process. Two copies in one profile is a configuration error, not a supported shape.
 - **Defaults and failure:** deployment defaults live in the settings row’s `config:` block; a value saved on the card wins over it. If the settings row fails to apply, only the settings entry goes FAILED — the runtime half falls back to a frozen built-in base and logs a warning.
 
+### Tools and skill exposed to the model
+
+- `sentinel_status` returns the plugin version, whether each of the four segments is `active`, `disabled` or `yielded`, the four segment switches, and a snapshot of the counters, including the host-reported final tool result totals under `results`.
+- `sentinel_preview` takes a hypothetical tool name and argument object and returns `allow`, `ask` or `deny` with a reason. It runs only the guard segment’s decision and approval rules; it does not execute the target tool and writes no counters, lessons or denied-pattern records. It is not registered when the guard segment is disabled or yielded.
+- When the host provides the `skills` service, assembly also registers the runtime skill `dsh-sentinel`, covering the four segments, how to read a denial, the preview tool’s limits and `/lessons-digest`. The skill body enters context only when the model loads it on demand.
+
 ## <img src="https://api.iconify.design/lucide/sliders-horizontal.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Settings
 
 Five sections, in order:
 
 | Section | What lives there |
 |---|---|
-| Overview | Per-segment counters, the yielded-segment list, and the official recovery queue. The four segment switches live on their own segment sections |
+| Overview | Per-segment counters, final tool result totals, the yielded-segment list, and the official recovery queue. The four segment switches live on their own segment sections |
 | Guard | The breaking switch, the judge-cost counter switch, and extra secret and credential patterns |
 | Gate | The gate switch, the per-turn inject quota, the per-batch shared budget, extra pnpm scripts, the security audit switch, and the two deployment values |
 | Rescue | In-turn resume delays and caps, continue delays and caps, and the unfinished-todo policy |
@@ -102,7 +109,7 @@ Plus a detail card under `plugins.bundle.config`, keyed by the package name. Its
 
 ## <img src="https://api.iconify.design/lucide/radio.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data namespace
 
-Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel`, `toggle`, `resume`, `reask`, `rules`, `lessonAction`, `lessonDetail`, `restore`, `restoreDecide`. `restore` is a stream: it forwards the official auto-resume view and takes a `signal` to stop. `reask` stops the running turn and asks the same thing again, deduplicated by the caller's `requestId`. Every refusal comes back as data — `{ok: false, code, status}` — rather than as an exception, so a card can render the reason without catching anything.
+Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel`, `toggle`, `resume`, `reask`, `rules`, `lessonAction`, `lessonDetail`, `restore`, `restoreDecide`. `restore` is a stream: it forwards the official auto-resume view and takes a `signal` to stop. `reask` stops the running turn and asks the same thing again, deduplicated by the caller's `requestId`. Every refusal comes back as data — `{ok: false, code, status}` — rather than as an exception, so a card can render the reason without catching anything. `state` and `stats` carry `results`: the `total`, `succeeded` and `failed` counts of the final outcomes the host reports on `tools/result`. An outcome with `isError: true` increments `failed`. A call refused during pre-execute is delivered as an error result and is counted. These counters are process-local and restart at zero; the counts do not attribute a failure to a segment.
 
 ## <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 

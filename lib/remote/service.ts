@@ -178,12 +178,15 @@ export interface SentinelRemoteDeps {
 
 // ── 线上视图投影 ───────────────────────────────────────────────────────────
 
-/** 守卫 / 门禁 / 中断恢复三段读数；state 与 stats 共用同一份投影，新增字段只改一处。 */
-function readingsOf(state: SentinelState): Pick<SentinelStateView, "guard" | "gate" | "rescue"> {
+/** 守卫 / 门禁 / 中断恢复与最终工具结果；state 与 stats 共用同一份投影，新增字段只改一处。 */
+function readingsOf(
+  state: SentinelState,
+): Pick<SentinelStateView, "guard" | "gate" | "rescue" | "results"> {
   return {
     guard: { denied: state.guard.denied, byRule: { ...state.guard.byRule } },
     gate: { runs: state.gate.runs, fails: state.gate.fails },
     rescue: { ...state.rescue },
+    results: { ...state.results },
   };
 }
 

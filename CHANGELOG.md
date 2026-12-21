@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Two deviations are deliberate. A version heading carries the version number only, never a release date: the date a version actually shipped is the npm registry's record (`npm view @jayyuen66/dsh-sentinel time`), and a date copied into this file goes stale the moment a publish is retried. And sections beyond the six standard ones (`Tests`, `Docs`, `Not changed, deliberately`) may appear where they say something the standard six cannot.
 
+## 0.1.1
+
+### Added
+
+- **Model-facing read-only tools.** `sentinel_status` reports the plugin version, each segment's `active` / `disabled` / `yielded` state, the segment switches and counters. `sentinel_preview` evaluates a hypothetical tool call through the guard and approval rules without executing it or writing counters, lessons or denied-pattern records.
+- **Runtime skill `dsh-sentinel`.** Registered when the host exposes the `skills` service; covers the four segments, denial handling, the preview tool's limits and `/lessons-digest`.
+- **Final tool-result counters.** `sentinel_status`, `state`, `stats` and the overview page expose `results.total`, `results.succeeded` and `results.failed`, accumulated from the final outcomes the host reports on `tools/result`. An outcome with `isError: true` counts as failed; a refused pre-execute call is delivered as an error result and is counted. The counts stay process-local and do not attribute a failure to a segment.
+
+### Tests
+
+- Host assembly tests cover tool registration, preview leaving runtime state unchanged, status-only registration when the guard yields, skill registration, tool disposal and result counting while all four segments yield. Unit tests cover status shape, preview input validation, skill metadata, final result counting and the `state` / `stats` projections.
+
 ## 0.1.0
 
 The first version: four segments — guard, gate, rescue, lessons — behind one settings surface and one data namespace.

@@ -45,7 +45,7 @@ function restoreStatusKeyOf(status: string): keyof UiMessages {
   }
 }
 
-/** 读数区：每段两个数字，没有数据时整块退成一句说明。 */
+/** 读数区：四段数字与最终工具结果；没有数据时整块退成一句说明。 */
 function readingsOf(state: SentinelStateView, t: Translate): ReactNode {
   return createElement(
     KpiGrid,
@@ -69,6 +69,18 @@ function readingsOf(state: SentinelStateView, t: Translate): ReactNode {
     createElement(KpiTile, {
       label: t("kpiLessonsInjected"),
       value: String(state.lessons.injected),
+    }),
+    createElement(KpiTile, {
+      label: t("kpiResultsTotal"),
+      value: String(state.results.total),
+    }),
+    createElement(KpiTile, {
+      label: t("kpiResultsSucceeded"),
+      value: String(state.results.succeeded),
+    }),
+    createElement(KpiTile, {
+      label: t("kpiResultsFailed"),
+      value: String(state.results.failed),
     }),
   );
 }
