@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-sentinel/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-sentinel/ci.yml?branch=main&style=flat-square&label=ci" /></a>
   <a href="./LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" /></a>
   <a href="https://nodejs.org"><img alt="node ^24.22.3 || >=26.13.1" src="https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" /></a>
-  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="dsh ^0.4.0-alpha.1" src="https://img.shields.io/badge/dsh-%5E0.4.0--alpha.1-658EFF?style=flat-square" /></a>
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="dsh ^0.4.0-alpha.2" src="https://img.shields.io/badge/dsh-%5E0.4.0--alpha.2-658EFF?style=flat-square" /></a>
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="powered by dsh" src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" /></a>
 </p>
 
@@ -63,7 +63,7 @@ Remove with `dsh plugin --profile web remove @jayyuen66/dsh-sentinel`.
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Requirements
 
-**Requires Node.js `^24.22.3 || >=26.13.1` (24.22.3 or newer in the 24.x line, or 26.13.1 or newer) and host `dsh` `^0.4.0-alpha.1`.** The range is read from `engines.dsh`; prereleases inside the window count (`0.4.0` satisfies; `0.5.0-alpha.1` does not). A refused host needs `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
+**Requires Node.js `^24.22.3 || >=26.13.1` (24.22.3 or newer in the 24.x line, or 26.13.1 or newer) and host `dsh` `^0.4.0-alpha.2`.** The range is read from `engines.dsh`; prereleases inside the window count (`0.4.0` satisfies; `0.5.0-alpha.1` does not). A refused host needs `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
 
 **Key naming.** Every settings key carries its segment as a prefix — `guardEnabled`, `gateMaxInjectsPerTurn`, `rescueMaxResumes`, `lessonsEnabled` — so a name always says which of the four owns it and no two segments can collide on a shared word like `enabled`. `docs/DETAIL.md` lists every key with its default and its ceiling.
 
@@ -113,7 +113,7 @@ Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel
 
 ## <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 
-The `@jayyuen66/dsh-plugin-shared` dependency is declared as `^0.3.8`. That is not decoration: the build scripts use `./tool/gates`, the client uses the card components, and the settings cards call `useInvalidFields.clear({ guard })`. A profile override that pins an older shared leaves the card unable to activate, with `N entries did not activate` and a `does not provide an export named ...` line in the console. This release imports `remoteServiceKey` from `./client`, first exported in shared `0.3.8`; shared `0.3.8` is published and the umbrella catalog carries `^0.3.8`.
+The `@jayyuen66/dsh-plugin-shared` dependency is declared as `^0.3.9`. That is not decoration: the build scripts use `./tool/gates`, the client uses the card components, and the settings cards call `useInvalidFields.clear({ guard })`. A profile override that pins an older shared leaves the card unable to activate, with `N entries did not activate` and a `does not provide an export named ...` line in the console. This release imports `remoteServiceKey` from `./client`, first exported in shared `0.3.8`; shared `0.3.9` is published and the umbrella catalog carries `^0.3.9`.
 
 ## <img src="https://api.iconify.design/lucide/lock.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data and privacy
 

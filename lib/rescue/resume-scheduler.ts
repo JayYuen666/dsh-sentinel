@@ -1,6 +1,6 @@
 // lib/rescue/resume-scheduler.ts —— 自动续跑的纯状态机。
 //
-// 不持有定时器、不访问 agent、不做 I/O：宿主用 `ctx.timer.timeout` 建真定时器，经
+// 不持有定时器、不访问 agent、不做 I/O：宿主用 `ctx.std.timer.timeout` 建真定时器，经
 // `attachTimer()` 把 disposer 挂进来；时钟由构造参数注入，测试可以完全控制。
 //
 // 每会话记录五件事：三类计数（配额闸门）、三类的上次触发时刻（冷却闸门）、当前待办

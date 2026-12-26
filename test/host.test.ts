@@ -179,13 +179,15 @@ function rigOf(options: RigOptions = {}): { ctx: Record<string, unknown>; captur
       },
     };
   }
-  if (!omit.has("timer")) {
-    ctx["timer"] = options.timer ?? {
-      timeout:
-        (_fire: () => void): (() => void) =>
-        () => {
-          /* 撤除定时器不需要动作 */
-        },
+  if (!omit.has("std:timer")) {
+    ctx["std"] = {
+      timer: options.timer ?? {
+        timeout:
+          (_fire: () => void): (() => void) =>
+          () => {
+            /* 撤除定时器不需要动作 */
+          },
+      },
     };
   }
   if (!omit.has("on")) {
@@ -982,7 +984,7 @@ describe("装配：运行时的读取接口都按现值取", () => {
 
 describe("装配：宿主给的面缺席或畸形时降级", () => {
   it("没有 timer 服务时中断恢复不登记超时读取接口", async () => {
-    const { ctx, captured } = rigOf({ omit: ["timer"] });
+    const { ctx, captured } = rigOf({ omit: ["std:timer"] });
     await apply(ctx);
     assert.equal(fieldOf(segmentOf(captured, "rescue"), "timeout"), NOTHING);
   });

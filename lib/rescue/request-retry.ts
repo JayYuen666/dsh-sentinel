@@ -52,7 +52,7 @@ export interface RequestRetryDeps {
   readonly log: RetryLog;
   /** 每个会话已经补发过几次：跨请求累积，`idle` 时清零，容量按 LRU 封顶。 */
   readonly retries: Map<string, number>;
-  /** 宿主定时器投影（`ctx.timer.timeout`）；缺席时本阶梯不代等，请求按终态收束。 */
+  /** 宿主定时器投影（`ctx.std.timer.timeout`）；缺席时本阶梯不代等，请求按终态收束。 */
   readonly timeout?: (callback: () => void, delayMs: number) => unknown;
   /** 插件卸载信号：卸载时中止等待，正在等待的 `agent/request-finish` waterfall 随之落定。 */
   readonly lifetime?: AbortSignal;

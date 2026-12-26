@@ -2692,7 +2692,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("按间隔连排，卸载撤掉在等的那一轮", async () => {
     const timer = timerRigOf();
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     const spy = vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
       undeterminable: 0,
@@ -2714,7 +2714,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("开关关闭时照常排下一轮但不跑衰减", async () => {
     const timer = timerRigOf();
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     const spy = vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
       undeterminable: 0,
@@ -2729,7 +2729,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("衰减抛错只告警且仍排下一轮", async () => {
     const timer = timerRigOf();
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     vi.spyOn(LessonStore.prototype, "runDecay").mockRejectedValue(new Error("decay boom"));
     wireLessons(rig.host, depsOf().deps);
     const dispose = await mountOf(rig, DECAY_EFFECT);
@@ -2741,7 +2741,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("卸载时等本轮跑完且不再排下一轮", async () => {
     const timer = timerRigOf();
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     vi.spyOn(LessonStore.prototype, "runDecay").mockImplementation(async () => {
       await sleep(20);
       return { demoted: 0, undeterminable: 0 };
@@ -2755,7 +2755,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("卸载后已排的回调不再起新一轮", async () => {
     const timer = timerRigOf({ dispose: false });
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     const spy = vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
       undeterminable: 0,
@@ -2777,7 +2777,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
     const timer = timerRigOf();
     const settings = settingsOf({ decayIntervalMs: 1000 });
     const rig = rigOf({
-      services: { timer: timer.service, [SETTINGS_READER]: { read: () => settings } },
+      services: { "std:timer": timer.service, [SETTINGS_READER]: { read: () => settings } },
     });
     vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
@@ -2799,7 +2799,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("设置条目已撤时收到文档更新不读快照，也不打回落告警", async () => {
     const timer = timerRigOf();
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     const settings = settingsOf({ decayIntervalMs: 1000 });
     const base = depsOf(settings);
     let reads = 0;
@@ -2832,7 +2832,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
     const settings = settingsOf({ decayIntervalMs: 1000 });
     let reads = 0;
     const runtimeFace = {
-      get: (name: string): unknown => (name === "timer" ? timer.service : undefined),
+      get: (name: string): unknown => (name === "std:timer" ? timer.service : undefined),
       deps: {
         config: (): SentinelSettings => {
           reads += 1;
@@ -2872,7 +2872,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
     const timer = timerRigOf();
     const settings = settingsOf({ decayIntervalMs: 1000 });
     const rig = rigOf({
-      services: { timer: timer.service, [SETTINGS_READER]: { read: () => settings } },
+      services: { "std:timer": timer.service, [SETTINGS_READER]: { read: () => settings } },
     });
     vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
@@ -2892,7 +2892,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
     const timer = timerRigOf();
     const settings = settingsOf({ decayIntervalMs: 1000 });
     const rig = rigOf({
-      services: { timer: timer.service, [SETTINGS_READER]: { read: () => settings } },
+      services: { "std:timer": timer.service, [SETTINGS_READER]: { read: () => settings } },
     });
     vi.spyOn(LessonStore.prototype, "runDecay").mockImplementation(async () => {
       await sleep(20);
@@ -2914,7 +2914,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("timer 注册抛错只告警，不再排下一轮", async () => {
     const timer = timerRigOf({ throws: true });
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
       undeterminable: 0,
@@ -2929,7 +2929,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("timer 不回撤除器时提示不再重排", async () => {
     const timer = timerRigOf({ dispose: false });
-    const rig = rigOf({ services: { timer: timer.service } });
+    const rig = rigOf({ services: { "std:timer": timer.service } });
     const spy = vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
       undeterminable: 0,
@@ -2964,7 +2964,7 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 describe("lib/lessons/wire 的服务方法探针", () => {
   it("服务对象存在但方法不是函数时不接线", () => {
     const rig = rigOf({
-      services: { systemPrompt: {}, commands: {}, llm: { stream: 7 }, timer: {} },
+      services: { systemPrompt: {}, commands: {}, llm: { stream: 7 }, "std:timer": {} },
     });
     wireLessons(rig.host, depsOf().deps);
     assert.equal(

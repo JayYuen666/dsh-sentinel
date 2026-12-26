@@ -220,7 +220,7 @@ function dynamicRigOf(
   };
   const ctxBase: Record<string, unknown> = {
     settings: {},
-    timer: { timeout: (): (() => void) => noop },
+    std: { timer: { timeout: (): (() => void) => noop } },
     ...(options.withoutProvide === true ? {} : { provide }),
     get: (name: string): unknown => services.get(name),
     on,

@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-sentinel/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-sentinel/ci.yml?branch=main&style=flat-square&label=ci" /></a>
   <a href="./LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" /></a>
   <a href="https://nodejs.org"><img alt="node ^24.22.3 || >=26.13.1" src="https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" /></a>
-  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="dsh ^0.4.0-alpha.1" src="https://img.shields.io/badge/dsh-%5E0.4.0--alpha.1-658EFF?style=flat-square" /></a>
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="dsh ^0.4.0-alpha.2" src="https://img.shields.io/badge/dsh-%5E0.4.0--alpha.2-658EFF?style=flat-square" /></a>
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="powered by dsh" src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" /></a>
 </p>
 
@@ -63,7 +63,7 @@ dsh plugin --profile web add @jayyuen66/dsh-sentinel
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 前提
 
-**要求 Node.js `^24.22.3 || >=26.13.1`（24.x 线为 24.22.3 及以上，或 26.13.1 及以上），宿主 `dsh` 满足 `^0.4.0-alpha.1`。** 范围由 `engines.dsh` 单独决定；窗口内的预发布也算（`0.4.0` 满足；`0.5.0-alpha.1` 不满足）。被拒的宿主需要 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
+**要求 Node.js `^24.22.3 || >=26.13.1`（24.x 线为 24.22.3 及以上，或 26.13.1 及以上），宿主 `dsh` 满足 `^0.4.0-alpha.2`。** 范围由 `engines.dsh` 单独决定；窗口内的预发布也算（`0.4.0` 满足；`0.5.0-alpha.1` 不满足）。被拒的宿主需要 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
 
 **键名怎么起。** 每个设置键都带一个段前缀——`guardEnabled`、`gateMaxInjectsPerTurn`、`rescueMaxResumes`、`lessonsEnabled`——名字本身就说清了四段里归谁，也让 `enabled` 这种共用词在四段之间不会相撞。`docs/DETAIL.zh.md` 逐个列出键、默认值与上限。
 
@@ -113,7 +113,7 @@ dsh plugin --profile web add @jayyuen66/dsh-sentinel
 
 ## <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> shared 的下限
 
-`@jayyuen66/dsh-plugin-shared` 声明为 `^0.3.8`。这不是装饰：构建脚本用到 `./tool/gates`，客户端用到卡片组件，设置卡还调了 `useInvalidFields.clear({ guard })`。profile 里把 shared 压到更早版本的 override，会让卡片激活不了，控制台留下 `N entries did not activate` 与一行 `does not provide an export named ...`。本版从 `./client` 导入 `remoteServiceKey`，该导出自 shared `0.3.8` 起提供；shared `0.3.8` 已发布，伞根 catalog 现为 `^0.3.8`。
+`@jayyuen66/dsh-plugin-shared` 声明为 `^0.3.9`。这不是装饰：构建脚本用到 `./tool/gates`，客户端用到卡片组件，设置卡还调了 `useInvalidFields.clear({ guard })`。profile 里把 shared 压到更早版本的 override，会让卡片激活不了，控制台留下 `N entries did not activate` 与一行 `does not provide an export named ...`。本版从 `./client` 导入 `remoteServiceKey`，该导出自 shared `0.3.8` 起提供；shared `0.3.9` 已发布，伞根 catalog 现为 `^0.3.9`。
 
 ## <img src="https://api.iconify.design/lucide/lock.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 数据与隐私
 

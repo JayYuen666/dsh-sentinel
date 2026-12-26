@@ -36,7 +36,7 @@ function hostContextOf(provide: (name: string, value?: unknown) => void): Record
 const EXPECTED_RUNTIME_INJECT = [
   "tools",
   "settings",
-  "timer",
+  "std:timer",
   "agents",
   "sessions",
   "sessionProjections",

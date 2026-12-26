@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Two deviations are deliberate. A version heading carries the version number only, never a release date: the date a version actually shipped is the npm registry's record (`npm view @jayyuen66/dsh-sentinel time`), and a date copied into this file goes stale the moment a publish is retried. And sections beyond the six standard ones (`Tests`, `Docs`, `Not changed, deliberately`) may appear where they say something the standard six cannot.
 
+## 0.1.3
+
+### Changed
+
+- **Host support moves to `dsh ^0.4.0-alpha.2`.** `engines.dsh`, host peers and exact `devDependencies` follow the new host line; `@deepseek-ai/cordis` moves to `4.2.2-alpha.4`, `@deepseek-ai/cordis-plugin-timer` to `1.3.2-alpha.4` and `@deepseek-ai/schemastery` to `3.20.2-alpha.4`.
+- **Timer service follows the Cordis `std:timer` key.** The plugin injects `std:timer`, reads `ctx.std.timer.timeout`, wires the lesson decay timer through `get("std:timer")`, and forwards `std` to segment hosts instead of reading `ctx.timer`; tests and the runtime injection list follow the same key.
+- **The shared floor moves to `^0.3.9`.** The manifest catalog range, both READMEs, lockfile and gate baseline digest are updated for `@jayyuen66/dsh-plugin-shared@0.3.9`.
+
 ## 0.1.2
 
 ### Added

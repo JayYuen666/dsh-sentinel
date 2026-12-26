@@ -1458,7 +1458,7 @@ async function decayOnce(runtime: LessonsRuntime): Promise<void> {
 
 /** 衰减定时器：跑完一轮再排下一轮，卸载时先撤定时器再等在跑的那一轮。 */
 export function wireDecayTimer(host: LessonsHost, runtime: LessonsRuntime): void {
-  const timer = timerOf(runtime.get("timer"));
+  const timer = timerOf(runtime.get("std:timer"));
   if (timer === null) {
     return;
   }
@@ -1547,7 +1547,7 @@ export function wireDecayTimer(host: LessonsHost, runtime: LessonsRuntime): void
 
 /**
  * 装配经验库：建库 → 挂服务 → 三条会话事件 → 卸载结束 → 常驻段 → 命令 → 衰减。
- * 任一段缺席（没有 commands / systemPrompt / timer / sessionQuery）都只是一处降级，不让装配失败。
+ * 任一段缺席（没有 commands / systemPrompt / std:timer / sessionQuery）都只是一处降级，不让装配失败。
  * @param host 宿主面（`get` / `on` / `effect` / `provide`，都可缺）
  * @param deps 设置与文案两个实时读取取值
  */

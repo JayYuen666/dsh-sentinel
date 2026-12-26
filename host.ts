@@ -70,14 +70,14 @@ import type { SentinelSettings } from "./lib/settings-schema.ts";
 /** 运行条目依次需要的宿主服务。写成常量是为了让测试与文档引用同一份，不各抄一遍。
  *  - `tools`：守卫挂 pre-dispatch 判定（危险命令在这里被拒）。
  *  - `settings`：读设置条目提供的取值接口（`ctx.get(SETTINGS_READER)`）。
- *  - `timer`：中断恢复与经验的延时/周期任务。
+ *  - `std:timer`：中断恢复与经验的延时/周期任务（Cordis `std` 命名空间）。
  *  - `agents` / `sessions` / `sessionProjections`：回合结束判定、会话状态与投影。
  *  - `commands`：`/lessons-digest` 一类命令。
  *  - `typert`：设置卡与看板的数据面（`markRemote`）。 */
 export const SENTINEL_INJECT_NAMES = [
   "tools",
   "settings",
-  "timer",
+  "std:timer",
   "agents",
   "sessions",
   "sessionProjections",
@@ -154,9 +154,12 @@ interface SentinelHostContext {
    *  不必认识 cordis 交回的 `Fiber`。 */
   readonly inject?: (deps: readonly string[], callback: (child: WiringHost) => unknown) => unknown;
   readonly sessionProjections?: unknown;
-  /** 官方定时器服务（`ctx.timer.timeout`）的读取投影：中断恢复要按延迟重激发。
-   *  `timeout` 是**方法**，判定处必须带着服务本身当 this 调（解绑后 TimerService 内部表读不到）。 */
-  readonly timer?: { readonly timeout?: (callback: () => void, delayMs: number) => unknown };
+  /** 官方定时器服务（`ctx.std.timer.timeout`）的读取投影：中断恢复要按延迟重激发。
+   *  alpha.2 起服务键迁到 `std:timer`；`timeout` 是**方法**，判定处必须带着服务本身当 this 调
+   *  （解绑后 TimerService 内部表读不到）。 */
+  readonly std?: {
+    readonly timer?: { readonly timeout?: (callback: () => void, delayMs: number) => unknown };
+  };
 }
 
 /**
@@ -256,7 +259,7 @@ function gateRuntimeOf(
 function timeoutOf(
   ctx: SentinelHostContext,
 ): ((callback: () => void, delayMs: number) => unknown) | null {
-  const service = ctx.timer;
+  const service = ctx.std?.timer;
   if (service === undefined) {
     return null;
   }
@@ -713,10 +716,10 @@ function segmentHostOf(ctx: SentinelHostContext, bag: DisposerBag): SentinelHost
   // Cordis 的 Context 是 Proxy：tools/settings 等服务属性不在自有可枚举键里，展开 ctx 会丢掉它们。
   const base = hostFaceOf(ctx);
   const read = base.get;
-  const { timer } = ctx;
+  const { std } = ctx;
   return {
     ...base,
-    ...(timer === undefined ? {} : { timer }),
+    ...(std === undefined ? {} : { std }),
     ...(read === undefined
       ? {}
       : {

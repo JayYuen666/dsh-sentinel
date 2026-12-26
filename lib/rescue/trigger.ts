@@ -91,7 +91,7 @@ export interface RescueRuntime {
   readonly log: RescueLog;
   readonly scheduler: ResumeScheduler;
   readonly maxTokens: MaxTokensLedger;
-  // 宿主定时器投影：`(callback, delayMs) => disposer | undefined`（`ctx.timer.timeout`）。
+  // 宿主定时器投影：`(callback, delayMs) => disposer | undefined`（`ctx.std.timer.timeout`）。
   readonly timeout?: (callback: () => void, delayMs: number) => unknown;
   // 会话最近回合事件读取接口（由宿主在 session/event 流上增量维护；读不出来 → `undefined`）。
   readonly eventsOf: (session: unknown) => readonly unknown[] | undefined;
