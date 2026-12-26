@@ -12,6 +12,7 @@ import { MaxTokensLedger } from "../../lib/rescue/max-tokens.ts";
 import { RESCUE_MESSAGES } from "../../lib/rescue/messages.ts";
 import { ResumeScheduler } from "../../lib/rescue/resume-scheduler.ts";
 import type { RescueLog, RescueRuntime } from "../../lib/rescue/trigger.ts";
+import type { LessonSignal } from "../../lib/lessons/signal-report.ts";
 import {
   MAX_SUSPENDED,
   continueMaxTokens,
@@ -23,6 +24,7 @@ import {
 import type { UnfinishedSummary } from "../../lib/rescue/unfinished.ts";
 
 const MESSAGES = RESCUE_MESSAGES.zh;
+const PLUGIN_DISABLED = "plugin-disabled";
 const SESSION_ID = "s-1";
 const TURN = 3;
 const AGENT_ERROR = "agent/error";
@@ -42,11 +44,14 @@ interface CaptureOptions {
   readonly unfinished?: UnfinishedSummary;
   readonly events?: unknown[];
   readonly config?: typeof BUILTIN_BASE;
+  readonly reportLesson?: (signal: LessonSignal) => void;
+  readonly cwdOf?: (session: unknown) => string | undefined;
 }
 
 interface Rig {
   readonly runtime: RescueRuntime;
   readonly lines: string[];
+  readonly signals: LessonSignal[];
   readonly followups: UserMessage[];
   /** 已送出（flush）的待办检查正文，按顺序。 */
   readonly flushed: string[];
@@ -68,6 +73,7 @@ interface Rig {
 /** 事件面替身：`session` 只要 id，`followup` 收注入消息。 */
 function rigOf(options: CaptureOptions = {}): Rig {
   const lines: string[] = [];
+  const signals: LessonSignal[] = [];
   const followups: UserMessage[] = [];
   const timers: (() => void)[] = [];
   const delays: number[] = [];
@@ -142,10 +148,28 @@ function rigOf(options: CaptureOptions = {}): Rig {
         return true;
       },
     },
+    reportLesson:
+      options.reportLesson ??
+      ((signal: LessonSignal): void => {
+        signals.push(signal);
+      }),
+    ...(options.cwdOf === undefined ? {} : { cwdOf: options.cwdOf }),
     retries: new Map<string, number>(),
     suspended: new Map(),
   };
-  return { runtime, lines, followups, flushed, steered, cleared, timers, delays, events, agent };
+  return {
+    runtime,
+    lines,
+    signals,
+    followups,
+    flushed,
+    steered,
+    cleared,
+    timers,
+    delays,
+    events,
+    agent,
+  };
 }
 
 function textOf(message: UserMessage): string {
@@ -383,8 +407,8 @@ describe("scheduleInjection：复核与定时器失败都结算", () => {
 });
 
 describe("agent/error：可恢复才排一次重激发", () => {
-  it("瞬时失败排上续跑注入", () => {
-    const rig = rigOf();
+  it("瞬时失败排上续跑注入并上报经验信号", () => {
+    const rig = rigOf({ cwdOf: () => "/work/demo" });
     const { listeners } = bindingOf(rig);
     fire(listeners, AGENT_ERROR, {
       agent: rig.agent,
@@ -394,6 +418,58 @@ describe("agent/error：可恢复才排一次重激发", () => {
     assert.equal(rig.timers.length, 1);
     assert.equal(rig.delays[0], BUILTIN_BASE.rescueResumeDelayMs);
     assert.ok(rig.lines.some((line) => line.includes("rescue injection scheduled")));
+    assert.deepEqual(rig.signals, [
+      {
+        category: "transient-failure",
+        cwd: "/work/demo",
+        sessionId: SESSION_ID,
+        signature: "connection: ECONNRESET",
+        detail: "connection: ECONNRESET (ECONNRESET): socket hang up",
+      },
+    ]);
+  });
+
+  it("只有错误码或只有消息的失败照常拼出证据", () => {
+    const codeOnly = rigOf();
+    const codeBinding = bindingOf(codeOnly);
+    fire(codeBinding.listeners, AGENT_ERROR, {
+      agent: codeOnly.agent,
+      turn: TURN,
+      error: { failure: { code: "SERVER" } },
+    });
+    const [codeSignal] = codeOnly.signals;
+    assert.ok(codeSignal !== undefined);
+    assert.equal(codeSignal.signature, "transient-code: SERVER");
+    assert.equal(codeSignal.detail, "transient-code: SERVER (SERVER)");
+    const textOnly = rigOf();
+    const textBinding = bindingOf(textOnly);
+    fire(textBinding.listeners, AGENT_ERROR, {
+      agent: textOnly.agent,
+      turn: TURN,
+      error: { failure: { message: RATE_LIMIT_MESSAGE } },
+    });
+    const [textSignal] = textOnly.signals;
+    assert.ok(textSignal !== undefined);
+    assert.equal(textSignal.signature, "rate-limit-text");
+    assert.equal(textSignal.detail, `rate-limit-text: ${RATE_LIMIT_MESSAGE}`);
+  });
+
+  it("经验上报回调抛错只落日志，不挡住续跑", () => {
+    const rig = rigOf({
+      reportLesson: () => {
+        throw new Error("bus boom");
+      },
+    });
+    const { listeners } = bindingOf(rig);
+    fire(listeners, AGENT_ERROR, {
+      agent: rig.agent,
+      turn: TURN,
+      error: { failure: { code: "ECONNRESET", message: SOCKET_HANG_UP } },
+    });
+    assert.equal(rig.timers.length, 1);
+    assert.ok(
+      rig.lines.some((line) => line.includes("rescue lesson report failed: Error: bus boom")),
+    );
   });
 
   it("到点复核通过才真的发出去", () => {
@@ -449,6 +525,18 @@ describe("agent/error：可恢复才排一次重激发", () => {
     assert.equal(rig.timers.length, 0);
     assert.deepEqual(rig.lines, []);
   });
+
+  it("中断恢复段关闭时失败不排续跑并记跳过日志", () => {
+    const rig = rigOf({ config: { ...BUILTIN_BASE, rescueEnabled: false } });
+    const { listeners } = bindingOf(rig);
+    fire(listeners, AGENT_ERROR, {
+      agent: rig.agent,
+      turn: TURN,
+      error: { failure: { code: "ECONNRESET", message: SOCKET_HANG_UP } },
+    });
+    assert.equal(rig.timers.length, 0);
+    assert.ok(rig.lines.some((line) => line.includes(PLUGIN_DISABLED)));
+  });
 });
 
 describe("session/event 与 continueMaxTokens：记录与消费分开", () => {
@@ -459,6 +547,12 @@ describe("session/event 与 continueMaxTokens：记录与消费分开", () => {
     assert.equal(continueMaxTokens(rig.runtime, SESSION_ID, rig.agent), true);
     assert.equal(rig.timers.length, 1);
     assert.equal(rig.delays[0], BUILTIN_BASE.rescueContinueDelayMs);
+    assert.equal(rig.signals.length, 1);
+    const [signal] = rig.signals;
+    assert.ok(signal !== undefined);
+    assert.equal(signal.category, "max-tokens");
+    assert.equal(signal.signature, "max-tokens");
+    assert.equal(signal.detail, `turn ${String(TURN)} ended at max-tokens`);
   });
 
   it("同一笔截断只排一次", () => {
@@ -480,6 +574,15 @@ describe("session/event 与 continueMaxTokens：记录与消费分开", () => {
     const rig = rigOf();
     assert.equal(continueMaxTokens(rig.runtime, SESSION_ID, rig.agent, TURN + 1), true);
     assert.equal(rig.timers.length, 1);
+  });
+
+  it("中断恢复段关闭时截断续写不排期并清掉记录", () => {
+    const rig = rigOf({ config: { ...BUILTIN_BASE, rescueEnabled: false } });
+    rig.runtime.maxTokens.note(SESSION_ID, TURN);
+    assert.equal(continueMaxTokens(rig.runtime, SESSION_ID, rig.agent), false);
+    assert.equal(rig.timers.length, 0);
+    assert.equal(rig.runtime.maxTokens.take(SESSION_ID), undefined);
+    assert.ok(rig.lines.some((line) => line.includes(PLUGIN_DISABLED)));
   });
 
   it("别的结束原因不记录", () => {
@@ -512,6 +615,45 @@ describe("agent/status：只在 idle 上核对清单", () => {
     assert.equal(recorded.includes("甲"), true);
     assert.equal(recorded.includes("乙"), true);
     assert.ok(rig.lines.some((line) => line.includes("rescue todo list still has 2")));
+    assert.deepEqual(rig.signals, [
+      {
+        category: "unfinished-turn",
+        cwd: undefined,
+        sessionId: SESSION_ID,
+        signature: "unfinished-turn",
+        detail: `turn ${String(TURN)} ended with 2 open item(s)`,
+      },
+    ]);
+  });
+
+  it("中断恢复段关闭时待办核对直接清掉待发检查", () => {
+    const rig = rigOf({
+      config: { ...BUILTIN_BASE, rescueEnabled: false },
+      events: [endedTurnOf(COMPLETED_REASON)],
+      unfinished: { source: "timeline", count: 1, items: ["甲"] },
+    });
+    const { listeners } = bindingOf(rig);
+    fire(listeners, AGENT_STATUS, { agent: rig.agent, status: "idle" });
+    assert.equal(rig.timers.length, 0);
+    assert.deepEqual(rig.cleared, [SESSION_ID]);
+  });
+
+  it("待办清单注入到点前被关掉时撤掉队列里的待发检查", () => {
+    const config = { ...BUILTIN_BASE };
+    const rig = rigOf({
+      config,
+      events: [endedTurnOf(COMPLETED_REASON)],
+      unfinished: { source: "timeline", count: 1, items: ["甲"] },
+    });
+    const { listeners } = bindingOf(rig);
+    fire(listeners, AGENT_STATUS, { agent: rig.agent, status: "idle" });
+    assert.equal(rig.timers.length, 1);
+    config.rescueEnabled = false;
+    const [timer] = rig.timers;
+    assert.ok(timer !== undefined);
+    timer();
+    assert.ok(rig.cleared.includes(SESSION_ID));
+    assert.ok(rig.lines.some((line) => line.includes(PLUGIN_DISABLED)));
   });
 
   it("rescueResumeOnOpenTodos 关闭时只发检查、不排未完成注入", () => {
@@ -1195,6 +1337,46 @@ describe("idle 入口的其余形态", () => {
     assert.deepEqual(rig.cleared, []);
   });
 
+  it("子代理会话（delegationDepth 或 origin）三条入口都不注入", () => {
+    const rig = rigOf({
+      config: { ...BUILTIN_BASE, rescueUnfinishedSteerMode: true },
+      events: [endedTurnOf(COMPLETED_REASON)],
+      unfinished: { source: "timeline", count: 1, items: ["甲"] },
+    });
+    const { listeners } = bindingOf(rig);
+    const depthChild = {
+      ...rig.agent,
+      session: { id: SESSION_ID, header: { delegationDepth: 1 } },
+    };
+    const originChild = {
+      ...rig.agent,
+      session: { id: SESSION_ID, header: { origin: "subagent" } },
+    };
+    fire(listeners, AGENT_STATUS, { agent: depthChild, status: "idle" });
+    fire(listeners, AGENT_TURN_STOPPING, { agent: depthChild, turn: TURN });
+    fire(listeners, AGENT_ERROR, { agent: depthChild, turn: TURN, error: "boom" });
+    fire(listeners, AGENT_STATUS, { agent: originChild, status: "idle" });
+    assert.equal(rig.timers.length, 0);
+    assert.equal(rig.followups.length, 0);
+    assert.equal(rig.steered.length, 0);
+    assert.deepEqual(rig.flushed, []);
+    assert.deepEqual(rig.lines, []);
+  });
+
+  it("根会话带 header 仍按正常流程核对清单", () => {
+    const rig = rigOf({
+      events: [endedTurnOf(COMPLETED_REASON)],
+      unfinished: { source: "timeline", count: 1, items: ["甲"] },
+    });
+    const rootAgent = {
+      ...rig.agent,
+      session: { id: SESSION_ID, header: { delegationDepth: 0, origin: "side" } },
+    };
+    const { listeners } = bindingOf(rig);
+    fire(listeners, AGENT_STATUS, { agent: rootAgent, status: "idle" });
+    assert.equal(rig.timers.length, 1);
+  });
+
   it("待办清单没有条目标题时按不透明文案处理", () => {
     const rig = rigOf({
       events: [endedTurnOf(COMPLETED_REASON)],
@@ -1281,6 +1463,44 @@ describe("agent/request-finish：请求级阶梯接在监听接口上", () => {
     ]);
     assert.equal(action, undefined);
     assert.ok(rig.lines.some((line) => line.includes("no timer service")));
+  });
+
+  it("插件卸载时中止等待中的请求级阶梯", async () => {
+    const rig = rigOf();
+    const listeners = new Map<string, (...args: never[]) => unknown>();
+    let release: (() => void) | undefined;
+    const host = {
+      on: (event: string, listener: (...args: never[]) => unknown): (() => void) => {
+        listeners.set(event, listener);
+        return (): void => {
+          listeners.delete(event);
+        };
+      },
+      effect: (factory: () => () => void): void => {
+        release = factory();
+      },
+    };
+    wireRescue(host, rig.runtime);
+    const listener = listeners.get(REQUEST_FINISH);
+    assert.ok(listener !== undefined);
+    const pending: unknown = Reflect.apply(listener, undefined, [
+      {
+        agent: { session: { id: SESSION_ID } },
+        config: { provider: "deepseek" },
+        reason: {
+          kind: "error",
+          failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        },
+      },
+      async (): Promise<unknown> => undefined,
+    ]);
+    await sleep(0);
+    assert.equal(rig.timers.length, 1);
+    assert.ok(release !== undefined);
+    release();
+    assert.equal(await pending, undefined);
+    assert.equal(rig.runtime.retries.get(SESSION_ID), 0);
+    assert.ok(rig.lines.some((line) => line.includes("plugin disposed")));
   });
 
   it("监听器同步抛错时记一条失败并让事件派发继续", () => {

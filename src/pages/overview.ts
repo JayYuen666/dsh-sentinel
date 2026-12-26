@@ -17,7 +17,7 @@ import type {
   SessionAutoResumeItem,
   SessionAutoResumeView,
 } from "@deepseek-ai/dsh-session-auto-resume/types";
-import type { SentinelStateView } from "../../lib/remote/schema.ts";
+import type { SentinelStateView, SentinelStatsView } from "../../lib/remote/schema.ts";
 import type { SentinelReader } from "../remote.ts";
 import type { Translate, UiMessages } from "../ui-messages.ts";
 
@@ -83,6 +83,28 @@ function readingsOf(state: SentinelStateView, t: Translate): ReactNode {
       value: String(state.results.failed),
     }),
   );
+}
+
+/** 最近一次手动门禁的一句话：未跑过、运行中或落定的通过/未通过，失败时带首个未过的命令。 */
+function manualGateTextOf(last: SentinelStateView["gate"]["lastManual"], t: Translate): string {
+  if (last === null) {
+    return t("manualGateLine", { state: t("manualGateNone") });
+  }
+  let state = t("manualGateFailed");
+  if (last.state === "running") {
+    state = t("manualGateRunning");
+  } else if (last.state === "passed") {
+    state = t("manualGatePassed");
+  } else if (last.problem === "not-run") {
+    state = t("manualGateNotRun");
+  }
+  return last.command === undefined
+    ? t("manualGateLine", { state })
+    : t("manualGateWithCommand", { state, command: last.command });
+}
+
+function manualGateItemsOf(state: SentinelStateView, t: Translate): readonly string[] {
+  return [manualGateTextOf(state.gate.lastManual, t)];
 }
 
 /** 读数区的一整块：还没有回执时画一句「读取中」。 */
@@ -169,6 +191,63 @@ async function readState(
       onError(message);
     }
   }
+}
+
+type LessonStock = SentinelStatsView["lessons"];
+
+/** 读一次经验库的持久化规则库存；与进程内读数分开落定，库存失败不遮住四段计数。 */
+async function readStock(
+  reader: SentinelReader | undefined,
+  state: { live: boolean },
+  setStock: (next: LessonStock) => void,
+  onError: (message: string) => void,
+  t: Translate,
+): Promise<void> {
+  if (reader === undefined) {
+    return;
+  }
+  try {
+    const next = await reader.stats();
+    if (!state.live) {
+      return;
+    }
+    if (next === undefined) {
+      onError(t("stockUnavailable"));
+      return;
+    }
+    setStock(next.lessons);
+  } catch (error: unknown) {
+    // gates-allow: [silent-catch] 库存读取失败已转成页面提示，返回值本身不需要异常出口。
+    if (state.live) {
+      onError(t("stockFailed", { message: errorText(error) }));
+    }
+  }
+}
+
+/** 规则库存区：持久化状态分布与经验流水条数，读取中与失败各自成句。 */
+function stockBlock(
+  stock: LessonStock | undefined,
+  stockError: string | null,
+  t: Translate,
+  mounted: boolean,
+): ReactNode {
+  if (stock !== undefined) {
+    const countOf = (status: string): string => String(stock.rules[status] ?? 0);
+    return createElement(
+      KpiGrid,
+      null,
+      createElement(KpiTile, { label: t("stockArmed"), value: countOf("armed") }),
+      createElement(KpiTile, { label: t("stockCandidate"), value: countOf("candidate") }),
+      createElement(KpiTile, { label: t("stockDemoted"), value: countOf("demoted") }),
+      createElement(KpiTile, { label: t("stockRejected"), value: countOf("rejected") }),
+      createElement(KpiTile, { label: t("stockArchived"), value: countOf("archived") }),
+      createElement(KpiTile, { label: t("stockLessons"), value: String(stock.count) }),
+    );
+  }
+  if (stockError !== null) {
+    return createElement("p", { className: "dsu-muted", role: "alert" }, stockError);
+  }
+  return createElement(EmptyState, null, mounted ? t("loadingLabel") : t("statsUnavailable"));
 }
 
 /** 两条失败通道（裁决被拒、视图流断了）合成一行提示；都没有就不画。 */
@@ -302,16 +381,23 @@ export function OverviewPage(props: {
   const { t, reader } = props;
   const [state, setState] = useState<SentinelStateView | undefined>(undefined);
   const [readError, setReadError] = useState<string | null>(null);
+  const [stock, setStock] = useState<LessonStock | undefined>(undefined);
+  const [stockError, setStockError] = useState<string | null>(null);
   useEffect(() => {
     const latch: { live: boolean } = { live: true };
     setState(undefined);
     setReadError(null);
+    setStock(undefined);
+    setStockError(null);
     void readState(reader, latch, setState, setReadError, t("statsUnavailable"));
+    void readStock(reader, latch, setStock, setStockError, t);
     return () => {
       latch.live = false;
     };
   }, [reader, t]);
   const yielded = state?.yielded ?? [];
+  const gateBar =
+    state === undefined ? null : createElement(StatusBar, { items: manualGateItemsOf(state, t) });
   return createElement(
     "div",
     null,
@@ -319,6 +405,12 @@ export function OverviewPage(props: {
       Section,
       { title: t("overviewTitle"), hint: t("overviewHint") },
       readingsBlock(state, t, reader !== undefined),
+      gateBar,
+    ),
+    createElement(
+      Section,
+      { title: t("stockTitle"), hint: t("stockHint") },
+      stockBlock(stock, stockError, t, reader !== undefined),
     ),
     createElement(
       Section,

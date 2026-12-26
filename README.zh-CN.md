@@ -97,11 +97,11 @@ dsh plugin --profile web add @jayyuen66/dsh-sentinel
 
 | 分区 | 里面是什么 |
 |---|---|
-| 总览 | 各段计数、最终工具结果数、让出的段清单，以及官方恢复队列。四段开关在各自的段分区里 |
+| 总览 | 各段进程内计数、持久化规则库存、最终工具结果数、最近一次手动门禁结果、让出的段清单，以及官方恢复队列。四段开关在各自的段分区里 |
 | 守卫 | 拦截开关、判定耗时统计开关、额外密钥与凭据模式 |
 | 门禁 | 门禁开关、每回合注入配额、单批共享预算、额外 pnpm 脚本、安全审计开关，以及两个部署值 |
 | 中断恢复 | 回合内续跑的延迟与上限、续写的延迟与上限、未完成 todo 策略 |
-| 经验 | 升级与降级阈值、衰减窗口、注入正文的字符上限，以及规则表与它的详情面板 |
+| 经验 | 升级与降级阈值、衰减窗口、注入正文的字符上限，以及规则表、逐行人工操作（确认、驳回、降级、归档、恢复、编辑、删除）、定时重读与手动刷新、证据面板 |
 
 另有一张 `plugins.bundle.config` 下的详情卡，键是包名。它的卡片视图只画一行副标题，页面视图渲染总览页；它从不提交。
 
@@ -109,7 +109,7 @@ dsh plugin --profile web add @jayyuen66/dsh-sentinel
 
 ## <img src="https://api.iconify.design/lucide/radio.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 数据命名空间
 
-一个命名空间 `sentinel` 下十二个方法：`state`、`stats`、`run`、`cancel`、`toggle`、`resume`、`reask`、`rules`、`lessonAction`、`lessonDetail`、`restore`、`restoreDecide`。`restore` 是流：转发官方的自动续跑视图，收一个 `signal` 用来停。`reask` 停下正在跑的回合把同一句话重问一遍，按调用方给的 `requestId` 去重。所有拒绝都以数据回来——`{ok: false, code, status}`——不抛异常，卡片不必包一层 catch 才画得出原因。`state` 与 `stats` 带 `results`：宿主通过 `tools/result` 交回的最终结果总数、成功数与失败数。`isError: true` 的结果计入失败；预执行阶段被拒绝的调用以错误结果交回，也计入失败。这组计数只保存在当前进程内，重载后从零开始；计数不区分失败来自哪一段或哪一来源。
+一个命名空间 `sentinel` 下十二个方法：`state`、`stats`、`run`、`cancel`、`toggle`、`resume`、`reask`、`rules`、`lessonAction`、`lessonDetail`、`restore`、`restoreDecide`。`restore` 是流：转发官方的自动续跑视图，收一个 `signal` 用来停。`reask` 停下正在跑的回合把同一句话重问一遍，按调用方给的 `requestId` 去重。所有拒绝都以数据回来——`{ok: false, code, status}`——不抛异常，卡片不必包一层 catch 才画得出原因。`state` 与 `stats` 带 `results`：宿主通过 `tools/result` 交回的最终结果总数、成功数与失败数。`isError: true` 的结果计入失败；预执行阶段被拒绝的调用以错误结果交回，也计入失败。这组计数只保存在当前进程内，重载后从零开始；计数不区分失败来自哪一段或哪一来源。`run` 为指定会话起一轮手动门禁：起飞前清空该会话的修复链配额，运行中、通过或未通过的结果记在 `state.gate.lastManual`。`stats.lessons` 从经验库读取持久化规则状态分布与经验流水条数，重启后保留；`state` 的四段计数只属于当前进程。门禁批次失败与中断恢复的瞬时失败、截断续写、未完成待办都会作为经验信号交给经验总线。
 
 ## <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> shared 的下限
 
@@ -122,7 +122,7 @@ dsh plugin --profile web add @jayyuen66/dsh-sentinel
 ## <img src="https://api.iconify.design/lucide/triangle-alert.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 已知边界
 
 - **重启不是续跑。** 本包只在一个进程内续跑回合。进程已经死了，需要官方的自动续跑 bundle；没有它，中断恢复页会写明这一点，别的不发生。
-- **门禁会同回合续跑。** 失败后由 `agent.steer` 在同一回合续跑并重试批次，`gateMaxInjectsPerTurn` 按回合限制重试次数，配额键为 `gate:<sid>:<turn>`，同一修复链通过或人工入口通过后清零；`gateBudgetMs` 是单个批次的预算，同回合每次重试各取新的一份。
+- **门禁会同回合续跑。** 失败后由 `agent.steer` 在同一回合续跑并重试批次，`gateMaxInjectsPerTurn` 按回合限制重试次数，配额键为 `gate:<sid>:<turn>`，同一修复链通过后清零；手动运行起飞前清空该会话配额，最近一次结果保留在 `state.gate.lastManual`。`gateBudgetMs` 是单个批次的预算，同回合每次重试各取新的一份。
 - **守卫看的是命令文本，不是意图。** 一个躲在运行期自己拼参数的程序背后的破坏性动作，它够不着。它抬高的是事故的成本，不是让事故不可能发生。
 
 ## <img src="https://api.iconify.design/lucide/circle-help.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 常见问题
@@ -131,9 +131,11 @@ dsh plugin --profile web add @jayyuen66/dsh-sentinel
 
 **为什么设置卡上有个值是只读的？** 那是五个部署值之一。改设置行的 `config:` 块后热重载生效；越界值会告警并回落内置默认。
 
-**为什么我的规则没被注入？** 规则只在人确认之后才注入。去看规则表；还在等确认的候选不算 armed。
+**为什么我的规则没被注入？** 规则只在人确认之后才注入。去看规则表；还在等确认的候选不算 armed，可在该行点「确认」生效。总览里的「上次注入生效规则」是上一次注入时的进程读数，重启归零；「规则库存」从经验库读取，显示各状态的持久化条数。
 
-**为什么总览页说某一段让出了？** 装配时读到了另一个同能力插件发布的同名服务。这一段整段不接线并写明让给了谁，`state.yielded` 实时反映；恢复该段需要重新装配（重启或重载条目）。
+**经验页为什么只显示一条候选？** 守卫拦截、门禁失败与中断恢复上报先沉淀为经验证据；达到阈值后生成候选规则，候选规则需要在经验页人工确认后才会进入 armed 注入。
+
+**为什么总览页说某一段让出了？** 宿主当前存在另一个同能力插件发布的同名服务。这一段整段不接线并写明让给了谁，`state.yielded` 实时反映。该服务撤下后本段自动接回，服务重新出现时再次让出，无需重启或重载条目。
 
 ## <img src="https://api.iconify.design/lucide/wrench.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 开发
 

@@ -62,6 +62,13 @@ describe("declaredTargets", () => {
     assert.deepEqual(targets, ["a.ts", "b.ts", "c.ts"]);
   });
 
+  it("mcp move_file / copy_file 的 source 与 destination 都进目标清单", () => {
+    assert.deepEqual(declaredTargets({ source: "/w/a.ts", destination: "/w/b.ts" }), [
+      "/w/a.ts",
+      "/w/b.ts",
+    ]);
+  });
+
   it("目标数组键写成标量时仍算一个目标", () => {
     assert.deepEqual(declaredTargets({ paths: "a.ts" }), ["a.ts"]);
   });

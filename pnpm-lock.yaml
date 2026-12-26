@@ -69,6 +69,7 @@ catalogs:
 
 overrides:
   '@deepseek-ai/cordis': 4.2.2-alpha.3
+  '@deepseek-ai/cordis-plugin-timer': 1.3.2-alpha.3
   '@deepseek-ai/dsh': 0.4.0-alpha.1
   '@deepseek-ai/dsh-agent': 0.4.0-alpha.1
   '@deepseek-ai/dsh-agent-loop': 0.4.0-alpha.1
@@ -110,6 +111,7 @@ overrides:
   '@deepseek-ai/dsh-session-store': 0.4.0-alpha.1
   '@deepseek-ai/dsh-settings': 0.4.0-alpha.1
   '@deepseek-ai/dsh-shell': 0.4.0-alpha.1
+  '@deepseek-ai/dsh-skill': 0.4.0-alpha.1
   '@deepseek-ai/dsh-storage': 0.4.0-alpha.1
   '@deepseek-ai/dsh-storage-domain': 0.4.0-alpha.1
   '@deepseek-ai/dsh-subprocess': 0.4.0-alpha.1
@@ -152,6 +154,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 4.2.2-alpha.3
         version: 4.2.2-alpha.3(@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.3)
+      '@deepseek-ai/cordis-plugin-timer':
+        specifier: 1.3.2-alpha.3
+        version: 1.3.2-alpha.3(@deepseek-ai/cordis@4.2.2-alpha.3)
       '@deepseek-ai/dsh-agent':
         specifier: 0.4.0-alpha.1
         version: 0.4.0-alpha.1(819f84137ece71d5b8a87812df61a351)
@@ -272,6 +277,9 @@ importers:
       '@deepseek-ai/dsh-shell':
         specifier: 0.4.0-alpha.1
         version: 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-sandbox@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))(@deepseek-ai/dsh-session@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))))(@deepseek-ai/dsh-subprocess@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-http-proxy@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))
+      '@deepseek-ai/dsh-skill':
+        specifier: 0.4.0-alpha.1
+        version: 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))(@deepseek-ai/dsh-scope@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))
       '@deepseek-ai/dsh-storage':
         specifier: 0.4.0-alpha.1
         version: 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)
@@ -424,6 +432,11 @@ packages:
     peerDependenciesMeta:
       node-addon-require-builtin:
         optional: true
+
+  '@deepseek-ai/cordis-plugin-timer@1.3.2-alpha.3':
+    resolution: {integrity: sha512-q7jpAmKCYIHTMZmGHz3W3kQvZ6h9m1bT1gAJE9UmdJIegl62/RJsfTV8PQKXcToaZ1lErLpfeV1UqN8H7lv5mg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': 4.2.2-alpha.3
 
   '@deepseek-ai/cordis@4.2.2-alpha.3':
     resolution: {integrity: sha512-sSjAVubo2gqPDszt521WYtiahBV1WZ9gbm3uxukouxOjCKaJBnlOAwF0x/Q5q7tgSXjvRhKF6RWQhPJUyLMDag==}
@@ -761,6 +774,14 @@ packages:
       '@deepseek-ai/cordis': 4.2.2-alpha.3
       '@deepseek-ai/dsh-sandbox': 0.4.0-alpha.1
       '@deepseek-ai/dsh-subprocess': 0.4.0-alpha.1
+
+  '@deepseek-ai/dsh-skill@0.4.0-alpha.1':
+    resolution: {integrity: sha512-Mn6KRVRQe6IfKj7En9B/G8eK3QDpCORPehleVOhE0zqxub9i5zNs4i/0LCytkMgpIcyKA/WTBvwEEYdX8tWPPA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': 4.2.2-alpha.3
+      '@deepseek-ai/dsh-error': 0.4.0-alpha.1
+      '@deepseek-ai/dsh-llm': 0.4.0-alpha.1
+      '@deepseek-ai/dsh-scope': 0.4.0-alpha.1
 
   '@deepseek-ai/dsh-storage-domain@0.4.0-alpha.1':
     resolution: {integrity: sha512-RnpKwhulefZx1jeReO4rV6z+NAZoj6ACaDk79Sv20enendfSGl1BO4J7Ss5d6SG7wh6u7/wcm+ZmvqOZg9/GAg==}
@@ -2570,6 +2591,11 @@ snapshots:
       '@deepseek-ai/cosmokit': 1.10.2-alpha.3
       '@deepseek-ai/schemastery': 3.20.2-alpha.3
 
+  '@deepseek-ai/cordis-plugin-timer@1.3.2-alpha.3(@deepseek-ai/cordis@4.2.2-alpha.3)':
+    dependencies:
+      '@deepseek-ai/cordis': 4.2.2-alpha.3(@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.3)
+      '@deepseek-ai/cosmokit': 1.10.2-alpha.3
+
   '@deepseek-ai/cordis@4.2.2-alpha.3(@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.3)':
     dependencies:
       '@deepseek-ai/cosmokit': 1.10.2-alpha.3
@@ -2930,6 +2956,15 @@ snapshots:
       '@deepseek-ai/cordis': 4.2.2-alpha.3(@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.3)
       '@deepseek-ai/dsh-sandbox': 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))(@deepseek-ai/dsh-session@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))))
       '@deepseek-ai/dsh-subprocess': 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-http-proxy@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))
+
+  '@deepseek-ai/dsh-skill@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))(@deepseek-ai/dsh-llm@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)))(@deepseek-ai/dsh-scope@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))':
+    dependencies:
+      '@deepseek-ai/cordis': 4.2.2-alpha.3(@deepseek-ai/cordis-plugin-loader@1.2.2-alpha.3)
+      '@deepseek-ai/dsh-error': 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)
+      '@deepseek-ai/dsh-llm': 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-error@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))
+      '@deepseek-ai/dsh-scope': 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)
+      '@deepseek-ai/dsh-util-values': 0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)
+      '@deepseek-ai/schemastery': 3.20.2-alpha.3
 
   '@deepseek-ai/dsh-storage-domain@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3)(@deepseek-ai/dsh-storage@0.4.0-alpha.1(@deepseek-ai/cordis@4.2.2-alpha.3))':
     dependencies:

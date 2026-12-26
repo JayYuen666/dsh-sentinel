@@ -69,6 +69,28 @@ function fetchOf(handler: (url: string) => Response | Promise<Response>): typeof
   };
 }
 
+/** 清掉 registry 环境变量后执行；npm 生命周期会注入 npm_config_registry，不能让它盖住项目 .npmrc。 */
+async function withoutRegistryEnv<Value>(run: () => Promise<Value>): Promise<Value> {
+  const keys = ["npm_config_registry", "NPM_CONFIG_REGISTRY", "PNPM_REGISTRY"] as const;
+  const saved = new Map<string, string | undefined>();
+  for (const key of keys) {
+    saved.set(key, process.env[key]);
+    Reflect.deleteProperty(process.env, key);
+  }
+  try {
+    return await run();
+  } finally {
+    for (const key of keys) {
+      const value = saved.get(key);
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, key);
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+}
+
 /** 假 fetch：挂起直到收到 abort；用来锁定超时与外部取消的出口。 */
 const slowFetch: typeof fetch = (_input, init) => {
   const { promise, reject } = Promise.withResolvers<Response>();
@@ -557,6 +579,34 @@ importers:
         fetch: fetchOf(() => packument(["1.0.0"])),
       });
       assert.deepEqual(zero, { kind: "ok" });
+    });
+
+    it("一次批量核对只解析一次项目 .npmrc", async () => {
+      const project = path.join(dir, "npmrc-once");
+      mkdirSync(project, { recursive: true });
+      const npmrc = path.join(project, ".npmrc");
+      writeFileSync(npmrc, "registry=https://registry.first.test/\n", "utf8");
+      const urls: string[] = [];
+      const status = await withoutRegistryEnv(() =>
+        checkRegistryDependencies(
+          [
+            { name: "a", version: "1.0.0" },
+            { name: "b", version: "1.0.0" },
+          ],
+          {
+            projectRoot: project,
+            concurrency: 1,
+            fetch: fetchOf((url) => {
+              urls.push(url);
+              writeFileSync(npmrc, "registry=https://registry.second.test/\n", "utf8");
+              return packument(["1.0.0"]);
+            }),
+          },
+        ),
+      );
+      assert.deepEqual(status, { kind: "ok" });
+      assert.equal(urls.length, 2);
+      assert.ok(urls.every((url) => url.startsWith("https://registry.first.test/")));
     });
   });
 });

@@ -6,6 +6,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Two deviations are deliberate. A version heading carries the version number only, never a release date: the date a version actually shipped is the npm registry's record (`npm view @jayyuen66/dsh-sentinel time`), and a date copied into this file goes stale the moment a publish is retried. And sections beyond the six standard ones (`Tests`, `Docs`, `Not changed, deliberately`) may appear where they say something the standard six cannot.
 
+## 0.1.2
+
+### Added
+
+- **Lessons page manual rule actions.** Each rule row exposes the actions allowed by its status (arm, reject, demote, archive, revive, edit and two-step delete), submits them through `lessonAction`, shows host refusal codes or transport failures, reloads the stock after success, and refreshes manually or on a timer.
+- **Overview persistent rule stock.** The overview reads `stats.lessons` alongside process counters and renders persisted armed, candidate, demoted, rejected and archived counts plus the lesson record count, so a restart no longer makes stored rules look empty.
+- **Gate and rescue lesson signals.** Gate batch failures, rescue transient failures, max-tokens continues and unfinished turns report lesson signals through the shared reporter, and the lessons page reflects them after the store digest.
+- **Client sections follow `remoteAccess` endpoint admission.** The overview, gate, lessons and plugin detail card register only while their endpoints are allowed; the shared reader and reconnect resume path are gated by `sentinel/state` and `sentinel/resume`. Guard and rescue settings remain available because they only use the settings form.
+- **Rescue injection applies to root sessions only.** Error, idle and turn-stopping rescue paths skip subagent sessions (`delegationDepth > 0` or `origin: "subagent"`).
+- **Manual gate runs report their latest outcome.** `sentinel.run` clears the session’s repair-chain quota before starting a manual batch and records the running, passed or failed result, including the first failed command or not-run problem, under `gate.lastManual`; the overview renders the latest result.
+
+### Changed
+
+- **The retry ladder yields to the official retry handler first.** `agent/request-finish` asks downstream before taking over, uses `isRequestRetryWorthy` only after the official handler declines, and aborts pending waits on plugin unload while distinguishing plugin disposal from turn cancellation.
+- **Host contracts are aligned for tools, messages and skills.** `sentinel_status` and `sentinel_preview` declare `host: "independent"`; ask decisions carry only `reason` and `displayReason`; lesson digest requests use `createUserMessage` with the `sentinel-lessons-digest` purpose; the runtime skill is typed against `SkillRegistration`.
+- **Confirmation and guard share one effective disposition.** Nested shell commands routed through MCP use the same sandbox-aware disposition as the guard; read-only `str_replace_editor view` calls are not sent to the write gate; MCP `move_file` / `copy_file` targets are read from `source` and `destination` for write targets, evidence and turn-end gates.
+- **Danger rules cover Windows casing and launcher forms.** Infrastructure command names and migration binaries compare case-insensitively where the executable name is, migration launcher parsing accepts package-manager, `uv` and Python flag forms, and execution-context scanning filters non-execution words before slicing.
+- **Readings follow real host shapes and runtime behavior.** `fs/observed` reads the session id from `agent.session.id`; unfinished counts read official `TodoItem.content`; a bare `tox.ini` without `[pytest]` no longer triggers `pytest -q`; locale preference cache resets when the setting row disappears or cannot be read; check flush failures are logged instead of silently swallowed; postflight computes inspection requests only for inspect calls and matches commands case-insensitively.
+- **Yielded segments follow host services live.** Each segment decides whether to step aside from the same-named service exposed by another plugin; when the service is removed the segment tears down and re-wires, and when the service returns it yields again. Repeated service changes are reconciled serially, and segment-owned subscriptions, effects, injections and fibers are released before re-wiring.
+- **Guard decisions compute shared facts once per tool call.** A per-call memo passes the same policy facts, effective disposition and command hit through the confirmation, preview and guard paths while keying sandbox-aware disposition by working directory and sandbox coverage.
+- **Lesson digest reads session events incrementally.** Digest scans continue from the last sequence number, cache cursors for a bounded set of sessions, reset on session disposal and locale changes, and re-register the digest command when locale settings update.
+- **Gate dependency preflight resolves registry context once per batch.** An explicit registry setting bypasses `.npmrc`; batch checks share one resolved registry context instead of re-reading it per package.
+
+### Fixed
+
+- **Overview lesson readings no longer masquerade as persistent stock.** The process snapshots are labelled as the last digest's armed and injected counts, while persisted rule stock comes from `stats.lessons`.
+- **Guard dispatch stays wired when host services live on a Cordis prototype.** Segment hosts preserve the services exposed by the host context instead of copying only its own enumerable keys, so the guard hook attaches to the real `tools` service and dangerous calls are refused in a live profile.
+- **`sentinel_status` reports the manual gate outcome under the declared output schema.** The status view and schema both include `gate.lastManual`, so the real host accepts the tool result once a manual gate run has completed.
+- **Malformed glob patterns and read-only editor views no longer fail closed incorrectly.** Invalid generated regexes fall back to literal matching instead of throwing, and `str_replace_editor view` skips the write gate.
+- **MCP multi-target file tools enter gate and evidence collection.** `move_file` / `copy_file` / `delete_file` paths from `source`, `destination` and `path` are collected for turn-end gates and evidence paths.
+- **Windows command casing bypasses are closed** for Terraform, Tofu, Docker, Kubectl, Git and migration binaries.
+- **Command and check edge cases are closed.** `docker compose down -v` is detected regardless of argument order; rescue-disabled paths return before subscribing and log `plugin-disabled`; gate and unfinished checks are flushed by their own kind; manual batches record the first failed or not-run check for display.
+- **Cached host faces stop serving stale answers.** Tool presence is read without a stale cache, zvec index hits are kept in a bounded TTL cache cleared when the cache resets, and locale preference fallback expires after a refresh window.
+
+### Tests
+
+- Added regressions for client endpoint gating and reconnect resume, MCP nested-shell approval, MCP move/copy/delete targets, read-only view handling, malformed globs, migration launcher/casing variants, official todo content, bare `tox.ini`, subagent rescue filtering, locale cache reset, postflight request avoidance and check flush failures, plus prototype-host guard wiring and `sentinel_status` manual gate reporting. Updated retry, host-face and client rig coverage.
+
 ## 0.1.1
 
 ### Added

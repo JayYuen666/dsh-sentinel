@@ -17,6 +17,7 @@ import {
 import { digestCreatedLine } from "../../lib/lessons/digest.ts";
 import type { DigestCreatedRule, DigestResult } from "../../lib/lessons/digest.ts";
 import {
+  foldCwd,
   lessonPaths,
   tunablesOf,
   wireDecayTimer,
@@ -96,18 +97,25 @@ interface HostOptions {
 }
 
 const OBSERVE_BOOM = "observe boom";
+const DISPOSE_BOOM = "dispose boom";
+const ASSISTANT_MESSAGE = "assistant/message";
 
 interface SessionQueryRig {
   readonly service: Record<string, unknown>;
   readonly disposed: { count: number };
+  readonly observeCalls: unknown[][];
+  readonly readCalls: unknown[][];
 }
 
 function sessionQueryRigOf(
   options: { events?: readonly unknown[]; throws?: boolean; raw?: unknown } = {},
 ): SessionQueryRig {
   const disposed = { count: 0 };
+  const observeCalls: unknown[][] = [];
+  const readCalls: unknown[][] = [];
   const service: Record<string, unknown> = {
-    observeSession: (): unknown => {
+    observeSession: (...args: unknown[]): unknown => {
+      observeCalls.push(args);
       if (options.throws === true) {
         return Promise.reject(new Error(OBSERVE_BOOM));
       }
@@ -115,7 +123,12 @@ function sessionQueryRigOf(
         return Promise.resolve(options.raw);
       }
       const observation: Record<string, unknown> = {
-        data: { readEvents: async () => options.events ?? [] },
+        data: {
+          readEvents: async (...readArgs: unknown[]): Promise<unknown> => {
+            readCalls.push(readArgs);
+            return options.events ?? [];
+          },
+        },
         [Symbol.dispose]: (): void => {
           disposed.count += 1;
         },
@@ -123,7 +136,7 @@ function sessionQueryRigOf(
       return Promise.resolve(observation);
     },
   };
-  return { service, disposed };
+  return { service, disposed, observeCalls, readCalls };
 }
 
 function rigOf(options: HostOptions = {}): HostRig {
@@ -819,7 +832,7 @@ function promptRigOf(
         : (): void => {
             disposed.count += 1;
             if (options.disposeThrows === true) {
-              throw new Error("dispose boom");
+              throw new Error(DISPOSE_BOOM);
             }
           };
     },
@@ -1210,6 +1223,19 @@ describe("lib/lessons/wire 的上报面", () => {
   });
 });
 
+describe("foldCwd：按工作目录变更事件折叠", () => {
+  it("跳过非变更事件，变更事件缺目录时保留前一个目录", () => {
+    // type-escape: 事件形状只是折叠输入，替身只提供 type/data 两位。
+    const events = [
+      { type: ASSISTANT_MESSAGE, seq: 1, time: NOW, data: {} },
+      { type: WORKSPACE_CHANGE, seq: 2, time: NOW, data: { cwd: "/a" } },
+      { type: WORKSPACE_CHANGE, seq: 3, time: NOW, data: {} },
+    ] as unknown as Parameters<typeof foldCwd>[1];
+    assert.equal(foldCwd("/start", events), "/a");
+    assert.equal(foldCwd(undefined, events), "/a");
+  });
+});
+
 describe("lib/lessons/wire 的规则注入", () => {
   it("根会话每回合第一步注入武装规则并记下条数", async () => {
     const db = dbRigOf({ cards: [cardOf()] });
@@ -1398,7 +1424,7 @@ describe("lib/lessons/wire 的规则注入", () => {
         data: { readEvents: async () => [] },
         [Symbol.dispose]: (): void => {
           leaked.count += 1;
-          throw new Error("dispose boom");
+          throw new Error(DISPOSE_BOOM);
         },
       },
     });
@@ -1590,6 +1616,112 @@ describe("lib/lessons/wire 的规则注入", () => {
     assert.equal(series.kind, "enter");
     assert.equal(series.startsRequestSeries, true, "新请求序列的标记要原样保留");
   });
+
+  it("摘要扫描续读缓存按上次序号增量读，头部目录变化时整段重读", async () => {
+    const db = dbRigOf({ cards: [cardOf()] });
+    dbCtl.open = () => db.db;
+    const observeCalls: unknown[][] = [];
+    const readCalls: unknown[][] = [];
+    let events: Record<string, unknown>[] = [];
+    const service = {
+      observeSession: (id: unknown, options: unknown): Promise<unknown> => {
+        observeCalls.push([id, options]);
+        return Promise.resolve({
+          data: {
+            readEvents: async (fromSeq?: number): Promise<unknown> => {
+              readCalls.push([fromSeq]);
+              return fromSeq === undefined
+                ? [...events]
+                : events.filter((event) => Number(event["seq"]) >= fromSeq);
+            },
+          },
+          [Symbol.dispose]: (): void => undefined,
+        });
+      },
+    };
+    const rig = rigOf({ services: { sessionQuery: service } });
+    wireLessons(rig.host, depsOf().deps);
+    events = [
+      { type: WORKSPACE_CHANGE, seq: 1, time: NOW, data: { cwd: "/" } },
+      digestMessageEvent(2, "旧摘要"),
+    ];
+    const agent = agentRigOf();
+    const first = await preStepOf(rig, agent.agent);
+    assert.equal(lessonMessagesOf(first).length, 1);
+    events = [...events, { type: WORKSPACE_CHANGE, seq: 3, time: NOW, data: { cwd: "/" } }];
+    const second = await preStepOf(rig, agent.agent, { turn: 2, step: 1 });
+    assert.equal(lessonMessagesOf(second).length, 1);
+    const third = await preStepOf(rig, agentRigOf({ header: { cwd: "/" } }).agent, {
+      turn: 3,
+      step: 1,
+    });
+    assert.equal(lessonMessagesOf(third).length, 1);
+    assert.deepEqual(
+      observeCalls.map((call) => call[1]),
+      [{ projectionMode: "none" }, { projectionMode: "none" }, { projectionMode: "none" }],
+    );
+    assert.deepEqual(readCalls, [[undefined], [3], [undefined]]);
+  });
+
+  it("会话销毁时清掉该会话的摘要扫描缓存", async () => {
+    const db = dbRigOf({ cards: [cardOf()] });
+    dbCtl.open = () => db.db;
+    const readCalls: unknown[][] = [];
+    const service = {
+      observeSession: (): Promise<unknown> =>
+        Promise.resolve({
+          data: {
+            readEvents: async (...args: unknown[]): Promise<unknown> => {
+              readCalls.push(args);
+              return [];
+            },
+          },
+          [Symbol.dispose]: (): void => undefined,
+        }),
+    };
+    const rig = rigOf({ services: { sessionQuery: service } });
+    wireLessons(rig.host, depsOf().deps);
+    const agent = agentRigOf();
+    await preStepOf(rig, agent.agent);
+    await preStepOf(rig, agent.agent, { turn: 2, step: 1 });
+    await emit(rig, "session/disposed", { id: SESSION_ID });
+    await preStepOf(rig, agent.agent, { turn: 3, step: 1 });
+    assert.deepEqual(readCalls, [[], [0], []]);
+  });
+
+  it("摘要扫描表满了淘汰最早会话的缓存", async () => {
+    const db = dbRigOf({ cards: [cardOf()] });
+    dbCtl.open = () => db.db;
+    const readCalls = new Map<string, unknown[][]>();
+    const service = {
+      observeSession: (id: unknown): Promise<unknown> => {
+        const key = String(id);
+        const bucket = readCalls.get(key) ?? [];
+        readCalls.set(key, bucket);
+        return Promise.resolve({
+          data: {
+            readEvents: async (...args: unknown[]): Promise<unknown> => {
+              bucket.push(args);
+              return [];
+            },
+          },
+          [Symbol.dispose]: (): void => undefined,
+        });
+      },
+    };
+    const rig = rigOf({ services: { sessionQuery: service } });
+    wireLessons(rig.host, depsOf().deps);
+    const first = agentRigOf({ id: "s-first" });
+    await preStepOf(rig, first.agent);
+    await preStepOf(rig, first.agent, { turn: 2, step: 1 });
+    assert.deepEqual(readCalls.get("s-first"), [[], [0]]);
+    for (let index = 0; index <= 200; index += 1) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 在场表与扫描表按到达顺序淘汰，必须逐条投递
+      await preStepOf(rig, agentRigOf({ id: `s-${index}` }).agent);
+    }
+    await preStepOf(rig, first.agent, { turn: 3, step: 1 });
+    assert.deepEqual(readCalls.get("s-first")?.at(-1), [], "最早的扫描缓存已被淘汰后重新冷读");
+  });
 });
 
 describe("lib/lessons/wire 的常驻段", () => {
@@ -1695,15 +1827,14 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     assert.equal(command.disposed.count, 1);
   });
 
-  it("register 不回撤除器时不登记效果", () => {
+  it("register 不回撤除器时告警并保留命令", async () => {
     const command = commandRigOf({ dispose: false });
     const rig = rigOf({ services: { commands: command.service } });
     wireLessons(rig.host, depsOf().deps);
+    const dispose = await mountOf(rig, DIGEST_COMMAND_EFFECT);
     assert.equal(command.definitions.length, 1);
-    assert.equal(
-      rig.effects.some((entry) => entry.label === DIGEST_COMMAND_EFFECT),
-      false,
-    );
+    assert.match(loggedText(), /returned no disposer/u);
+    await dispose();
   });
 
   it("commands 缺位时不登记效果", () => {
@@ -1719,6 +1850,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     const command = commandRigOf();
     const rig = rigOf({ services: { commands: command.service } });
     wireLessons(rig.host, depsOf(settingsOf({ lessonsReportEnabled: false })).deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, {});
     assert.equal(reply["kind"], "error");
     assert.equal(reply["text"], LESSON_MESSAGES.zh.digestRejectedDisabled);
@@ -1728,6 +1860,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     const command = commandRigOf();
     const rig = rigOf({ services: { commands: command.service } });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const replies = await Promise.all(
       [{}, 7, { agent: {} }, { agent: { session: {} } }].map((invocation) =>
         commandReplyOf(command, invocation),
@@ -1742,6 +1875,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     const command = commandRigOf();
     const rig = rigOf({ services: { commands: command.service } });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
     assert.equal(reply["text"], LESSON_MESSAGES.zh.digestRejectedNoLlm);
   });
@@ -1757,7 +1891,10 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     const agent = agentRigOf({
       model: { current: () => ({ provider: "ark", model: "m1", reasoningEffort: "high" }) },
     });
-    const events = [{ type: WORKSPACE_CHANGE, seq: 1, time: NOW, data: { cwd: "/work/p" } }];
+    const events = [
+      { type: ASSISTANT_MESSAGE, seq: 1, time: NOW, data: {} },
+      { type: WORKSPACE_CHANGE, seq: 2, time: NOW, data: { cwd: "/work/p" } },
+    ];
     const rig = rigOf({
       services: {
         commands: command.service,
@@ -1766,6 +1903,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       },
     });
     wireLessons(rig.host, depsOf(settingsOf({ digestTimeoutMs: 4321 })).deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, { agent: agent.agent, rawInput: "focus" });
     const [call] = captured;
     assert.ok(call !== undefined, "必须真发一次提炼");
@@ -1805,6 +1943,8 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       });
       wireLessons(rig.host, depsOf().deps);
       // oxlint-disable-next-line eslint/no-await-in-loop -- 共享的 runDigest 桩在每轮改写，并发会互相覆盖
+      await mountOf(rig, DIGEST_COMMAND_EFFECT);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 共享的 runDigest 桩在每轮改写，并发会互相覆盖
       await commandReplyOf(command, { agent: agentRigOf({ model: { current } }).agent });
       assert.deepEqual(captured[0]?.[3], { provider: "p", model: "m" });
     }
@@ -1815,6 +1955,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     digestCtl.run = () => Promise.reject(new Error("boom"));
     const rig = rigOf({ services: { commands: command.service, llm: llmRigOf([]) } });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
     assert.equal(reply["kind"], "error");
     assert.equal(reply["text"], fill(LESSON_MESSAGES.zh.digestFailed, { reason: "boom" }));
@@ -1836,6 +1977,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       },
     });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, {
       agent: agentRigOf({ model: { current: 7 } }).agent,
     });
@@ -1858,6 +2000,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       },
     });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     await commandReplyOf(command, { agent: agentRigOf().agent });
     assert.equal(captured[0]?.[3], undefined);
   });
@@ -1871,6 +2014,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     };
     const rig = rigOf({ services: { commands: command.service, llm: llmRigOf([]) } });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const agent = agentRigOf({
       header: { cwd: "/h" },
       model: { current: () => ({ provider: "p", model: "m" }) },
@@ -1894,6 +2038,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       },
     });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
     assert.equal(reply["kind"], "error");
     assert.equal(
@@ -1912,6 +2057,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     };
     const rig = rigOf({ services: { commands: command.service, llm: llmRigOf([]) } });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
     assert.equal(reply["kind"], "error");
     assert.equal(reply["text"], fill(LESSON_MESSAGES.zh.digestFailed, { reason: "plain" }));
@@ -1945,6 +2091,8 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       const rig = rigOf({ services: { commands: command.service, llm: llmRigOf([]) } });
       wireLessons(rig.host, depsOf().deps);
       // oxlint-disable-next-line eslint/no-await-in-loop -- 共享的 runDigest 桩在每轮改写，并发会互相覆盖
+      await mountOf(rig, DIGEST_COMMAND_EFFECT);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 共享的 runDigest 桩在每轮改写，并发会互相覆盖
       const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
       assert.equal(reply["text"], item.expected);
       assert.equal(reply["text"].includes("{count}"), false, "回执不能漏出未填充占位符");
@@ -1962,6 +2110,7 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     dbCtl.open = () => db.db;
     const rig = rigOf({ services: { commands: command.service, llm } });
     wireLessons(rig.host, depsOf().deps);
+    await mountOf(rig, DIGEST_COMMAND_EFFECT);
     const reply = await commandReplyOf(command, {
       agent: agentRigOf({ model: { current: () => ({ provider: "p", model: "m" }) } }).agent,
     });
@@ -2000,11 +2149,158 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
       const command = commandRigOf();
       const rig = rigOf({ services: { commands: command.service, llm: item.llm } });
       wireLessons(rig.host, depsOf().deps);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 每轮挂不同的 llm 桩，串行才能保证断言对应自身
+      await mountOf(rig, DIGEST_COMMAND_EFFECT);
       const selected = agentRigOf({ model: { current: () => ({ provider: "p", model: "m" }) } });
       // oxlint-disable-next-line eslint/no-await-in-loop -- 每轮挂不同的 llm 桩，串行才能保证断言对应自身
       const reply = await commandReplyOf(command, { agent: selected.agent });
       assert.equal(reply["kind"], "error");
       assert.equal(reply["text"], fill(LESSON_MESSAGES.zh.digestFailed, { reason: item.reason }));
+    }
+  });
+
+  it("会话查询缺席、观察结果不是记录、读事件失败时都拒绝提炼", async () => {
+    const cases: readonly { readonly sessionQuery: unknown; readonly reason: string }[] = [
+      { sessionQuery: null, reason: "sessionQuery service unavailable" },
+      {
+        sessionQuery: sessionQueryRigOf({ raw: 7 }).service,
+        reason: "session observation unavailable",
+      },
+      {
+        sessionQuery: sessionQueryRigOf({
+          raw: {
+            data: {
+              readEvents: async (): Promise<unknown> => {
+                throw new Error("read boom");
+              },
+            },
+            [Symbol.dispose]: (): void => undefined,
+          },
+        }).service,
+        reason: "read boom",
+      },
+    ];
+    for (const item of cases) {
+      const command = commandRigOf();
+      const rig = rigOf({
+        services: {
+          commands: command.service,
+          llm: llmRigOf([]),
+          sessionQuery: item.sessionQuery,
+        },
+      });
+      wireLessons(rig.host, depsOf().deps);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 每轮挂不同的 sessionQuery 替身，串行才能保证断言对应自身
+      await mountOf(rig, DIGEST_COMMAND_EFFECT);
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 上一轮命令挂好后再发下一次预置命令
+      const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
+      assert.equal(reply["kind"], "error");
+      assert.equal(
+        reply["text"],
+        fill(LESSON_MESSAGES.zh.digestFailed, {
+          reason: `unreadable session events: ${item.reason}`,
+        }),
+      );
+    }
+  });
+
+  it("语言失效信号会按新语言重新注册 digest 命令，卸载时撤掉当前注册", async () => {
+    const definitions: Record<string, unknown>[] = [];
+    let disposedCount = 0;
+    const commands = {
+      register: (definition: Record<string, unknown>): (() => void) => {
+        definitions.push(definition);
+        return (): void => {
+          disposedCount += 1;
+        };
+      },
+    };
+    const rig = rigOf({ services: { commands } });
+    let language: "zh" | "en" = "zh";
+    const base = depsOf().deps;
+    wireLessons(rig.host, {
+      ...base,
+      messages: () => (language === "zh" ? LESSON_MESSAGES.zh : LESSON_MESSAGES.en),
+    });
+    const dispose = await mountOf(rig, DIGEST_COMMAND_EFFECT);
+    assert.equal(definitions.length, 1);
+    assert.equal(definitions[0]?.["description"], LESSON_MESSAGES.zh.digestCommandDescription);
+    language = "en";
+    await emit(rig, SETTINGS_UPDATED_EVENT, "other/namespace");
+    assert.equal(definitions.length, 1);
+    await emit(rig, SETTINGS_UPDATED_EVENT, LOCALE_SETTINGS_NAMESPACE);
+    assert.equal(definitions.length, 2);
+    assert.equal(disposedCount, 1);
+    assert.equal(definitions[1]?.["description"], LESSON_MESSAGES.en.digestCommandDescription);
+    await dispose();
+    assert.equal(disposedCount, 2);
+  });
+
+  it("换语言时旧注册撤除抛错只告警，仍注册新命令", async () => {
+    const warnLines: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]): void => {
+      warnLines.push(args.map(String).join(" "));
+    };
+    try {
+      let attempts = 0;
+      const commands = {
+        register: (): (() => void) => {
+          attempts += 1;
+          return (): void => {
+            throw new Error(DISPOSE_BOOM);
+          };
+        },
+      };
+      const rig = rigOf({ services: { commands } });
+      wireLessons(rig.host, depsOf().deps);
+      const dispose = await mountOf(rig, DIGEST_COMMAND_EFFECT);
+      await emit(rig, SETTINGS_UPDATED_EVENT, LOCALE_SETTINGS_NAMESPACE);
+      await dispose();
+      assert.equal(attempts, 2);
+      assert.equal(
+        warnLines.filter((line) => line.includes("lessons-digest command dispose failed")).length,
+        2,
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it("换语言时新注册抛错只告警，不挡住旧注册的撤除", async () => {
+    const warnLines: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]): void => {
+      warnLines.push(args.map(String).join(" "));
+    };
+    try {
+      let attempts = 0;
+      let disposedCount = 0;
+      const commands = {
+        register: (): (() => void) => {
+          attempts += 1;
+          if (attempts > 1) {
+            throw new Error("register boom");
+          }
+          return (): void => {
+            disposedCount += 1;
+          };
+        },
+      };
+      const rig = rigOf({ services: { commands } });
+      wireLessons(rig.host, depsOf().deps);
+      const dispose = await mountOf(rig, DIGEST_COMMAND_EFFECT);
+      await emit(rig, SETTINGS_UPDATED_EVENT, LOCALE_SETTINGS_NAMESPACE);
+      await dispose();
+      assert.equal(attempts, 2);
+      assert.equal(disposedCount, 1);
+      assert.equal(
+        warnLines.filter((line) => line.includes("lessons-digest command registration failed"))
+          .length,
+        1,
+      );
+    } finally {
+      console.warn = originalWarn;
     }
   });
 });
@@ -2066,7 +2362,11 @@ describe("lib/lessons/wire 的其余早退", () => {
   it("取数面里的非事件行被过滤掉", async () => {
     const db = dbRigOf({ cards: [cardOf()] });
     dbCtl.open = () => db.db;
-    const events = [7, { type: WORKSPACE_CHANGE, seq: 1, time: NOW, data: {} }];
+    const events = [
+      7,
+      { type: WORKSPACE_CHANGE, seq: 2, time: NOW, data: {} },
+      { type: ASSISTANT_MESSAGE, seq: 1, time: NOW, data: {} },
+    ];
     const rig = rigOf({ services: { sessionQuery: sessionQueryRigOf({ events }).service } });
     wireLessons(rig.host, depsOf().deps);
     const agent = agentRigOf();

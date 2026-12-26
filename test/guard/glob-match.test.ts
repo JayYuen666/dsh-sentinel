@@ -42,6 +42,13 @@ describe("globRegExp", () => {
     assert.equal(matches("a.b", "axb"), false);
   });
 
+  it("非法字符类不抛错，按整串字面量匹配", () => {
+    assert.doesNotThrow(() => globRegExp("/etc/[z-a]"));
+    assert.equal(matches("[z-a]", "[z-a]"), true);
+    assert.equal(matches("[z-a]", "z"), false);
+    assert.equal(absoluteGlobCouldHit("/etc/[z-a]", ["/etc"]), false);
+  });
+
   it("元字符检测与整串匹配一致", () => {
     assert.equal(GLOB_METACHAR_RE.test("a*"), true);
     assert.equal(GLOB_METACHAR_RE.test("a?"), true);

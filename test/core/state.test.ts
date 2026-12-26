@@ -134,12 +134,32 @@ describe("yieldedSegmentsOf：共存让出", () => {
 });
 
 describe("createSentinelCounters：四段上报", () => {
+  it("手动门禁结果记最近一次，旧快照不被后续写入改写", () => {
+    const counters = createSentinelCounters({ guardOf: () => ({ denied: 0, byRule: {} }) });
+    counters.noteManual({ runId: "r1", state: "running" });
+    const snapshot = counters.state().gate.lastManual;
+    assert.deepEqual(snapshot, { runId: "r1", state: "running" });
+    counters.noteManual({
+      runId: "r1",
+      state: "failed",
+      command: "pnpm test",
+      problem: "code-failure",
+    });
+    assert.deepEqual(snapshot, { runId: "r1", state: "running" });
+    assert.deepEqual(counters.state().gate.lastManual, {
+      runId: "r1",
+      state: "failed",
+      command: "pnpm test",
+      problem: "code-failure",
+    });
+  });
+
   it("门禁跑一次计一次 runs，失败另计 fails", () => {
     const counters = createSentinelCounters({ guardOf: () => ({ denied: 0, byRule: {} }) });
     counters.noteGate(true);
     counters.noteGate(false);
     counters.noteGate(false);
-    assert.deepEqual(counters.state().gate, { runs: 3, fails: 2 });
+    assert.deepEqual(counters.state().gate, { runs: 3, fails: 2, lastManual: null });
   });
 
   it("中断恢复三种注入各记各的键", () => {
@@ -231,7 +251,7 @@ describe("createSentinelRuntime：编排层装配", () => {
     });
     runtime.hooks.gate.noteGate(true);
     runtime.hooks.gate.noteGate(false);
-    assert.deepEqual(runtime.state().gate, { runs: 2, fails: 1 });
+    assert.deepEqual(runtime.state().gate, { runs: 2, fails: 1, lastManual: null });
   });
 
   it("中断恢复挂钩的 clear 只撤清单那一条，门禁条目留下", () => {
@@ -270,6 +290,21 @@ describe("createSentinelRuntime：编排层装配", () => {
     const collector = collectorOf();
     assert.equal(runtime.flushChecks(SESSION_ID, collector.sink), false);
     assert.match(loggedText(), /check flush failed: Error: message boom/u);
+  });
+
+  it("发送 followup 抛错时记录失败日志并回 false", () => {
+    const runtime = createSentinelRuntime({
+      config: () => BUILTIN_BASE,
+      messages: () => CHECK_MESSAGES.zh,
+    });
+    runtime.hooks.gate.compose(SESSION_ID, "g1", "- 门禁");
+    const result = runtime.flushChecks(SESSION_ID, {
+      followup: (): void => {
+        throw new Error("followup boom");
+      },
+    });
+    assert.equal(result, false);
+    assert.match(loggedText(), /check flush failed: Error: followup boom/u);
   });
 
   it("claim 在 ttl 内只放行一次，过期后再次放行", () => {
@@ -361,16 +396,21 @@ describe("createSentinelRuntime：让出段会随着服务消失被收回", () =
 });
 
 describe("createSentinelRuntime：中断恢复挂钩的 flush 与编排层自己的两个入口", () => {
-  it("rescue.flush 与 composeChecks 共用一张队列", () => {
+  it("rescue.flush 只取待办清单那一条，门禁条目留在队列里", () => {
     const runtime = createSentinelRuntime({
       config: () => BUILTIN_BASE,
       messages: () => CHECK_MESSAGES.zh,
     });
-    runtime.composeChecks(SESSION_ID, "gate", "g1", "- 甲");
+    runtime.composeChecks(SESSION_ID, "gate", "g1", "- 门禁");
+    runtime.composeChecks(SESSION_ID, "unfinished", "u1", "- 清单");
     const collector = collectorOf();
     assert.equal(runtime.hooks.rescue.flush(SESSION_ID, collector.sink), true);
     assert.equal(collector.sent.length, 1);
-    assert.equal(collector.sent[0]?.includes("- 甲"), true);
+    const [line] = collector.sent;
+    assert.ok(line !== undefined);
+    assert.equal(line.includes("- 清单"), true);
+    assert.equal(line.includes("- 门禁"), false);
+    assert.equal(runtime.flushChecks(SESSION_ID, collector.sink), true);
   });
 
   it("removeCheck 按 kind + fingerprint 撤一条", () => {

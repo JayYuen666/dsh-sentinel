@@ -36,6 +36,8 @@ const AGENT_STATUS = "agent/status";
 const REQUEST_FINISH = "agent/request-finish";
 const EVENT_SESSION = "session/event";
 const SESSION_DISPOSED = "session/disposed";
+const INTERNAL_SERVICE = "internal/service";
+const QUALITY_GATE = "qualityGate";
 const TOOL_RESULT = "tools/result";
 
 /** 设置接口写入接口的替身：数据面只判「有没有」，不在这份用例里真写。 */
@@ -476,9 +478,29 @@ describe("装配：三段接线的事件面", () => {
   });
 
   it("订阅交回非函数时不收集撤除器", async () => {
-    const { ctx, captured } = rigOf({ onResult: NOTHING });
+    const { ctx, captured } = rigOf({ onResult: 7 });
     await apply(ctx);
     assert.deepEqual(captured.disposed, []);
+  });
+
+  it("宿主服务变更与销毁清理忽略畸形参数", async () => {
+    const { ctx, captured } = rigOf();
+    await apply(ctx);
+    const serviceListeners = captured.events.get(INTERNAL_SERVICE) ?? [];
+    const disposedListeners = captured.events.get(SESSION_DISPOSED) ?? [];
+    assert.equal(serviceListeners.length, 1);
+    assert.ok(disposedListeners.length > 0);
+    for (const listener of serviceListeners) {
+      applyOf(listener, 7);
+      applyOf(listener, "unrelated-service");
+      applyOf(listener, QUALITY_GATE);
+    }
+    for (const listener of disposedListeners) {
+      applyOf(listener, 7);
+      applyOf(listener, "raw-session");
+      applyOf(listener, { id: "record-session" });
+    }
+    await Promise.resolve();
   });
 
   it("on 缺席时三段都不订阅", async () => {
@@ -577,6 +599,28 @@ describe("装配：运行时的读取接口都按现值取", () => {
     assert.deepEqual(invokeOf(gate, "config"), BUILTIN_BASE);
   });
 
+  it("注入子上下文的服务只在原型上时，记录读取与 fs 观察仍完成挂载", async () => {
+    const ledger = { calls: [], results: [], length: 0, dropped: false };
+    const mounted: string[] = [];
+    const fsObserved: string[] = [];
+    const registry = { register: () => ({ stateOf: () => ledger, dispose: NOTHING_CB }) };
+    const child: Record<string, unknown> = {
+      effect: (_factory: () => () => void, label: string): void => {
+        mounted.push(label);
+      },
+      on: (event: string, _listener: (...args: never[]) => unknown): (() => void) => {
+        fsObserved.push(event);
+        return NOTHING_CB;
+      },
+    };
+    Object.setPrototypeOf(child, { sessionProjections: registry, fs: {} });
+    const { ctx } = rigOf({ injectChild: child });
+    await apply(ctx);
+    await flushOf();
+    assert.equal(mounted.includes("sentinel: tool-ledger reader"), true);
+    assert.equal(fsObserved.includes("fs/observed"), true);
+  });
+
   it("门禁记录读取接口接上投影，读回的是可信记录", async () => {
     const ledger = { calls: [], results: [], length: 0, dropped: false };
     const mounted: { label: string; factory: () => () => void }[] = [];
@@ -667,6 +711,15 @@ describe("装配：运行时的读取接口都按现值取", () => {
       applyOf(listener, { id: "s1" }, turnEnd);
     }
     assert.deepEqual(invokeOf(rescue, "eventsOf", { id: "s1" }), [turnStart, turnEnd]);
+    const nextStart = { type: "turn/start", seq: 2, time: 0, data: { turn: 2 } };
+    for (const listener of sessionEventListeners) {
+      applyOf(listener, { id: "s1" }, nextStart);
+    }
+    assert.deepEqual(
+      invokeOf(rescue, "eventsOf", { id: "s1" }),
+      [nextStart],
+      "新回合开始要清掉上一回合的结束事件",
+    );
     for (const listener of sessionEventListeners) {
       applyOf(listener, { id: "s2" }, turnEnd);
     }
@@ -683,6 +736,27 @@ describe("装配：运行时的读取接口都按现值取", () => {
     const state = recordOf(invokeOf(runtimeDepsOf(captured), "state"));
     const rescueCounts = recordOf(fieldOf(state, "rescue"));
     assert.equal(rescueCounts["reasks"], 1);
+  });
+
+  it("中断恢复的 cwdOf 在有 get 与无 get 的宿主里都取会话工作目录", async () => {
+    const withGet = rigOf();
+    await apply(withGet.ctx);
+    const rescueWithGet = segmentOf(withGet.captured, "rescue");
+    assert.equal(invokeOf(rescueWithGet, "cwdOf", { id: "s1", header: { cwd: "/h" } }), "/h");
+    const withoutGet = rigOf({ omit: ["get"] });
+    await apply(withoutGet.ctx);
+    const rescueWithoutGet = segmentOf(withoutGet.captured, "rescue");
+    assert.equal(invokeOf(rescueWithoutGet, "cwdOf", { id: "s2", header: { cwd: "/h2" } }), "/h2");
+  });
+
+  it("门禁运行时的结果上报写入最近一次手动门禁状态", async () => {
+    const { ctx, captured } = rigOf();
+    await apply(ctx);
+    const gate = segmentOf(captured, "gate");
+    invokeOf(gate, "noteManual", { runId: "r1", state: "passed" });
+    const state = recordOf(invokeOf(runtimeDepsOf(captured), "state"));
+    const gateState = recordOf(fieldOf(state, "gate"));
+    assert.deepEqual(gateState["lastManual"], { runId: "r1", state: "passed" });
   });
 
   it("todos 优先从未废弃的 getProjections 读，不碰旧 stateOf", async () => {
@@ -975,7 +1049,7 @@ describe("装配：真按段让出", () => {
     const command = commandServiceOf();
     const services = new Map<string, unknown>([
       ["dangerGuardStats", { hits: {} }],
-      ["qualityGate", { stats: () => ({}) }],
+      [QUALITY_GATE, { stats: () => ({}) }],
       ["sessionRescue", { stats: () => ({}) }],
       ["lessonLoop", { stats: () => ({}) }],
       ["commands", command.service],
@@ -983,10 +1057,16 @@ describe("装配：真按段让出", () => {
     const { ctx, captured } = rigOf({ services });
     await apply(ctx);
     assert.equal(captured.guards.length, 0, "守卫段让出后不挂 tools.guard");
-    const segmentEvents = [...captured.events.keys()].filter(
-      (event) => event !== "settings/document-updated" && event !== TOOL_RESULT,
-    );
-    assert.deepEqual(segmentEvents, [], "四段都不订阅宿主事件；tools/result 是插件级读数");
+    const globalEvents = new Set([
+      "settings/document-updated",
+      TOOL_RESULT,
+      INTERNAL_SERVICE,
+      SESSION_DISPOSED,
+    ]);
+    const segmentEvents = [...captured.events.keys()].filter((event) => !globalEvents.has(event));
+    assert.deepEqual(segmentEvents, [], "四段都不订阅宿主事件；其余是插件级读数与段重判");
+    assert.ok(captured.events.has(INTERNAL_SERVICE), "服务变更监听不随四段让出而撤掉");
+    assert.ok(captured.events.has(SESSION_DISPOSED), "会话销毁清理不随四段让出而撤掉");
     assert.ok(captured.events.has(TOOL_RESULT), "结果读数不随四段让出而撤掉");
     assert.equal(captured.provided.has(LESSON_LOOP_SERVICE), false, "经验段让出后不挂 lessonLoop");
     assert.deepEqual(command.registered, [], "经验段让出后不注册 lessons-digest 命令");
@@ -997,7 +1077,7 @@ describe("装配：真按段让出", () => {
   it("四段全部让出时仍把 tools/result 的最终结果累计进读数", async () => {
     const services = new Map<string, unknown>([
       ["dangerGuardStats", { hits: {} }],
-      ["qualityGate", { stats: () => ({}) }],
+      [QUALITY_GATE, { stats: () => ({}) }],
       ["sessionRescue", { stats: () => ({}) }],
       ["lessonLoop", { stats: () => ({}) }],
     ]);
@@ -1016,7 +1096,7 @@ describe("装配：真按段让出", () => {
 
   it("只有门禁段的同能力服务在场时，只跳过门禁", async () => {
     const { ctx, captured } = rigOf({
-      services: new Map<string, unknown>([["qualityGate", {}]]),
+      services: new Map<string, unknown>([[QUALITY_GATE, {}]]),
     });
     await apply(ctx);
     assert.ok(captured.provided.has(LESSON_LOOP_SERVICE), "经验段照常挂服务");

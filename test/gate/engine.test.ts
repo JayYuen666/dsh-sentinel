@@ -300,6 +300,7 @@ describe("detectGate：其它语言内置探测", () => {
     const roots = [rootOf([PYPROJECT, "tests"], { pytestConfigured: true })];
     assert.deepEqual(textsOf(detectGate(roots)), ["pytest -q"]);
     assert.deepEqual(gateTextsOf([PYPROJECT, "tests"]), []);
+    assert.deepEqual(gateTextsOf([PYPROJECT, "tox.ini"]), [], "裸 tox.ini 不算 pytest 配置");
   });
 
   it("ruby 的 rubocop 与 standardrb 不叠加，rake test 只追加测试", () => {

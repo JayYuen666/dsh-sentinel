@@ -98,19 +98,31 @@ function kubectlScan(words: readonly string[]): KubectlScan {
   return { words: out, dryRun };
 }
 
+/** 命令词之后的第一个位置词：词本身与它在原词表里的下标一起返回。 */
+interface PositionalTerm {
+  readonly word: string;
+  readonly index: number;
+}
+
 /**
  * 跳过全局旗标及其独立取值后的位置词（附着值 `--flag=value` 只占一词）。
  *
  * 约定：`words[0]` 是 docker/kubectl 命令词本身；包装词（`sudo`/`env`）与路径前缀
  * 由调用方先剥离，否则子命令会读成包装词，整族判定静默失效。
+ * 返回下标是为了让调用方能从**真正的子命令位置**切出后续参数：按词值反查
+ * （`words.indexOf("compose")`）会命中旗标取值里的同名串。
  */
-function commandWordsOf(words: readonly string[], valueFlags: ReadonlySet<string>): string[] {
-  const out: string[] = [];
+function commandWordsOf(
+  words: readonly string[],
+  valueFlags: ReadonlySet<string>,
+): PositionalTerm[] {
+  const out: PositionalTerm[] = [];
   let skipValue = false;
   let afterTerminator = false;
-  for (const word of words.slice(1)) {
+  for (const [offset, word] of words.slice(1).entries()) {
+    const index = offset + 1;
     if (afterTerminator) {
-      out.push(word);
+      out.push({ word, index });
     } else if (skipValue) {
       skipValue = false;
     } else if (word === OPTION_TERMINATOR) {
@@ -120,7 +132,7 @@ function commandWordsOf(words: readonly string[], valueFlags: ReadonlySet<string
       const flag = equals === -1 ? word : word.slice(0, equals);
       skipValue = equals === -1 && valueFlags.has(flag);
     } else {
-      out.push(word);
+      out.push({ word, index });
     }
   }
   return out;
@@ -220,12 +232,11 @@ function composeVolumeFlagAfterDown(args: readonly string[]): boolean {
 }
 
 function composeDownVolumes(words: readonly string[]): boolean {
-  const [sub] = commandWordsOf(words, DOCKER_VALUE_FLAGS);
-  if (sub !== "compose") {
+  const [first] = commandWordsOf(words, DOCKER_VALUE_FLAGS);
+  if (first?.word !== "compose") {
     return false;
   }
-  const composeAt = words.indexOf("compose");
-  return composeVolumeFlagAfterDown(words.slice(composeAt + 1));
+  return composeVolumeFlagAfterDown(words.slice(first.index + 1));
 }
 
 export function dockerDanger(words: readonly string[]): BashDenialKey | undefined {
@@ -233,7 +244,8 @@ export function dockerDanger(words: readonly string[]): BashDenialKey | undefine
   if (composeDownVolumes(words)) {
     return "composeDownVolumes";
   }
-  return sub === "prune" || (sub !== undefined && DOCKER_PRUNE_GROUPS.has(sub) && next === "prune")
+  return sub?.word === "prune" ||
+    (sub !== undefined && DOCKER_PRUNE_GROUPS.has(sub.word) && next?.word === "prune")
     ? "dockerPrune"
     : undefined;
 }

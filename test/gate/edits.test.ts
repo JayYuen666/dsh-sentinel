@@ -347,6 +347,26 @@ describe("editsSince", () => {
     assert.deepEqual(scan.files, [path.resolve(REPO, A_TS), path.resolve(REPO, C_TS)]);
   });
 
+  it("mcp 多键目标进入取材面，只读 view 不算编辑", () => {
+    const mixed = [
+      {
+        ...callOf(1, "mcp__filesystem__move_file", A_TS),
+        arguments: { source: A_TS, destination: B_TS },
+      },
+      { ...callOf(2, "mcp__filesystem__delete_file", C_TS), arguments: { path: C_TS } },
+      {
+        ...callOf(3, "str_replace_editor", A_TS),
+        arguments: { command: "view", path: A_TS },
+      },
+    ];
+    const scan = editsSince(sourceOf(mixed), 0);
+    assert.deepEqual(scan.files, [
+      path.resolve(REPO, A_TS),
+      path.resolve(REPO, B_TS),
+      path.resolve(REPO, C_TS),
+    ]);
+  });
+
   it("失败的编辑结算不收（被拒/报错的编辑没有落盘）", () => {
     const results: readonly ResultLedgerRow[] = [
       { callId: "c1", isError: false, seq: 101 },

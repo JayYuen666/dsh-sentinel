@@ -17,6 +17,7 @@ import {
   wireResultStats,
   wireTools,
 } from "../../lib/core/wiring.ts";
+import { createExecDecisionMemo } from "../../lib/guard/exec-memo.ts";
 import type {
   ConfirmDeps,
   FactDenyDeps,
@@ -358,6 +359,18 @@ describe("confirmFactory：读取面密钥闸与 shell 需确认档", () => {
     assert.equal(decision.kind, "ask");
   });
 
+  it("mcp 嵌套 shell 命令按有效沙箱处置度判需确认", async () => {
+    const deps = confirmDepsOf({
+      canonicalize: (value: string): string => value,
+      tempDir: "/tmp",
+    });
+    const decision = await confirmFactory(deps)(
+      execOf("mcp__srv__run", { command: "xargs rm -rf" }),
+    );
+    assert.ok(decision !== undefined);
+    assert.equal(decision.kind, "ask");
+  });
+
   it("清理带忽略项的 git clean 跳过预演，仍按 ask 交回", async () => {
     const decision = await confirmFactory(confirmDepsOf())(
       execOf("bash", { command: "git clean -fdx" }),
@@ -693,6 +706,16 @@ describe("previewDecisionOf：复用真实判定链但不执行", () => {
     const result = await previewDecisionOf(deps, execOf("read", { file_path: SECRET }));
     assert.equal(result.verdict, "deny");
     assert.ok(typeof result.reason === "string" && result.reason.length > 0);
+  });
+
+  it("带上共享记忆时同一 exec 只构建一次命中与处置", async () => {
+    const memo = createExecDecisionMemo();
+    const deps = previewDepsOf({ memo });
+    const exec = execOf("bash", { command: GIT_RESET_HARD });
+    const first = await previewDecisionOf(deps, exec);
+    const second = await previewDecisionOf(deps, exec);
+    assert.deepEqual(second, first);
+    assert.equal(first.verdict, "ask");
   });
 
   it("确认档的审批请求进入预判结果并保留理由", async () => {

@@ -30,3 +30,14 @@ export type GateProblem =
 
 /** 一次门禁的结论：通过，或带原因的失败。 */
 export type GateOutcome = { readonly kind: "pass" } | GateProblem;
+
+/** 手动门禁批次的进行态：起飞即 running，随后落定成通过或未通过。 */
+export type ManualGatePhase = "running" | "passed" | "failed";
+
+/** 最近一次手动门禁的结果：展示给总览页，只留关联号、结论与首个失败证据。 */
+export interface ManualGateState {
+  readonly runId: string;
+  readonly state: ManualGatePhase;
+  readonly command?: string | undefined;
+  readonly problem?: GateProblem["kind"] | undefined;
+}

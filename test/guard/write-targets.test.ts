@@ -25,6 +25,29 @@ describe("writeTargetsOf", () => {
     });
   });
 
+  it("mcp move_file / copy_file 按 source + destination 交出两个写目标", () => {
+    assert.deepEqual(
+      writeTargetsOf("mcp__filesystem__move_file", {
+        source: "/w/a.ts",
+        destination: "/w/b.ts",
+      }),
+      {
+        targets: [
+          { path: "/w/a.ts", creatable: false },
+          { path: "/w/b.ts", creatable: false },
+        ],
+        overflow: false,
+      },
+    );
+    assert.deepEqual(
+      writeTargetsOf("mcp__filesystem__copy_file", {
+        source: "/w/a.ts",
+        destination: "/w/b.ts",
+      }).targets.map((target) => target.path),
+      ["/w/a.ts", "/w/b.ts"],
+    );
+  });
+
   it("apply_patch 把 move 的源与目的都算成目标（目的可创建）", () => {
     const patch = [
       PATCH_BEGIN,

@@ -33,7 +33,9 @@ import {
   type GateTurnAgent,
 } from "../../lib/gate/trigger.ts";
 import { BUILTIN_BASE, type SentinelSettings } from "../../lib/settings-schema.ts";
+import type { ManualGateState } from "../../lib/gate/types.ts";
 import type { ToolLedger } from "../../lib/guard/tool-ledger.ts";
+import type { LessonSignal } from "../../lib/lessons/signal-report.ts";
 
 const MESSAGES = GATE_MESSAGES.zh;
 const WS_MODE = "workspace-write";
@@ -43,6 +45,7 @@ const STDERR_BYTES = 4096;
 const CHECK_COMMAND = "pnpm check";
 const GATE_FAILED_TEXT = "门禁未通过";
 const REMOTE_HOST_RESULT = { kind: "remote-host" } as const;
+const CODE_FAILURE = "code-failure";
 
 /** 记下全部日志行：用例除了结论，还要锁定判据落在哪一档。 */
 function loggerOf(): GateLog & { readonly lines: string[] } {
@@ -180,6 +183,8 @@ interface RuntimeOptions {
   readonly checks?: GateCheckHook;
   readonly batches?: Map<string, AbortController>;
   readonly now?: () => number;
+  readonly noteManual?: (value: ManualGateState) => void;
+  readonly reportLesson?: (signal: LessonSignal) => void;
 }
 
 function runtimeOf(options: RuntimeOptions = {}): GateRuntime {
@@ -198,6 +203,8 @@ function runtimeOf(options: RuntimeOptions = {}): GateRuntime {
     ...(options.checks === undefined ? {} : { checks: options.checks }),
     ...(options.batches === undefined ? {} : { batches: options.batches }),
     ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.noteManual === undefined ? {} : { noteManual: options.noteManual }),
+    ...(options.reportLesson === undefined ? {} : { reportLesson: options.reportLesson }),
   };
 }
 
@@ -346,7 +353,7 @@ describe("gateMessageOf", () => {
     const message = gateMessageOf(MESSAGES, {
       kind: "problem",
       gate,
-      problem: { kind: "code-failure", text: "exit=1" },
+      problem: { kind: CODE_FAILURE, text: "exit=1" },
       attempt: 1,
       max: 2,
     });
@@ -388,7 +395,7 @@ describe("checkLineOf", () => {
     const failed = checkLineOf(MESSAGES, {
       kind: "problem",
       gate,
-      problem: { kind: "code-failure", text: "exit=1" },
+      problem: { kind: CODE_FAILURE, text: "exit=1" },
       attempt: 1,
       max: 2,
     });
@@ -543,13 +550,62 @@ describe("runTurnGate：结论与注入", () => {
     assert.equal(batches.has(SESSION_ID), false);
   });
 
-  it("门禁失败时排队一条修复指令，source 是本包的 kind", async () => {
+  it("门禁失败时排队一条修复指令，source 是本包的 kind，并上报经验信号", async () => {
     const rig = rigOf(runResult({ exitCode: 1, stdout: { text: "boom", truncated: false } }));
-    await runTurnGate(rig.runtime, { agent: rig.capture.agent, turn: 1 });
+    const signals: LessonSignal[] = [];
+    const runtime = runtimeOf({
+      get: rig.runtime.get,
+      ledger: ledgerOf(path.join(rig.root, "src", "index.ts")),
+      reportLesson: (signal) => {
+        signals.push(signal);
+      },
+    });
+    await runTurnGate(runtime, { agent: rig.capture.agent, turn: 1 });
     assert.equal(rig.capture.steered.length, 1);
     const [message] = rig.capture.steered;
     assert.equal(message === undefined ? "" : textOf(message).includes("门禁"), true);
     assert.equal(message?.source.kind, GATE_SOURCE_KIND);
+    assert.equal(signals.length, 1);
+    const [signal] = signals;
+    assert.ok(signal !== undefined);
+    assert.equal(signal.category, "gate-failure");
+    assert.equal(signal.cwd, rig.root);
+    assert.equal(signal.sessionId, SESSION_ID);
+    assert.equal(signal.signature, CHECK_COMMAND);
+    assert.equal(signal.detail.includes("boom"), true);
+    assert.deepEqual(signal.evidence, { problem: CODE_FAILURE });
+  });
+
+  it("门禁通过时不写经验信号", async () => {
+    const rig = rigOf(runResult());
+    const signals: LessonSignal[] = [];
+    const runtime = runtimeOf({
+      get: rig.runtime.get,
+      ledger: ledgerOf(path.join(rig.root, "src", "index.ts")),
+      reportLesson: (signal) => {
+        signals.push(signal);
+      },
+    });
+    await runTurnGate(runtime, { agent: rig.capture.agent, turn: 1 });
+    assert.deepEqual(signals, []);
+  });
+
+  it("门禁经验上报抛错只落日志，不改变门禁结论", async () => {
+    const rig = rigOf(runResult({ exitCode: 1 }));
+    const log = loggerOf();
+    const runtime = runtimeOf({
+      get: rig.runtime.get,
+      ledger: ledgerOf(path.join(rig.root, "src", "index.ts")),
+      log,
+      reportLesson: () => {
+        throw new Error("bus boom");
+      },
+    });
+    await runTurnGate(runtime, { agent: rig.capture.agent, turn: 1 });
+    assert.equal(rig.capture.steered.length, 1);
+    assert.ok(
+      log.lines.some((line) => line.includes("gate lesson report failed: Error: bus boom")),
+    );
   });
 
   it("本回合额度用尽后不再注入也不再放行", async () => {
@@ -1339,12 +1395,16 @@ describe("runGateNow", () => {
     assert.equal(shell.requests.length, 0);
   });
 
-  it("起飞后批次照跑，结论走同一套注入", async () => {
+  it("起飞后批次照跑，结论走同一套注入并记下手动结果", async () => {
     const root = rootOf();
     const capture = agentOf(root);
     const shell = shellOf([runResult({ exitCode: 1 })]);
+    const manual: ManualGateState[] = [];
     const runtime = runtimeOf({
       get: servicesOf({ shell, agents: { get: () => capture.agent } }),
+      noteManual: (value) => {
+        manual.push(value);
+      },
     });
     const outcome = runGateNow(runtime, SESSION_ID);
     const started = outcome.kind === "started" ? outcome : undefined;
@@ -1355,16 +1415,86 @@ describe("runGateNow", () => {
     await vi.waitFor(() => {
       assert.equal(capture.steered.length, 1);
     });
+    assert.deepEqual(manual[0], { runId: started.runId, state: "running" });
+    assert.equal(manual.length, 2);
+    const [, last] = manual;
+    assert.ok(last !== undefined);
+    assert.equal(last.runId, started.runId);
+    assert.equal(last.state, "failed");
+    assert.equal(typeof last.command, "string");
+    assert.equal(last.command?.includes("check"), true);
+    assert.equal(typeof last.problem, "string");
   });
 
-  it("批次抛错只落一条 error 日志", async () => {
+  it("手动起飞前重置该会话上一轮的修复链配额", () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const quota = new Map<string, GateQuotaEntry>([[SESSION_ID, { count: 5, gaveUp: false }]]);
+    const runtime = runtimeOf({
+      get: servicesOf({ shell, agents: { get: () => capture.agent } }),
+      quota,
+    });
+    assert.equal(runGateNow(runtime, SESSION_ID).kind, "started");
+    assert.equal(quota.has(SESSION_ID), false);
+  });
+
+  it("手动运行通过时记下通过且不带失败命令", async () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const manual: ManualGateState[] = [];
+    const runtime = runtimeOf({
+      get: servicesOf({ shell, agents: { get: () => capture.agent } }),
+      noteManual: (value) => {
+        manual.push(value);
+      },
+    });
+    assert.equal(runGateNow(runtime, SESSION_ID).kind, "started");
+    await vi.waitFor(() => {
+      assert.equal(manual.length, 2);
+    });
+    const [, passed] = manual;
+    assert.ok(passed !== undefined);
+    assert.equal(passed.state, "passed");
+    assert.equal(passed.command, undefined);
+    assert.equal(passed.problem, undefined);
+  });
+
+  it("手动结果记录失败只落日志，不挡住批次", async () => {
     const root = rootOf();
     const capture = agentOf(root);
     const shell = shellOf([runResult()]);
     const log = loggerOf();
+    const runtime = runtimeOf({
+      log,
+      get: servicesOf({ shell, agents: { get: () => capture.agent } }),
+      noteManual: () => {
+        throw new Error("record boom");
+      },
+    });
+    assert.equal(runGateNow(runtime, SESSION_ID).kind, "started");
+    assert.equal(
+      log.lines.some((line) => line.includes("manual gate result record failed")),
+      true,
+    );
+    await vi.waitFor(() => {
+      assert.equal(shell.requests.length, 1);
+    });
+  });
+
+  it("批次抛错只落一条 error 日志并记下失败结果", async () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const log = loggerOf();
+    const manual: ManualGateState[] = [];
     const base = runtimeOf({
       log,
       get: servicesOf({ shell, agents: { get: () => capture.agent } }),
+      noteManual: (value) => {
+        manual.push(value);
+      },
     });
     const runtime = {
       ...base,
@@ -1379,6 +1509,11 @@ describe("runGateNow", () => {
         true,
       );
     });
+    assert.equal(manual.length, 2);
+    const [, failed] = manual;
+    assert.ok(failed !== undefined);
+    assert.equal(failed.state, "failed");
+    assert.equal(failed.command, undefined);
   });
 
   it("同步取材抛错时按不可用收束并落日志", () => {

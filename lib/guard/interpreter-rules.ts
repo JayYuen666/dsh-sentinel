@@ -49,6 +49,14 @@ const CODE_EVAL_FAMILIES: readonly EvalFamily[] = [
   { pattern: /^osascript$/u, flags: ["-e"], stdin: false },
 ];
 
+/** 命令名是否是可能执行代码串的解释器（含 Python 家族与非 Python 家族）；只认命令名本身，不要求携带代码串旗标。 */
+export function isCodeInterpreterName(name: string): boolean {
+  const bin = binNameOf(name).toLowerCase();
+  return (
+    PYTHON_INTERPRETER_RE.test(bin) || CODE_EVAL_FAMILIES.some((family) => family.pattern.test(bin))
+  );
+}
+
 /** 执行上下文旗标的位置与词形：段头不参与匹配（真实形态里 `-c`/`-e` 必在命令名之后），
  *  合写形态（`-lc`/`-ic`）同义。 */
 export function codeFlagOf(

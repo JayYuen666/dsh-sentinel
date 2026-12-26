@@ -23,7 +23,12 @@ import type { LedgerReader } from "../guard/evidence.ts";
 import { stringIdOf } from "../guard/evidence.ts";
 import type { SentinelSettings } from "../settings-schema.ts";
 import { effectiveCwdOf } from "../guard/guard.ts";
-import { type GateNotice, type GateQuotaEntry, runGateBatch } from "./batch.ts";
+import {
+  type GateBatchResult,
+  type GateNotice,
+  type GateQuotaEntry,
+  runGateBatch,
+} from "./batch.ts";
 import { type EditAccumulator, editSourceOf, noteEditsSince } from "./edits.ts";
 import { detectGate, type Gate, type ProjectRoot } from "./engine.ts";
 import { type GateLog, type GateShell, gateCommandText } from "./gates.ts";
@@ -40,7 +45,8 @@ import {
   shouldRunGate,
 } from "./policy.ts";
 import { PKG_MANIFEST, projectRootsOf } from "./roots.ts";
-import { GATE_KIND_CODE_FAILURE, type GateOutcome } from "./types.ts";
+import { GATE_KIND_CODE_FAILURE, type GateOutcome, type ManualGateState } from "./types.ts";
+import type { LessonSignalReporter } from "../lessons/signal-report.ts";
 
 // ── 生产者身份：这条修复指令是本包发的 ────────────────────────────────────────────
 //
@@ -89,6 +95,10 @@ export interface GateRuntime {
   readonly checks?: GateCheckHook;
   /** 每会话在途批次的取消柄：会话销毁时中止整批命令，不让 detached 门禁继续跑。 */
   readonly batches?: Map<string, AbortController>;
+  /** 手动门禁批次的结果变化：编排层据此记录最近一次手动运行。 */
+  readonly noteManual?: (value: ManualGateState) => void;
+  /** 批次失败时上报经验总线；缺席时只跳过上报。 */
+  readonly reportLesson?: LessonSignalReporter;
   readonly now?: () => number;
 }
 
@@ -356,7 +366,7 @@ interface BatchInput {
   readonly signal: AbortSignal | undefined;
 }
 
-async function runBatch(runtime: GateRuntime, input: BatchInput): Promise<void> {
+async function runBatch(runtime: GateRuntime, input: BatchInput): Promise<GateBatchResult> {
   const { agent, sessionId, quotaKey, gates, shell, policy, signal } = input;
   const { session } = agent;
   const messages = runtime.messages();
@@ -369,7 +379,7 @@ async function runBatch(runtime: GateRuntime, input: BatchInput): Promise<void> 
   const combined =
     signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal]);
   try {
-    await runGateBatch({
+    const result = await runGateBatch({
       sessionId,
       gates,
       shell,
@@ -399,6 +409,23 @@ async function runBatch(runtime: GateRuntime, input: BatchInput): Promise<void> 
           }),
       ...(runtime.now === undefined ? {} : { now: runtime.now }),
     });
+    if (!result.passed && result.failure !== undefined) {
+      const { failure } = result;
+      try {
+        runtime.reportLesson?.({
+          category: "gate-failure",
+          cwd: sessionCwdOf(runtime, session),
+          sessionId,
+          signature: gateCommandText(failure.gate),
+          detail: failure.outcome.text,
+          evidence: { problem: failure.outcome.kind },
+        });
+      } catch (error) {
+        // gates-allow: [silent-catch] 经验上报是旁路：上报失败只落日志，不能改写门禁批次的判定结果。
+        runtime.log.warn(`[sentinel] gate lesson report failed: ${String(error)}`);
+      }
+    }
+    return result;
   } finally {
     runtime.checks?.flush(sessionId, {
       followup: (message: UserMessage): void => {
@@ -574,9 +601,19 @@ function startManualGate(runtime: GateRuntime, sessionId: string): ManualGateOut
     return { kind: "busy" };
   }
   const outcome: ManualGateOutcome = { kind: "started", cwd, runId: manualRunIdOf(sessionId) };
+  // 每次手动运行都重新给满额度：上一轮留下的修复链计数不该压住这一轮的新批次。
+  runtime.quota.delete(sessionId);
+  const report = (value: ManualGateState): void => {
+    try {
+      runtime.noteManual?.(value);
+    } catch (error) {
+      noteGateError(runtime, `[sentinel] manual gate result record failed: ${String(error)}`);
+    }
+  };
+  report({ runId: outcome.runId, state: "running" });
   const run = async (): Promise<void> => {
     try {
-      await runBatch(runtime, {
+      const result = await runBatch(runtime, {
         agent,
         sessionId,
         quotaKey: sessionId,
@@ -585,10 +622,19 @@ function startManualGate(runtime: GateRuntime, sessionId: string): ManualGateOut
         policy,
         signal: undefined,
       });
+      const { failure } = result;
+      report({
+        runId: outcome.runId,
+        state: result.passed ? "passed" : "failed",
+        ...(failure === undefined
+          ? {}
+          : { command: gateCommandText(failure.gate), problem: failure.outcome.kind }),
+      });
     } catch (error) {
       // gates-allow: [silent-catch] 手动入口是 detached 的：失败的结束只能落在日志里，
       // 数据面早已回了「已起飞」；抛出去会变成一条未处理的 rejection。
       noteGateError(runtime, `[sentinel] manual gate run failed: ${String(error)}`);
+      report({ runId: outcome.runId, state: "failed" });
     }
   };
   void run();

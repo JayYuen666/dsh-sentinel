@@ -49,7 +49,7 @@ describe("unfinishedOf：timeline 优先", () => {
     const summary = unfinishedOf(
       sourcesOf(
         () => fakeTimeline({ trees: [{ tasks: [{ status: "done" }] }] }),
-        () => [{ status: "pending", title: TODO_TITLE }],
+        () => [{ status: "pending", content: TODO_TITLE }],
       ),
     );
     assert.deepEqual(summary, { source: "timeline", count: 0, items: [] });
@@ -89,7 +89,7 @@ describe("unfinishedOf：timeline 优先", () => {
 describe("unfinishedOf：timeline 读不到时回落 todos", () => {
   it("timeline 缺席时按 todos 计数", () => {
     const summary = unfinishedOf(
-      sourcesOf(absent, () => [{ status: "pending", title: TODO_TITLE }]),
+      sourcesOf(absent, () => [{ status: "pending", content: TODO_TITLE }]),
     );
     assert.deepEqual(summary, { source: "todos", count: 1, items: [TODO_TITLE] });
   });
@@ -98,7 +98,7 @@ describe("unfinishedOf：timeline 读不到时回落 todos", () => {
     const summary = unfinishedOf(
       sourcesOf(
         () => ({ view: { error: "projection failed", trees: [] } }),
-        () => [{ status: "in_progress", title: "正在做" }],
+        () => [{ status: "in_progress", content: "正在做" }],
       ),
     );
     assert.deepEqual(summary, { source: "todos", count: 1, items: ["正在做"] });
@@ -108,7 +108,7 @@ describe("unfinishedOf：timeline 读不到时回落 todos", () => {
     const summary = unfinishedOf(
       sourcesOf(
         () => ({ view: { error: { code: "BROKEN" }, trees: [] } }),
-        () => [{ status: "pending", title: TODO_TITLE }],
+        () => [{ status: "pending", content: TODO_TITLE }],
       ),
     );
     assert.deepEqual(summary, { source: "todos", count: 1, items: [TODO_TITLE] });
@@ -118,7 +118,7 @@ describe("unfinishedOf：timeline 读不到时回落 todos", () => {
     const summary = unfinishedOf(
       sourcesOf(
         () => ({ trees: [{ tasks: [{ status: "active" }] }] }),
-        () => [{ status: "pending", title: TODO_TITLE }],
+        () => [{ status: "pending", content: TODO_TITLE }],
       ),
     );
     assert.deepEqual(summary, { source: "todos", count: 1, items: [TODO_TITLE] });
@@ -127,9 +127,9 @@ describe("unfinishedOf：timeline 读不到时回落 todos", () => {
   it("todos 只认 pending 与 in_progress", () => {
     const summary = unfinishedOf(
       sourcesOf(absent, () => [
-        { status: "pending", title: "a" },
-        { status: "in_progress", title: "b" },
-        { status: "completed", title: "c" },
+        { status: "pending", content: "a" },
+        { status: "in_progress", content: "b" },
+        { status: "completed", content: "c" },
       ]),
     );
     assert.deepEqual(summary, { source: "todos", count: 2, items: ["a", "b"] });
@@ -149,7 +149,7 @@ describe("unfinishedOf：两处都读不到", () => {
 
   it("读取接口抛错时按读不到降级", () => {
     assert.deepEqual(
-      unfinishedOf(sourcesOf(timelineThrows, () => [{ status: "pending", title: TODO_TITLE }])),
+      unfinishedOf(sourcesOf(timelineThrows, () => [{ status: "pending", content: TODO_TITLE }])),
       { source: "todos", count: 1, items: [TODO_TITLE] },
     );
     assert.deepEqual(unfinishedOf(sourcesOf(timelineThrows, todosThrows)), {
@@ -164,5 +164,12 @@ describe("unfinishedOf：两处都读不到", () => {
       sourcesOf(() => fakeTimeline({ trees: [{ tasks: [{ status: "active" }] }] }), absent),
     );
     assert.deepEqual(summary, { source: "timeline", count: 1, items: [] });
+  });
+
+  it("标题为空串时回落到 content", () => {
+    const summary = unfinishedOf(
+      sourcesOf(absent, () => [{ status: "pending", title: "", content: "正文" }]),
+    );
+    assert.deepEqual(summary, { source: "todos", count: 1, items: ["正文"] });
   });
 });

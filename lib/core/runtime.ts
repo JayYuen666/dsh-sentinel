@@ -91,6 +91,43 @@ function claimKeyOf(sessionId: string, key: string): string {
   return `${sessionId}\u0000${key}`;
 }
 
+interface FlushIntoOptions {
+  readonly queue: CheckQueue;
+  readonly log: SentinelRuntimeLog;
+  readonly messages: () => SentinelCheckMessages;
+  readonly sessionId: string;
+  readonly sink: CheckSink;
+  readonly kind?: CheckKind | undefined;
+}
+
+function flushIntoOf(options: FlushIntoOptions): boolean {
+  const { queue, log, messages, sessionId, sink, kind } = options;
+  // `flushChecks` 内部吞掉发送异常并回 false；记下发送异常，失败时在下面补一条日志。
+  let sendFailure: { readonly error: unknown } | undefined;
+  const loggedSink: CheckSink = {
+    followup: (message): void => {
+      try {
+        sink.followup(message);
+      } catch (error) {
+        sendFailure = { error };
+        throw error;
+      }
+    },
+  };
+  try {
+    const flushed = flushChecks(queue, sessionId, loggedSink, messages(), kind);
+    if (!flushed && sendFailure !== undefined) {
+      log.warn(`[sentinel] check flush failed: ${String(sendFailure.error)}`);
+    }
+    return flushed;
+  } catch (error) {
+    // gates-allow: [silent-catch] 发送失败不能让宿主的事件派发以异常收场；检查已出队，
+    // 再入队会把同一批内容重复发到下一回合。
+    log.warn(`[sentinel] check flush failed: ${String(error)}`);
+    return false;
+  }
+}
+
 /**
  * 建一份编排层运行时。
  *
@@ -128,22 +165,14 @@ export function createSentinelRuntime(deps: SentinelRuntimeDeps): SentinelRuntim
       }
     }
   };
-  const flushInto = (sessionId: string, sink: CheckSink): boolean => {
-    try {
-      return flushChecks(queue, sessionId, sink, deps.messages());
-    } catch (error) {
-      // gates-allow: [silent-catch] 发送失败不能让宿主的事件派发以异常收场；检查已出队，
-      // 再入队会把同一批内容重复发到下一回合。
-      log.warn(`[sentinel] check flush failed: ${String(error)}`);
-      return false;
-    }
-  };
+  const flushInto = (sessionId: string, sink: CheckSink, kind?: CheckKind): boolean =>
+    flushIntoOf({ queue, log, messages: deps.messages, sessionId, sink, kind });
   const hooks: SentinelHooks = {
     gate: {
       compose: (sessionId: string, fingerprint: string, text: string): void => {
         queue.add(sessionId, { kind: "gate", fingerprint, text });
       },
-      flush: (sessionId: string, agent: CheckSink): boolean => flushInto(sessionId, agent),
+      flush: (sessionId: string, agent: CheckSink): boolean => flushInto(sessionId, agent, "gate"),
       noteGate: (passed: boolean): void => {
         counters.noteGate(passed);
       },
@@ -155,7 +184,8 @@ export function createSentinelRuntime(deps: SentinelRuntimeDeps): SentinelRuntim
       clear: (sessionId: string): void => {
         queue.remove(sessionId, "unfinished", CHECK_FINGERPRINT_UNFINISHED);
       },
-      flush: (sessionId: string, agent: CheckSink): boolean => flushInto(sessionId, agent),
+      flush: (sessionId: string, agent: CheckSink): boolean =>
+        flushInto(sessionId, agent, "unfinished"),
     },
   };
   return {

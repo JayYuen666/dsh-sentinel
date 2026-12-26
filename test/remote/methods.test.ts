@@ -262,7 +262,7 @@ function lessonServiceOf(overrides: Partial<LessonLoopService> = {}): LessonLoop
 function emptyState(): SentinelState {
   return {
     guard: { denied: 0, byRule: {} },
-    gate: { runs: 0, fails: 0 },
+    gate: { runs: 0, fails: 0, lastManual: null },
     rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
     lessons: { armed: 0, injected: 0 },
     results: { total: 0, succeeded: 0, failed: 0 },
@@ -327,7 +327,16 @@ describe("四段读数", () => {
   it("state 交出四段计数、让出段与运行期部署值，两张表都是拷贝", () => {
     const state: SentinelState = {
       guard: { denied: 4, byRule: { dangerous: 4 } },
-      gate: { runs: 2, fails: 1 },
+      gate: {
+        runs: 2,
+        fails: 1,
+        lastManual: {
+          runId: "r-1",
+          state: "failed",
+          command: "pnpm check",
+          problem: "code-failure",
+        },
+      },
       rescue: { resumptions: 3, maxTokensContinues: 1, reasks: 0 },
       lessons: { armed: 5, injected: 2 },
       results: { total: 8, succeeded: 5, failed: 3 },
@@ -350,12 +359,13 @@ describe("四段读数", () => {
     );
     assert.notEqual(view.yielded, state.yielded, "yielded 同理");
     assert.notEqual(view.results, state.results, "results 同理");
+    assert.notEqual(view.gate.lastManual, state.gate.lastManual, "lastManual 同理");
   });
 
   it("stats 把经验库存拼在四段计数旁；经验服务缺席时回空库存", () => {
     const state: SentinelState = {
       guard: { denied: 1, byRule: { dangerous: 1 } },
-      gate: { runs: 1, fails: 0 },
+      gate: { runs: 1, fails: 0, lastManual: null },
       rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
       lessons: { armed: 2, injected: 1 },
       results: { total: 4, succeeded: 3, failed: 1 },
@@ -370,6 +380,7 @@ describe("四段读数", () => {
     }).stats();
     assert.deepEqual(withLessons.lessons, { rules: { armed: 2, candidate: 1 }, count: 7 });
     assert.deepEqual(withLessons.guard, state.guard);
+    assert.deepEqual(withLessons.gate, { runs: 1, fails: 0 });
     assert.deepEqual(withLessons.rescue, state.rescue);
     assert.deepEqual(withLessons.results, state.results);
     const without = serviceOf({ state: () => state }).stats();
@@ -1149,7 +1160,7 @@ describe("installSentinelRemote：构造即注册", () => {
     const ctx = new Context();
     const state: SentinelState = {
       guard: { denied: 0, byRule: {} },
-      gate: { runs: 6, fails: 2 },
+      gate: { runs: 6, fails: 2, lastManual: null },
       rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
       lessons: { armed: 0, injected: 0 },
       results: { total: 0, succeeded: 0, failed: 0 },

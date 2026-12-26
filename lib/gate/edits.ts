@@ -5,11 +5,13 @@
 //
 // 取材复用已有的 `sentinel.toolLedger` 投影（`lib/guard/tool-ledger.ts`）：那份记录已经在折
 // `tool/call` 的 name 与 arguments，本模块只按游标增量读它，不另开第二条事件扫描链。
-// 路径展开也走 shared 的 `editPathsOf`：宿主执行什么补丁语法，它就认什么，不另写一份会与宿主
-// 漂移的补丁文法；`apply_patch` 的 move 会同时交回源与目的两个路径。
+// 路径展开优先走 shared 的 `editPathsOf`：宿主执行什么补丁语法，它就认什么，不另写一份会与宿主
+// 漂移的补丁文法；`apply_patch` 的 move 会同时交回源与目的两个路径。shared 拿不到目标时再由
+// 本包的 `declaredTargets` 补齐 MCP 的多键形（path / source / destination 等）。
 
 import path from "node:path";
 import { editPathsOf, type ToolCallRecord } from "@jayyuen66/dsh-plugin-shared/tool";
+import { declaredTargets } from "../guard/edit-targets.ts";
 import { ledgerRows } from "../guard/evidence.ts";
 import type { LedgerReader, SessionLogFace } from "../guard/evidence.ts";
 import type { LedgerCallRecord, ResultLedgerRow } from "../guard/tool-ledger.ts";
@@ -276,12 +278,19 @@ interface EditTally {
   skippedWithoutCwd: number;
 }
 
+function editTargetsOf(call: LedgerCallRecord): readonly string[] {
+  const direct = editPathsOf(call);
+  // shared 的 editPathsOf 只认 file_path 与 apply_patch；MCP 的 path/source/destination 等
+  // 键形由本包的 declaredTargets 补齐，只读动作仍被后者豁免。
+  return direct.length > 0 ? direct : declaredTargets(call.arguments);
+}
+
 /** 把一条已结算编辑的目标并进 tally；非本地环境与无基准相对路径只计数，不交路径。 */
 function noteTargetsOf(call: LedgerCallRecord, tally: EditTally): void {
   const environmentId = extraStringOf(call, "environmentId");
   if (environmentId === undefined) {
     const callCwd = extraStringOf(call, "cwd");
-    for (const target of editPathsOf(call)) {
+    for (const target of editTargetsOf(call)) {
       const resolved = resolveAgainstCwd(target, callCwd);
       if (resolved === undefined) {
         tally.skippedWithoutCwd += 1;

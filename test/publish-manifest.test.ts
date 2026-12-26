@@ -173,8 +173,12 @@ describe("出货面：files 与入口", () => {
   });
 });
 
-/** 与宿主分属不同家族线的两个：cordis 组与 schemastery 各走各的版本表。 */
-const SELF_PINNED_FAMILIES = new Set<string>(["@deepseek-ai/cordis", "@deepseek-ai/schemastery"]);
+/** 与宿主分属不同家族线的三个：cordis 组（含 timer 插件）与 schemastery 各走各的版本表。 */
+const SELF_PINNED_FAMILIES = new Set<string>([
+  "@deepseek-ai/cordis",
+  "@deepseek-ai/cordis-plugin-timer",
+  "@deepseek-ai/schemastery",
+]);
 
 describe("出货面：依赖段", () => {
   const manifest = manifestOf();

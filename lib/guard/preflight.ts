@@ -214,8 +214,7 @@ async function entryKindOf(ctx: ScanCtx, childPath: string): Promise<string> {
   return info.type;
 }
 
-/** 相对路径拼接：本包自己拼（`/` 分隔，报给模型的永远是相对扫描起点的 POSIX 形），
- *  不去 import `node:path`——那正是本文件这次要撤掉的"假定本地盘"的一部分。 */
+/** 相对路径拼接：报给模型的永远是相对扫描起点的 POSIX 形（固定 `/` 分隔），与本地路径方言无关。 */
 function joinRel(rel: string, name: string): string {
   return rel.length === 0 ? name : `${rel}/${name}`;
 }

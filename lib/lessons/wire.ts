@@ -9,7 +9,7 @@
 import { brandString } from "@deepseek-ai/dsh-brand";
 import { dshPath } from "@deepseek-ai/dsh-home-paths";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
-import type { ContentBlock, UserMessage } from "@deepseek-ai/dsh-llm";
+import type { UserMessage } from "@deepseek-ai/dsh-llm";
 import type { SessionEvent, SessionId } from "@deepseek-ai/dsh-session";
 import { LOCALE_SETTINGS_NAMESPACE, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
@@ -96,6 +96,8 @@ export interface LessonsRuntime {
   /** 每条会话一条清算链：销毁事件与卸载清理可能同时到达，必须串行。 */
   readonly settleQueue: Map<string, Promise<boolean>>;
   readonly chains: Map<string, Promise<UserMessage | undefined>>;
+  /** 每条会话的规则摘要扫描进度：只从上次读过的位置续读，避免每回合全量重扫事件流。 */
+  readonly scans: Map<string, DigestScan>;
   /** 启动补算的单飞：卸载路径与启动 effect 共用同一份 Promise，避免并发补算。 */
   readonly recovery: { promise: Promise<void> | null };
   readonly now: () => number;
@@ -281,6 +283,7 @@ function runtimeOf(host: LessonsHost, deps: LessonsDeps): LessonsRuntime {
     settled: new Set<string>(),
     settleQueue: new Map<string, Promise<boolean>>(),
     chains: new Map<string, Promise<UserMessage | undefined>>(),
+    scans: new Map<string, DigestScan>(),
     recovery: { promise: null },
     now: Date.now,
   };
@@ -661,7 +664,8 @@ function sessionQueryOf(raw: unknown): SessionQueryFace | null {
   if (observe === null) {
     return null;
   }
-  return { observe: (id) => Promise.resolve(observe(id)) };
+  // 本文件只读事件与头部，不读投影：跳过投影计算省掉冷会话整份投影的构造。
+  return { observe: (id) => Promise.resolve(observe(id, { projectionMode: "none" })) };
 }
 
 /** 归还一次观察租约（`Symbol.dispose`）；归还是尽力而为，失败只记日志。 */
@@ -677,13 +681,16 @@ function release(observation: Record<string, unknown>): void {
   }
 }
 
-async function eventsIn(observation: Record<string, unknown>): Promise<readonly SessionEvent[]> {
+async function eventsIn(
+  observation: Record<string, unknown>,
+  fromSeq?: number,
+): Promise<readonly SessionEvent[]> {
   const { data } = observation;
   const readEvents = methodOn(data, "readEvents");
   if (readEvents === null) {
     throw new TypeError("session event reader unavailable");
   }
-  const events = await readEvents();
+  const events = fromSeq === undefined ? await readEvents() : await readEvents(fromSeq);
   if (!Array.isArray(events)) {
     throw new TypeError("session event reader returned a non-array");
   }
@@ -723,7 +730,6 @@ async function eventsOf(runtime: LessonsRuntime, sessionId: string): Promise<Eve
 interface SessionFace {
   readonly id: string;
   readonly header: unknown;
-  readonly surface: unknown;
 }
 
 function sessionFaceOf(raw: unknown): SessionFace | null {
@@ -731,7 +737,7 @@ function sessionFaceOf(raw: unknown): SessionFace | null {
     return null;
   }
   const id = strOf(raw["id"]);
-  return id === null ? null : { id, header: raw["header"], surface: raw["surface"] };
+  return id === null ? null : { id, header: raw["header"] };
 }
 
 interface AgentFace {
@@ -762,66 +768,91 @@ export function isRootSession(header: unknown): boolean {
 export function foldCwd(headerCwd: unknown, events: readonly SessionEvent[]): string | undefined {
   let cwd = strOf(headerCwd) ?? undefined;
   for (const event of events) {
-    const next =
-      event.type === WORKSPACE_ROOT_CHANGE ? (strOf(event.data.cwd) ?? undefined) : undefined;
-    cwd = next ?? cwd;
+    if (event.type === WORKSPACE_ROOT_CHANGE) {
+      cwd = strOf(event.data.cwd) ?? cwd;
+    }
   }
   return cwd;
 }
 
-/** 一条消息里的文本块拼接（只认 `type: "text"`）。 */
-function textOfMessage(content: readonly ContentBlock[]): string {
-  const parts: string[] = [];
-  for (const block of content) {
-    parts.push(block.type === "text" ? block.text : "");
+/** 本包注入过的摘要事件（只看来源标记：替换说明只需要知道此前注入过）。 */
+function isDigestEvent(event: SessionEvent): boolean {
+  if (event.type !== "user/message") {
+    return false;
   }
-  return parts.filter((part) => part.length > 0).join("\n");
+  const { source } = event.data;
+  return isRecord(source) && Reflect.get(source, "kind") === LESSON_SOURCE_KIND;
 }
 
-interface PriorDigest {
-  readonly retained?: string;
+/** 一次摘要扫描往后读出来的累计结果。 */
+interface DigestScan {
+  readonly headerCwd: unknown;
+  readonly nextSeq: number;
+  readonly cwd: string | undefined;
   readonly logged: boolean;
 }
 
-interface DigestEvent {
-  readonly seq: number;
-  readonly content: readonly ContentBlock[];
+type DigestScanRead =
+  | { readonly ok: true; readonly cwd: string | undefined; readonly logged: boolean }
+  | { readonly ok: false; readonly error: string };
+
+function rememberScan(runtime: LessonsRuntime, sessionId: string, scan: DigestScan): void {
+  runtime.scans.delete(sessionId);
+  if (runtime.scans.size >= WATCH_MAX_SESSIONS) {
+    runtime.scans.delete(String(runtime.scans.keys().next().value));
+  }
+  runtime.scans.set(sessionId, scan);
 }
 
-/** 本包注入过的摘要事件；不是本包来源或形状不对时返回 undefined。 */
-function digestEventOf(event: SessionEvent): DigestEvent | undefined {
-  let found: DigestEvent | undefined;
-  if (event.type === "user/message" && isRecord(event.data)) {
-    const { source } = event.data;
-    const kind: unknown = isRecord(source) ? Reflect.get(source, "kind") : undefined;
-    if (kind === LESSON_SOURCE_KIND) {
-      found = { seq: event.seq, content: event.data.content };
-    }
+/**
+ * 规则摘要要的会话事实：累计 cwd 与此前是否注入过摘要。
+ *
+ * 每回合首步都会问一次，所以观察租约只读上次之后的事件段（`readEvents(fromSeq)`）并带上
+ * `projectionMode: "none"` 跳过投影计算；头部 cwd 变了或没有缓存时才从第 0 条重读。
+ * 事件流只追加不改写，续读结果与全量折叠一致。
+ */
+async function digestScanOf(
+  runtime: LessonsRuntime,
+  sessionId: string,
+  headerCwd: unknown,
+): Promise<DigestScanRead> {
+  const query = sessionQueryOf(runtime.get("sessionQuery"));
+  if (query === null) {
+    return { ok: false, error: "sessionQuery service unavailable" };
   }
-  return found;
-}
-
-/** 本包上一次注入进本会话的摘要原文：决定本次要不要加「替换说明」。 */
-function priorDigestOf(session: SessionFace, events: readonly SessionEvent[]): PriorDigest {
-  const visible = new Set<string>();
-  const nodes = isRecord(session.surface) ? session.surface["nodes"] : undefined;
-  if (Array.isArray(nodes)) {
-    for (const node of nodes) {
-      visible.add(String(node));
-    }
+  const cached = runtime.scans.get(sessionId);
+  const reuse = cached !== undefined && cached.headerCwd === headerCwd ? cached : undefined;
+  let observation: unknown;
+  try {
+    observation = await query.observe(brandString<SessionId>(sessionId));
+  } catch (error) {
+    return { ok: false, error: reasonOf(error) };
   }
-  let retained: string | undefined;
-  let logged = false;
-  for (const event of events.toReversed()) {
-    const found = digestEventOf(event);
-    if (found !== undefined) {
-      logged = true;
-      if (retained === undefined && visible.has(String(found.seq))) {
-        retained = textOfMessage(found.content);
+  if (!isRecord(observation)) {
+    return { ok: false, error: "session observation unavailable" };
+  }
+  try {
+    const events = await eventsIn(observation, reuse?.nextSeq);
+    let cwd = reuse === undefined ? (strOf(headerCwd) ?? undefined) : reuse.cwd;
+    let logged = reuse?.logged ?? false;
+    let nextSeq = reuse?.nextSeq ?? 0;
+    for (const event of events) {
+      if (event.type === WORKSPACE_ROOT_CHANGE) {
+        cwd = strOf(event.data.cwd) ?? cwd;
+      } else if (!logged && isDigestEvent(event)) {
+        logged = true;
+      }
+      if (event.seq + 1 > nextSeq) {
+        nextSeq = event.seq + 1;
       }
     }
+    rememberScan(runtime, sessionId, { headerCwd, nextSeq, cwd, logged });
+    return { ok: true, cwd, logged };
+  } catch (error) {
+    return { ok: false, error: reasonOf(error) };
+  } finally {
+    release(observation);
   }
-  return { ...(retained === undefined ? {} : { retained }), logged };
 }
 
 // ── 规则注入 ──────────────────────────────────────────────────────────────
@@ -855,12 +886,12 @@ async function digestMessageOf(
     bucketOf(runtime, session.id, deriveProject(headerCwd));
     return undefined as UserMessage | undefined;
   }
-  const read = await eventsOf(runtime, session.id);
+  const read = await digestScanOf(runtime, session.id, headerCwd);
   if (!read.ok) {
     console.warn(`[sentinel] lesson session read failed: ${read.error}`);
   }
-  const events = read.ok ? read.events : [];
-  const project = deriveProject(foldCwd(headerCwd, events));
+  const cwd = read.ok ? read.cwd : foldCwd(headerCwd, []);
+  const project = deriveProject(cwd);
   bucketOf(runtime, session.id, project);
   const messages = runtime.deps.messages();
   const armed = armedRulesOf(rules, project);
@@ -872,10 +903,9 @@ async function digestMessageOf(
   }
   const digest = renderArmedDigest(armed, messages, settings.maxInjectedRules);
   const shown = shownArmedRules(armed, settings.maxInjectedRules);
-  const prior = priorDigestOf(session, events);
   const replacement = `${messages.digestReplacesEarlier}\n\n${digest}`;
   const message = createUserMessage({
-    content: [{ type: "text", text: prior.logged ? replacement : digest }],
+    content: [{ type: "text", text: read.ok && read.logged ? replacement : digest }],
     source: { kind: LESSON_SOURCE_KIND, form: "instructions" },
   });
   runtime.deps.noteLessons?.(armed.length, shown.length);
@@ -1070,6 +1100,7 @@ function wireSessionEvents(host: LessonsHost, runtime: LessonsRuntime): void {
       if (session === null) {
         return;
       }
+      runtime.scans.delete(session.id);
       const first = !runtime.settled.has(session.id);
       void (async (): Promise<void> => {
         try {
@@ -1355,19 +1386,52 @@ function wireDigestCommand(host: LessonsHost, runtime: LessonsRuntime): void {
   if (commands === null) {
     return;
   }
-  const dispose = disposeOf(
-    commands.register({
-      name: "lessons-digest",
-      description: runtime.deps.messages().digestCommandDescription,
-      input: { hint: runtime.deps.messages().digestInputHint },
-      recordInput: false,
-      handler: async (invocation: unknown) =>
-        digestHandler(runtime, isRecord(invocation) ? invocation : {}),
-    }),
-  );
-  if (dispose !== null) {
-    host.effect?.(() => dispose, "sentinel: lessons-digest command");
-  }
+  host.effect?.(() => {
+    let dispose: (() => void) | null = null;
+    const mount = (): void => {
+      try {
+        dispose?.();
+      } catch (error) {
+        console.warn(`[sentinel] lessons-digest command dispose failed: ${reasonOf(error)}`);
+      }
+      dispose = null;
+      try {
+        const messages = runtime.deps.messages();
+        dispose = disposeOf(
+          commands.register({
+            name: "lessons-digest",
+            description: messages.digestCommandDescription,
+            input: { hint: messages.digestInputHint },
+            recordInput: false,
+            handler: async (invocation: unknown) =>
+              digestHandler(runtime, isRecord(invocation) ? invocation : {}),
+          }),
+        );
+        if (dispose === null) {
+          console.warn(
+            "[sentinel] lessons-digest command registration returned no disposer; later locale changes cannot replace it",
+          );
+        }
+      } catch (error) {
+        console.warn(`[sentinel] lessons-digest command registration failed: ${reasonOf(error)}`);
+      }
+    };
+    mount();
+    const off = onOf(host, SETTINGS_UPDATED_EVENT, (...args: unknown[]) => {
+      const [namespace] = args;
+      if (namespace === LOCALE_SETTINGS_NAMESPACE) {
+        mount();
+      }
+    });
+    return () => {
+      off?.();
+      try {
+        dispose?.();
+      } catch (error) {
+        console.warn(`[sentinel] lessons-digest command dispose failed: ${reasonOf(error)}`);
+      }
+    };
+  }, "sentinel: lessons-digest command");
 }
 
 // ── 衰减定时器 ────────────────────────────────────────────────────────────

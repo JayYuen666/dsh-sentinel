@@ -97,11 +97,11 @@ Five sections, in order:
 
 | Section | What lives there |
 |---|---|
-| Overview | Per-segment counters, final tool result totals, the yielded-segment list, and the official recovery queue. The four segment switches live on their own segment sections |
+| Overview | Per-segment process counters, persistent rule stock, final tool result totals, the latest manual gate run, the yielded-segment list, and the official recovery queue. The four segment switches live on their own segment sections |
 | Guard | The breaking switch, the judge-cost counter switch, and extra secret and credential patterns |
 | Gate | The gate switch, the per-turn inject quota, the per-batch shared budget, extra pnpm scripts, the security audit switch, and the two deployment values |
 | Rescue | In-turn resume delays and caps, continue delays and caps, and the unfinished-todo policy |
-| Lessons | Promote and demote marks, the decay window, the injected rule statement ceiling, and the rule table with its detail panel |
+| Lessons | Promote and demote marks, the decay window, the injected rule statement ceiling, the rule table with per-row actions (arm, reject, demote, archive, revive, edit, delete), automatic and manual refresh, and the evidence panel |
 
 Plus a detail card under `plugins.bundle.config`, keyed by the package name. Its card view draws only a one-line subtitle; its page view renders the Overview page. It never submits.
 
@@ -109,7 +109,7 @@ Plus a detail card under `plugins.bundle.config`, keyed by the package name. Its
 
 ## <img src="https://api.iconify.design/lucide/radio.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data namespace
 
-Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel`, `toggle`, `resume`, `reask`, `rules`, `lessonAction`, `lessonDetail`, `restore`, `restoreDecide`. `restore` is a stream: it forwards the official auto-resume view and takes a `signal` to stop. `reask` stops the running turn and asks the same thing again, deduplicated by the caller's `requestId`. Every refusal comes back as data — `{ok: false, code, status}` — rather than as an exception, so a card can render the reason without catching anything. `state` and `stats` carry `results`: the `total`, `succeeded` and `failed` counts of the final outcomes the host reports on `tools/result`. An outcome with `isError: true` increments `failed`. A call refused during pre-execute is delivered as an error result and is counted. These counters are process-local and restart at zero; the counts do not attribute a failure to a segment.
+Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel`, `toggle`, `resume`, `reask`, `rules`, `lessonAction`, `lessonDetail`, `restore`, `restoreDecide`. `restore` is a stream: it forwards the official auto-resume view and takes a `signal` to stop. `reask` stops the running turn and asks the same thing again, deduplicated by the caller's `requestId`. Every refusal comes back as data — `{ok: false, code, status}` — rather than as an exception, so a card can render the reason without catching anything. `state` and `stats` carry `results`: the `total`, `succeeded` and `failed` counts of the final outcomes the host reports on `tools/result`. An outcome with `isError: true` increments `failed`. A call refused during pre-execute is delivered as an error result and is counted. These counters are process-local and restart at zero; the counts do not attribute a failure to a segment. `run` starts a manual gate batch for a session: it clears that session’s repair-chain quota before the batch starts, and its running, passed or failed result is recorded under `state.gate.lastManual`. `stats.lessons` reads the persisted per-status rule stock and lesson record count from the lesson store and survives restarts; the four segment counters in `state` are process-local. Gate batch failures and rescue transient failures, max-tokens continues and unfinished turns are reported to the lesson bus as lesson signals.
 
 ## <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 
@@ -122,7 +122,7 @@ Everything is stored under `$DSH_HOME`: `data/sentinel/lessons.db` holds the rul
 ## <img src="https://api.iconify.design/lucide/triangle-alert.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Known boundaries
 
 - **A restart is not a resume.** This package resumes a turn inside one process. A process that died needs the official auto-resume bundle; without it, the rescue page says so and nothing else happens.
-- **The gate retries within the same turn.** A failed batch steers the agent via `agent.steer` and retries in the same turn; `gateMaxInjectsPerTurn` caps retries per turn under the key `gate:<sid>:<turn>`, cleared when the repair chain passes or a manual run passes. `gateBudgetMs` is a per-batch budget and each same-turn retry takes a fresh one.
+- **The gate retries within the same turn.** A failed batch steers the agent via `agent.steer` and retries in the same turn; `gateMaxInjectsPerTurn` caps retries per turn under the key `gate:<sid>:<turn>`, cleared when the repair chain passes. A manual run clears that session’s quota before starting and keeps its latest result in `state.gate.lastManual`. `gateBudgetMs` is a per-batch budget and each same-turn retry takes a fresh one.
 - **The guard sees command text, not intent.** A destructive action hidden behind a program that builds its own arguments at runtime is out of reach. It raises the cost of an accident; it does not make one impossible.
 
 ## <img src="https://api.iconify.design/lucide/circle-help.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> FAQ
@@ -131,9 +131,11 @@ Everything is stored under `$DSH_HOME`: `data/sentinel/lessons.db` holds the rul
 
 **Why does the settings card say a value is read-only?** That is one of the five deployment values. Edit the settings row’s `config:` block; it hot-reloads, and out-of-range values warn and fall back to the built-in default.
 
-**Why did my rule not get injected?** Rules only inject after a person confirms them. Look at the rule table; a candidate still waiting for confirmation is not armed.
+**Why did my rule not get injected?** Rules only inject after a person confirms them. Look at the rule table; a candidate still waiting for confirmation is not armed and can be armed from its row. The overview's “Armed at last digest” reading is a process snapshot that resets on restart, while “Rule stock” reads persisted per-status counts from the lesson store.
 
-**Why does the overview say a segment stepped aside?** At assembly it read a same-named service published by another plugin of the same capability. The whole segment skips wiring and names the plugin it yielded to; `state.yielded` reflects it live, and resuming the segment needs a re-assembly (restart or entry reload).
+**Why does the Lessons page show a single candidate?** Guard denials, gate failures and rescue events first accumulate as lesson evidence; crossing the threshold creates a candidate rule, and a candidate becomes armed only after manual confirmation on the Lessons page.
+
+**Why does the overview say a segment stepped aside?** The host currently exposes a same-named service published by another plugin of the same capability. The whole segment skips wiring and names the plugin it yielded to; `state.yielded` reflects it live. When that service is removed the segment wires itself back, and when the service returns it yields again, without a restart or entry reload.
 
 ## <img src="https://api.iconify.design/lucide/wrench.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Development
 

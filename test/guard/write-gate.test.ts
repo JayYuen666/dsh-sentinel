@@ -65,6 +65,16 @@ describe("writeGateDecisionOf", () => {
     assert.deepEqual(rig.seen, ["scan"]);
   });
 
+  it("只读的 str_replace_editor view 直接放行，不进入写闸任何一层", () => {
+    const rig = callsOf(EMPTY_SCAN);
+    const decision = writeGateDecisionOf(rig.hooks, "str_replace_editor", {
+      command: "view",
+      path: "a.ts",
+    });
+    assert.deepEqual(decision, { deny: undefined, secretCost: undefined });
+    assert.deepEqual(rig.seen, []);
+  });
+
   it("非补丁写工具解析不出目标时同样 fail-closed，不落到密钥层", () => {
     const rig = callsOf(EMPTY_SCAN);
     const decision = writeGateDecisionOf(rig.hooks, "write", {});

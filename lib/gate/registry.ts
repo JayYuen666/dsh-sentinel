@@ -291,36 +291,55 @@ function npmrcRegistries(projectRoot: string | undefined): ReadonlyMap<string, s
   return found;
 }
 
+/** 一次 registry 解析的上下文：环境变量与项目 .npmrc 在批量入口只取一次。 */
+interface RegistryContext {
+  readonly env: NodeJS.ProcessEnv;
+  readonly npmrc: ReadonlyMap<string, string> | undefined;
+}
+
+function registryContextOf(projectRoot: string | undefined): RegistryContext {
+  return { env: process.env, npmrc: npmrcRegistries(projectRoot) };
+}
+
+/** 显式 registry 不走解析：不读 .npmrc，免得给预检多一次无关的磁盘读取。 */
+function registryContextFor(options: RegistryLookupOptions): RegistryContext {
+  return options.registry === undefined
+    ? registryContextOf(options.projectRoot)
+    : { env: process.env, npmrc: undefined };
+}
+
+/** registry 根地址：环境变量优先，其次项目 .npmrc，最后公开 npm。 */
+function baseUrlOf(env: NodeJS.ProcessEnv, npmrc: ReadonlyMap<string, string> | undefined): string {
+  const fromEnv = env["npm_config_registry"] ?? env["NPM_CONFIG_REGISTRY"] ?? env["PNPM_REGISTRY"];
+  if (fromEnv !== undefined) {
+    return normalizedRegistry(fromEnv, DEFAULT_REGISTRY);
+  }
+  return normalizedRegistry(npmrc?.get("registry"), DEFAULT_REGISTRY);
+}
+
 /** registry 根地址：环境变量优先，其次项目 .npmrc，最后公开 npm。 */
 export function registryBaseUrl(
   env: NodeJS.ProcessEnv = process.env,
   projectRoot?: string,
 ): string {
-  const fromEnv = env["npm_config_registry"] ?? env["NPM_CONFIG_REGISTRY"] ?? env["PNPM_REGISTRY"];
-  if (fromEnv !== undefined) {
-    return normalizedRegistry(fromEnv, DEFAULT_REGISTRY);
-  }
-  return normalizedRegistry(npmrcRegistries(projectRoot)?.get("registry"), DEFAULT_REGISTRY);
+  return baseUrlOf(env, npmrcRegistries(projectRoot));
 }
 
 /** 按包名选 registry：@scope:registry 优先，其次默认源，最后公开 npm。 */
-function registryForPackage(
-  name: string,
-  env: NodeJS.ProcessEnv,
-  projectRoot: string | undefined,
-): string {
+function registryForPackageOf(name: string, context: RegistryContext): string {
+  const { env, npmrc } = context;
   if (name.startsWith("@") && name.includes("/")) {
     const key = `${name.slice(0, name.indexOf("/"))}:registry`;
-    const fromNpmrc = npmrcRegistries(projectRoot)?.get(key);
+    const fromNpmrc = npmrc?.get(key);
     if (fromNpmrc !== undefined) {
-      return normalizedRegistry(fromNpmrc, registryBaseUrl(env, projectRoot));
+      return normalizedRegistry(fromNpmrc, baseUrlOf(env, npmrc));
     }
     const fromEnv = env[`npm_config_${key}`] ?? env[`NPM_CONFIG_${key}`];
     if (fromEnv !== undefined) {
-      return normalizedRegistry(fromEnv, registryBaseUrl(env, projectRoot));
+      return normalizedRegistry(fromEnv, baseUrlOf(env, npmrc));
     }
   }
-  return registryBaseUrl(env, projectRoot);
+  return baseUrlOf(env, npmrc);
 }
 
 /** 包名 → registry packument URL（scoped 包保留 `@`，只编码斜杠）。 */
@@ -375,10 +394,11 @@ async function statusFromResponse(
  * 404 = 缺失；401/403 = 私有源或鉴权不可见，记 `unchecked`（不判缺失）；其它非 2xx、
  * 网络错误、超时、坏 JSON 都记 `unavailable`。外部 signal 取消优先于超时。
  */
-export async function lookupPackage(
+async function lookupPackageWith(
   name: string,
   version: string,
-  options: RegistryLookupOptions = {},
+  options: RegistryLookupOptions,
+  context: RegistryContext,
 ): Promise<RegistryLookupStatus> {
   if (isAborted(options.signal)) {
     return { kind: "aborted" };
@@ -393,10 +413,7 @@ export async function lookupPackage(
   options.signal?.addEventListener("abort", onAbort, { once: true });
   try {
     const response = await (options.fetch ?? fetch)(
-      packumentUrl(
-        options.registry ?? registryForPackage(name, process.env, options.projectRoot),
-        name,
-      ),
+      packumentUrl(options.registry ?? registryForPackageOf(name, context), name),
       {
         headers: { accept: "application/vnd.npm.install-v1+json" },
         signal: controller.signal,
@@ -420,6 +437,20 @@ export async function lookupPackage(
   }
 }
 
+/**
+ * 查询一个包在 registry 上是否有指定版本。
+ *
+ * 404 = 缺失；401/403 = 私有源或鉴权不可见，记 `unchecked`（不判缺失）；其它非 2xx、
+ * 网络错误、超时、坏 JSON 都记 `unavailable`。外部 signal 取消优先于超时。
+ */
+export async function lookupPackage(
+  name: string,
+  version: string,
+  options: RegistryLookupOptions = {},
+): Promise<RegistryLookupStatus> {
+  return lookupPackageWith(name, version, options, registryContextFor(options));
+}
+
 /** 去重后的直接依赖键，保持首次出现顺序。 */
 function uniqueDependencies(
   dependencies: readonly LockfileDependency[],
@@ -440,6 +471,7 @@ function uniqueDependencies(
 async function registryWorker(
   pending: IterableIterator<LockfileDependency>,
   options: RegistryCheckOptions,
+  context: RegistryContext,
   statuses: RegistryLookupStatus[],
   stopped: { value: boolean },
 ): Promise<void> {
@@ -449,9 +481,9 @@ async function registryWorker(
       return;
     }
     const dependency = next.value;
-    // lookupPackage 的契约是「不 reject」：网络、超时、坏响应都在内部折成状态。
+    // lookupPackageWith 的契约是「不 reject」：网络、超时、坏响应都在内部折成状态。
     // oxlint-disable-next-line eslint/no-await-in-loop -- 每个 worker 串行取下一格；并发在 worker 之间，不在这里
-    const status = await lookupPackage(dependency.name, dependency.version, options);
+    const status = await lookupPackageWith(dependency.name, dependency.version, options, context);
     if (status.kind === "aborted") {
       stopped.value = true;
       return;
@@ -483,9 +515,10 @@ export async function checkRegistryDependencies(
   const statuses: RegistryLookupStatus[] = [];
   const pendingIterator = pending[Symbol.iterator]();
   const stopped = { value: false };
+  const context = registryContextFor(options);
   await Promise.all(
     Array.from({ length: concurrency }, () =>
-      registryWorker(pendingIterator, options, statuses, stopped),
+      registryWorker(pendingIterator, options, context, statuses, stopped),
     ),
   );
   if (stopped.value || isAborted(options.signal)) {

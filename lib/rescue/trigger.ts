@@ -15,12 +15,12 @@
 import type { RequestFinishAction } from "@deepseek-ai/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import type { ContextFormed, UserMessage } from "@deepseek-ai/dsh-llm";
-import { arrayOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
+import { arrayOf, fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { CHECK_FINGERPRINT_UNFINISHED } from "../core/checks.ts";
 import type { CheckSink } from "../core/checks.ts";
 import type { SentinelSettings } from "../settings-schema.ts";
-import { classifyFailure } from "./failure-classify.ts";
-import type { FailureLike, LlmFailureLike } from "./failure-classify.ts";
+import { classifyFailure, fieldsOf } from "./failure-classify.ts";
+import type { LlmFailureLike } from "./failure-classify.ts";
 import {
   COMPLETED_REASON,
   MAX_TOKENS_REASON,
@@ -44,6 +44,7 @@ import type {
   TimerDisposer,
 } from "./resume-scheduler.ts";
 import type { UnfinishedSummary } from "./unfinished.ts";
+import type { LessonSignalReporter } from "../lessons/signal-report.ts";
 
 // ── 生产者身份：这条注入是本包发的 ────────────────────────────────────────────────
 //
@@ -104,6 +105,10 @@ export interface RescueRuntime {
   readonly checks?: RescueCheckHook;
   // 注入成功后的计数上报（编排层总览页读它）；手动重问也算一次中断恢复动作。
   readonly noteRescue?: (kind: "resume" | "continue" | "reask") => void;
+  /** 中断恢复事件上报经验总线；缺席时只跳过上报。 */
+  readonly reportLesson?: LessonSignalReporter;
+  /** 会话当前工作目录；缺席时上报不带 cwd。 */
+  readonly cwdOf?: (session: unknown) => string | undefined;
   // 请求级阶梯的累积次数：每个会话在同一个回合里补发过几次，回合结束时清零。
   readonly retries: Map<string, number>;
   // 发送失败时取出的待办快照：下次连接恢复时按原 fireAt 补发。调度器里的 suspended 标记
@@ -124,6 +129,33 @@ export interface RescueCheckHook {
 // 事件 payload 里的 agent 面：`session` 是对象、`followup` 是函数才算。
 export function isRescueAgent(value: unknown): value is RescueTurnAgent {
   return isRecord(value) && typeof value["followup"] === "function" && isRecord(value["session"]);
+}
+
+/** 经验上报是旁路：回调自身抛错只落日志，不能改写事件监听器永不 reject 的契约。 */
+function reportSignal(runtime: RescueRuntime, signal: Parameters<LessonSignalReporter>[0]): void {
+  try {
+    runtime.reportLesson?.(signal);
+  } catch (error) {
+    // gates-allow: [silent-catch] 经验上报是旁路：上报失败只落日志，不能挡住中断恢复的排期。
+    runtime.log.warn(`[sentinel] rescue lesson report failed: ${String(error)}`);
+  }
+}
+
+/** 瞬时失败的证据正文：归因串、错误码与原始消息能读到的都带上。 */
+function failureDetailOf(failure: Record<string, unknown>, reason: string): string {
+  const fields = fieldsOf(failure);
+  const head = fields.code === "" ? reason : `${reason} (${fields.code})`;
+  return fields.text === "" ? head : `${head}: ${fields.text}`;
+}
+
+/** 子代理会话不吃插件注入：rescue 文案写给用户，由根会话自己决定；旧 fake 无 header 时按根会话处理。 */
+function isRootSession(session: unknown): boolean {
+  const header = fieldOf(session, "header");
+  if (!isRecord(header)) {
+    return true;
+  }
+  const depth = fieldOf(header, "delegationDepth");
+  return !(typeof depth === "number" && depth > 0) && fieldOf(header, "origin") !== "subagent";
 }
 
 // 事件载荷收窄：agent 合格、turn 是安全整数、error 位原样带出。
@@ -180,9 +212,10 @@ function unwrapFailure(error: unknown, depth: number): LlmFailureLike | null {
   return null;
 }
 
-// 对外只交「有 / 没有」：`undefined` 表示这份 error 里读不到 failure 面。
-function failureFaceOf(error: unknown): FailureLike {
-  return unwrapFailure(error, FAILURE_UNWRAP_DEPTH) ?? undefined;
+// 读不到 failure 面时交回空对象：分类器与证据拼装都按同一份「字段全缺」处理。
+function failureFaceOf(error: unknown): Record<string, unknown> {
+  const face = unwrapFailure(error, FAILURE_UNWRAP_DEPTH);
+  return face === null ? {} : { ...face };
 }
 
 // 当前会话「下次要用的提供方」：`model.current()?.provider` 优先，回落 `options.provider`。
@@ -297,6 +330,10 @@ export interface InjectionInput {
 // 作废一次注入并记录（判据不成立不是错误，按 info 记，成因进日志）。
 function dropInjection(runtime: RescueRuntime, input: InjectionInput, reason: PrefireReason): void {
   runtime.scheduler.settle(input.sessionId, "skipped");
+  // 这次排期的未完成清单已经不发了：队列里那条待发检查一并撤掉，免得被别的来源的 flush 带走。
+  if (input.kind === "unfinished") {
+    runtime.checks?.clear(input.sessionId);
+  }
   runtime.log.info(logSkip(input.sessionId, input.kind, reason));
 }
 
@@ -497,13 +534,28 @@ function handleError(runtime: RescueRuntime, raw: unknown): void {
   if (payload === null) {
     return;
   }
-  const verdict = classifyFailure(failureFaceOf(payload.error));
+  const failure = failureFaceOf(payload.error);
+  const verdict = classifyFailure(failure);
   const sessionId = sessionIdOf(payload.agent.session);
-  if (sessionId === "" || !verdict.resumable) {
-    runtime.log.info(logSkip(sessionId, "resume", verdict.reason));
+  if (sessionId === "" || !isRootSession(payload.agent.session)) {
     return;
   }
   const config = runtime.config();
+  if (!config.rescueEnabled) {
+    runtime.log.info(logSkip(sessionId, "resume", "plugin-disabled"));
+    return;
+  }
+  if (!verdict.resumable) {
+    runtime.log.info(logSkip(sessionId, "resume", verdict.reason));
+    return;
+  }
+  reportSignal(runtime, {
+    category: "transient-failure",
+    cwd: runtime.cwdOf?.(payload.agent.session),
+    sessionId,
+    signature: verdict.reason,
+    detail: failureDetailOf(failure, verdict.reason),
+  });
   const chainDelayMs =
     runtime.scheduler.resumeCountOf(sessionId) > 0 ? config.rescueChainResumeDelayMs : undefined;
   scheduleInjection(runtime, {
@@ -526,6 +578,11 @@ export function continueMaxTokens(
   agent: RescueInjectAgent,
   fallbackTurn?: number,
 ): boolean {
+  if (!runtime.config().rescueEnabled) {
+    runtime.maxTokens.take(sessionId);
+    runtime.log.info(logSkip(sessionId, "continue", "plugin-disabled"));
+    return false;
+  }
   const noted = runtime.maxTokens.take(sessionId);
   // idle 可能早于 session/event 到达：此时记录还没记上，但 idle 读到的 turn/end 已经
   // 证明这一轮被截断，直接用那个回合号续写；迟到的事件由 handledTurn 拦掉。
@@ -536,6 +593,13 @@ export function continueMaxTokens(
   if (noted === undefined) {
     runtime.maxTokens.forget(sessionId);
   }
+  reportSignal(runtime, {
+    category: "max-tokens",
+    cwd: runtime.cwdOf?.(agent.session),
+    sessionId,
+    signature: "max-tokens",
+    detail: `turn ${String(turn)} ended at max-tokens`,
+  });
   return scheduleInjection(runtime, { agent, sessionId, turn, kind: "continue" });
 }
 
@@ -565,16 +629,27 @@ function noteUnfinished(
   sessionId: string,
   turn: number,
 ): void {
-  const summary = runtime.unfinishedOf(agent.session);
   const hook = runtime.checks;
+  const config = runtime.config();
+  if (!config.rescueEnabled) {
+    hook?.clear(sessionId);
+    return;
+  }
+  const summary = runtime.unfinishedOf(agent.session);
   if (summary.count > 0) {
-    const config = runtime.config();
+    reportSignal(runtime, {
+      category: "unfinished-turn",
+      cwd: runtime.cwdOf?.(agent.session),
+      sessionId,
+      signature: "unfinished-turn",
+      detail: `turn ${String(turn)} ended with ${String(summary.count)} open item(s)`,
+    });
     hook?.compose(
       sessionId,
       CHECK_FINGERPRINT_UNFINISHED,
       itemsTextOf(runtime.messages(), summary),
     );
-    if (config.rescueEnabled && config.rescueResumeOnOpenTodos) {
+    if (config.rescueResumeOnOpenTodos) {
       if (config.rescueUnfinishedSteerMode && runtime.scheduler.steerHandled(sessionId, turn)) {
         hook?.clear(sessionId);
         runtime.log.info(
@@ -610,7 +685,7 @@ function handleIdle(runtime: RescueRuntime, raw: unknown): void {
     return;
   }
   const sessionId = sessionIdOf(agent.session);
-  if (sessionId === "") {
+  if (sessionId === "" || !isRootSession(agent.session)) {
     return;
   }
   const end = lastTurnEndOf(runtime.eventsOf(agent.session));
@@ -658,7 +733,7 @@ function handleTurnStopping(runtime: RescueRuntime, raw: unknown): void {
     return;
   }
   const sessionId = sessionIdOf(agent.session);
-  if (sessionId === "") {
+  if (sessionId === "" || !isRootSession(agent.session)) {
     return;
   }
   if (runtime.scheduler.hasPending(sessionId)) {
@@ -710,10 +785,10 @@ export interface RescueHost {
   readonly effect?: (factory: () => () => void, label: string) => unknown;
 }
 
-/** 请求级阶梯要的那几件状态：配置、日志、累积次数、宿主定时器。 */
-function requestDepsOf(runtime: RescueRuntime): RequestRetryDeps {
+/** 请求级阶梯要的那几件状态：配置、日志、累积次数、宿主定时器与插件卸载信号。 */
+function requestDepsOf(runtime: RescueRuntime, lifetime: AbortSignal): RequestRetryDeps {
   const { config, log, retries, timeout } = runtime;
-  return { config, log, retries, ...(timeout === undefined ? {} : { timeout }) };
+  return { config, log, retries, lifetime, ...(timeout === undefined ? {} : { timeout }) };
 }
 
 // 把一次 `ctx.on` 的返还收成 disposer 并立刻交给 `ctx.effect` 回收。
@@ -724,6 +799,8 @@ export function wireRescue(host: RescueHost, runtime: RescueRuntime): void {
     return;
   }
   const disposed: (() => void)[] = [];
+  // 卸载信号：正在等待的请求级阶梯随它落定，避免 `agent/request-finish` waterfall 永不返回。
+  const lifetime = new AbortController();
   const fail = (event: string, error: unknown): void => {
     runtime.log.error(`[sentinel] rescue listener failed (${event}): ${String(error)}`);
   };
@@ -783,12 +860,13 @@ export function wireRescue(host: RescueHost, runtime: RescueRuntime): void {
   });
   // waterfall 监听接口：官方的 `next` 由本阶梯决定什么时候问、问完怎么答。
   bind("agent/request-finish", (raw: unknown, next: unknown): Promise<RequestFinishAction> =>
-    handleRequestFinish(requestDepsOf(runtime), raw, next),
+    handleRequestFinish(requestDepsOf(runtime, lifetime.signal), raw, next),
   );
   if (disposed.length === 0) {
     return;
   }
   const release = (): void => {
+    lifetime.abort(new Error("dsh-sentinel rescue listeners disposed"));
     for (const dispose of disposed) {
       dispose();
     }

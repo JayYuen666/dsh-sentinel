@@ -28,6 +28,7 @@ import { dockerDanger, kubectlDanger } from "./container-rules.ts";
 import {
   codeFlagOf,
   codeInterpreterHead,
+  isCodeInterpreterName,
   isPythonInterpreterName,
   PYPY_BIN_NAME,
   PYTHON_BIN_NAME,
@@ -221,7 +222,7 @@ const binForms = (token: ShellToken): readonly [string, string] => [
 
 /** 该词是否命中命令词表（大小写敏感的 POSIX 词，如 `git`/`npm`）。 */
 const isExactBinIn = (token: ShellToken, names: ReadonlySet<string>): boolean =>
-  binForms(token).some((name) => names.has(name));
+  binForms(token).some((name) => names.has(name.toLowerCase()));
 
 /** 该词的包装词身份（两形任一即算，`/usr/bin/sudo` 与 `sudo` 同源）。 */
 const wrapperBins = (token: ShellToken): readonly string[] => binForms(token);
@@ -1119,25 +1120,59 @@ const MIGRATE_LAUNCHERS: ReadonlySet<string> = new Set([
 /** 启动器与命令之间的子命令：`uv run` / `poetry run` / `pnpm exec` / `pnpm dlx` 等。 */
 const MIGRATE_RUN_SUBS: ReadonlySet<string> = new Set(["run", "exec", "dlx", "x"]);
 
-/** 包管理器"旗标 + 空格 + 取值"的全局旗标；迁移启动器前缀与包管理器判定共用。 */
-const PKG_VALUE_FLAGS = new Set(["--filter", "--prefix", "--cwd", "-C", "--dir", "--registry"]);
+/** 迁移启动器前，"旗标 + 空格 + 取值"的全局旗标（自带等值写法 `--x=y` 占一词）。 */
+const PKG_VALUE_FLAGS = new Set([
+  "--filter",
+  "-F",
+  "--prefix",
+  "--cwd",
+  "-C",
+  "--dir",
+  "--directory",
+  "--registry",
+  "--project",
+  "--python",
+  "--from",
+  "--with",
+  "--group",
+  "--extra",
+  "--gemfile",
+  "--workspace",
+  "-w",
+  "--reporter",
+  "--loglevel",
+  "--cache",
+  "--cache-dir",
+  "--index-url",
+  "--extra-index-url",
+  "--userconfig",
+  "-W",
+  "-X",
+]);
 
 /** 迁移命令之前的词是否全是启动器（含 `run`/`-m` 与包管理器旗标）。
+ *  启动器一旦出现就一直有效：`pnpm --filter foo exec prisma migrate` 与
+ *  `python -X dev -m manage.py migrate` 的 `exec`/`-m` 不再要求紧贴启动器。
  *  `grep manage.py migrate` 因 `grep` 不是启动器而仍然不命中。 */
 function isMigrateLauncherPrefix(words: readonly string[]): boolean {
   let index = 0;
   let ok = true;
+  let seenLauncher = false;
+  let seenPython = false;
   while (index < words.length && ok) {
     /* v8 ignore next —— while 条件已保证下标在界内 */
     const word = words[index] ?? "";
-    const prev = words[index - 1];
-    if (MIGRATE_LAUNCHERS.has(word) || isPythonInterpreterName(word)) {
+    const lower = word.toLowerCase();
+    const python = isPythonInterpreterName(word);
+    if (MIGRATE_LAUNCHERS.has(lower) || python) {
+      seenLauncher = true;
+      seenPython ||= python;
       index += 1;
-    } else if (word === "-m" && prev !== undefined && isPythonInterpreterName(prev)) {
+    } else if (lower === "-m" && seenPython) {
       index += 1;
-    } else if (MIGRATE_RUN_SUBS.has(word) && prev !== undefined && MIGRATE_LAUNCHERS.has(prev)) {
+    } else if (MIGRATE_RUN_SUBS.has(lower) && seenLauncher) {
       index += 1;
-    } else if (word.startsWith("-") && prev !== undefined) {
+    } else if (word.startsWith("-") && seenLauncher) {
       index += PKG_VALUE_FLAGS.has(word) ? 2 : 1;
     } else {
       ok = false;
@@ -1186,22 +1221,28 @@ const MIGRATE_DRY_RUN_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
  * 这一族真正的命令词常常是 `python`/`npx`/`bundle` 的**参数**（`manage.py` 就是）。
  */
 function migrateDanger(words: readonly string[]): BashDenialKey | undefined {
-  const bins = words.map((word) => binNameOf(word));
+  const bins = words.map((word) => binNameOf(word).toLowerCase());
   let key: BashDenialKey | undefined;
   for (let index = 0; index < bins.length - 1 && key === undefined; index += 1) {
-    const atCommand = isMigrateLauncherPrefix(words.slice(0, index));
     /* v8 ignore next —— 循环条件已保证下标在界内 */
     const head = bins[index] ?? "";
-    const action = bins[index + 1];
-    const tail = bins[index + 2];
-    const dryRunFlags = ownLookup(MIGRATE_DRY_RUN_FLAGS, head);
-    const destructive =
-      atCommand &&
-      MIGRATE_PAIRS.some(([bin, verb]) => bin === head && verb === action) &&
-      (tail === undefined || !MIGRATE_READ_ONLY_TAILS.has(tail)) &&
-      !words.some((word) => dryRunFlags?.has(word) === true);
-    if (destructive) {
-      key = "dbMigrate";
+    const action = bins[index + 1]?.toLowerCase();
+    const isPair = MIGRATE_PAIRS.some(([bin, verb]) => bin === head && verb === action);
+    if (isPair) {
+      const atCommand = isMigrateLauncherPrefix(words.slice(0, index));
+      if (atCommand) {
+        const tail = bins[index + 2]?.toLowerCase();
+        const dryRunFlags = ownLookup(MIGRATE_DRY_RUN_FLAGS, head);
+        const destructive =
+          (tail === undefined || !MIGRATE_READ_ONLY_TAILS.has(tail)) &&
+          !words.some((word) => dryRunFlags?.has(word) === true);
+        if (destructive) {
+          key = "dbMigrate";
+        }
+      } else {
+        // 前缀一旦不是启动器，更长的前缀也不会再变回启动器：后续候选都不可能落在命令位置。
+        break;
+      }
     }
   }
   return key;
@@ -1223,7 +1264,7 @@ function infraDestructiveOf(
   tokens: readonly ShellToken[],
 ): BashVerdict | undefined {
   const words = tokens.map((token) => token.value);
-  const predicate = ownLookup(INFRA_DESTRUCTIVE, binNameOf(head.value));
+  const predicate = ownLookup(INFRA_DESTRUCTIVE, binNameOf(head.value).toLowerCase());
   const key = predicate?.(words) ?? migrateDanger(words);
   return key === undefined || !isBashDenialKey(key) ? undefined : { key };
 }
@@ -2552,7 +2593,7 @@ const COMMAND_RULES: readonly HeadRule[] = [
   },
   {
     matchesHead: (head) => {
-      const bin = binNameOf(head.value);
+      const bin = binNameOf(head.value).toLowerCase();
       return (
         ownLookup(INFRA_DESTRUCTIVE, bin) !== undefined ||
         MIGRATE_HEADS.has(bin) ||
@@ -2611,7 +2652,22 @@ function ruleAtCandidates(
   return denial;
 }
 
-/** 一个候选头的执行上下文结论：取不出体 / 体在磁盘或 base64 里 / 取代码串的非 shell 解释器 ⇒ 需确认；取到体 ⇒ 交回调下钻（并说明该按谁的方言读）。 */
+/** 候选头是否可能是执行上下文（shell / 解释器 / PowerShell / eval / 取体包装）。
+ *  只用于先做 O(1) 廉价过滤，避免给每个普通参数词都 `slice` 一份并把同步守卫拖成 O(n²)。 */
+function mayBeFaceHead(word: string): boolean {
+  const bin = binNameOf(word);
+  const lower = bin.toLowerCase();
+  return (
+    SHELL_BIN_NAMES.has(lower) ||
+    BODY_CARRYING_WRAPPERS.has(lower) ||
+    EVAL_BIN_NAMES.has(lower) ||
+    isPshellHead(bin) ||
+    lower === "env" ||
+    lower === "ssh" ||
+    isCodeInterpreterName(word)
+  );
+}
+
 function faceDenialOf(
   segText: string,
   words: readonly string[],
@@ -2655,11 +2711,14 @@ function segmentDenial(
     return best;
   }
   for (const start of starts) {
-    // "已确认危险"排在前：看不见才升级为需确认，看得见危险就用危险那条。
-    const face = faceDenialOf(segText, words.slice(start), drill);
-    best = preferSevere(ctx, best, face);
-    if (settled(ctx, best)) {
-      break;
+    const head = words[start];
+    if (head === undefined || mayBeFaceHead(head)) {
+      // "已确认危险"排在前：看不见才升级为需确认，看得见危险就用危险那条。
+      const face = faceDenialOf(segText, words.slice(start), drill);
+      best = preferSevere(ctx, best, face);
+      if (settled(ctx, best)) {
+        break;
+      }
     }
   }
   return best;
@@ -2751,7 +2810,7 @@ export function editTargetPath(
     return null;
   }
   if (name === "str_replace_editor") {
-    if (args["command"] === "view") {
+    if (typeof args["command"] === "string" && args["command"].toLowerCase() === "view") {
       return null;
     }
     const candidate = args["path"];

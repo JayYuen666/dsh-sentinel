@@ -196,9 +196,21 @@ const REFUSAL_CODE = z.enum([
 ]);
 const REFUSAL_STATUS = z.union([STATUS_BAD, STATUS_MISSING, STATUS_CONFLICT, STATUS_UNAVAILABLE]);
 
+const MANUAL_GATE_STATE = z.object({
+  runId: TEXT,
+  state: z.enum(["running", "passed", "failed"]),
+  command: TEXT.optional(),
+  problem: z.enum(["code-failure", "not-run"]).optional(),
+});
+const GATE_COUNTS = z.object({ runs: COUNT, fails: COUNT });
+
 const STATE_SHAPE: z.ZodType<SentinelStateView> = z.object({
   guard: z.object({ denied: COUNT, byRule: COUNT_RECORD }),
-  gate: z.object({ runs: COUNT, fails: COUNT }),
+  gate: z.object({
+    runs: COUNT,
+    fails: COUNT,
+    lastManual: MANUAL_GATE_STATE.nullable(),
+  }),
   rescue: z.object({ resumptions: COUNT, maxTokensContinues: COUNT, reasks: COUNT }),
   lessons: z.object({ armed: COUNT, injected: COUNT }),
   results: z.object({ total: COUNT, succeeded: COUNT, failed: COUNT }),
@@ -215,7 +227,7 @@ const STATE_SHAPE: z.ZodType<SentinelStateView> = z.object({
 const STATS_SHAPE: z.ZodType<SentinelStatsView> = z.object({
   lessons: z.object({ rules: COUNT_RECORD, count: COUNT }),
   guard: z.object({ denied: COUNT, byRule: COUNT_RECORD }),
-  gate: z.object({ runs: COUNT, fails: COUNT }),
+  gate: GATE_COUNTS,
   rescue: z.object({ resumptions: COUNT, maxTokensContinues: COUNT, reasks: COUNT }),
   results: z.object({ total: COUNT, succeeded: COUNT, failed: COUNT }),
 });

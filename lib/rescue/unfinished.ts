@@ -35,16 +35,26 @@ interface Tally {
   items: string[];
 }
 
-/** 从一组条目里数未闭合项；`open` 判据与标题读取都逐项守卫。 */
+/** 逐条取文字：timeline 任务用 `title`，官方 todos 的 `TodoItem` 用 `content`。 */
+function itemTextOf(entry: unknown): string | undefined {
+  const title = fieldOf(entry, "title");
+  if (typeof title === "string" && title.length > 0) {
+    return title;
+  }
+  const content = fieldOf(entry, "content");
+  return typeof content === "string" && content.length > 0 ? content : undefined;
+}
+
+/** 从一组条目里数未闭合项；`open` 判据与条目文字读取都逐项守卫。 */
 function tallyOf(entries: readonly unknown[], isOpen: (status: string) => boolean): Tally {
   const tally: Tally = { count: 0, items: [] };
   for (const entry of entries) {
     const status = fieldOf(entry, "status");
     if (typeof status === "string" && isOpen(status)) {
       tally.count += 1;
-      const title = fieldOf(entry, "title");
-      if (typeof title === "string" && title.length > 0) {
-        tally.items.push(title);
+      const text = itemTextOf(entry);
+      if (text !== undefined) {
+        tally.items.push(text);
       }
     }
   }

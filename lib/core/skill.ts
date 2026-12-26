@@ -2,6 +2,7 @@
 //
 // 技能只提供操作说明，不携带可执行文件；它通过宿主 `ctx.skills.register` 进入技能目录，
 // 由模型或用户按需加载，因此正文中的工具名、段名与设置键必须与实际注册面一致。
+import type { SkillRegistration } from "@deepseek-ai/dsh-skill";
 
 export const SENTINEL_SKILL_NAME = "dsh-sentinel";
 
@@ -42,14 +43,7 @@ export const SENTINEL_SKILL_CONTENT = [
 ].join("\n");
 
 /** 注册给 `ctx.skills.register` 的对象；调用方提供 lifecycle 承接 disposer。 */
-export function sentinelSkill(): {
-  name: string;
-  description: string;
-  whenToUse: string;
-  content: string;
-  source: "runtime";
-  provider: "dsh-sentinel";
-} {
+export function sentinelSkill(): SkillRegistration & { readonly whenToUse: string } {
   return {
     name: SENTINEL_SKILL_NAME,
     description:

@@ -15,11 +15,11 @@ import path from "node:path";
 
 const PKG_DIR = path.resolve(import.meta.dirname, "..");
 
-/** 拦截条目产物体积预算：实测 332,363 B，取 342,000 B（约 3% 余量）。
+/** 拦截条目产物体积预算：实测 342,206 B，取 345,000 B（不足 1% 余量）。
  *  余量按当轮增量的性质定：判据本体与文案的改动只留百分之几，翻倍一定会顶穿。
- *  本轮提到 342,000：增量来自 sentinel_status / sentinel_preview 两个只读工具、dsh-sentinel
- *  运行时技能及其注册接线，属判据本体与文案。 */
-const HOST_BUDGET_BYTES = 342_000;
+ *  本轮提到 345,000：增量来自按宿主服务变更重判让出并增量装卸四段、手动门禁结果记账与
+ *  判定链共享记忆，属判据本体。 */
+const HOST_BUDGET_BYTES = 345_000;
 /** 设置条目产物体积预算：实测约 11.1 KB，取 11,600 B（约 2% 余量）。与拦截条目分属两个 bulkhead 条目。
  *  本轮提到 11,600：增量是宿主热重载时部署字段越界告警并回落内置默认的校验包装，属判据本体。 */
 const SETTINGS_BUDGET_BYTES = 11_600;

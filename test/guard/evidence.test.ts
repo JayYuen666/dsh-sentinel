@@ -750,6 +750,13 @@ describe("callPathsOf / callPathOf 目标路径声明", () => {
     assert.deepEqual(callPathsOf("apply_patch", { paths: ["a.ts", "b.ts"] }), ["a.ts", "b.ts"]);
   });
 
+  it("mcp 移动/复制工具按 source + destination 记两个目标", () => {
+    assert.deepEqual(
+      callPathsOf("mcp__filesystem__move_file", { source: "a.ts", destination: "b.ts" }),
+      ["a.ts", "b.ts"],
+    );
+  });
+
   it("str_replace_editor 只认 path（view 是只读，不算目标）", () => {
     assert.deepEqual(callPathsOf("str_replace_editor", { path: "a.ts" }), ["a.ts"]);
     assert.deepEqual(callPathsOf("str_replace_editor", { path: "a.ts", command: "view" }), [
@@ -771,6 +778,16 @@ describe("callPathsOf / callPathOf 目标路径声明", () => {
         filePaths: ["d.ts"],
       }),
       ["a.ts", "b.ts", "c.ts", "d.ts"],
+    );
+  });
+
+  it("只读动作的数组目标仍进入取证路径", () => {
+    assert.deepEqual(
+      callPathsOf("str_replace_editor", {
+        command: "view",
+        paths: ["a.ts", "", 3, "b.ts", "a.ts"],
+      }),
+      ["a.ts", "b.ts"],
     );
   });
 

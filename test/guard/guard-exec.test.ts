@@ -83,6 +83,13 @@ describe("不误伤：正常动作一律 undefined", () => {
     assert.equal(guard(exec("bash", { command: "rm -rf ./构建 输出" }, CN_ROOT)), undefined);
   });
 
+  it("str_replace_editor view 是只读检视，不被写闸误拦", () => {
+    assert.equal(
+      guard(exec("str_replace_editor", { command: "view", path: "./notes.txt" }, CN_ROOT)),
+      undefined,
+    );
+  });
+
   it("只读类工具哪怕目标是 .env 也不拦（读取面另有闸）", () => {
     const dotEnv = path.join(os.homedir(), ".env");
     assert.equal(guard(exec("read", { file_path: dotEnv })), undefined);

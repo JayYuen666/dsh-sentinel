@@ -9,7 +9,7 @@
 //     有订阅时缺席也缓存（靠 `settings/document-updated` 失效），无订阅才每次实时获取；
 //   - `realpathOf`：目标不存在时退到最深存在的祖先目录再拼回去。
 
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
@@ -19,6 +19,7 @@ import path from "node:path";
 import {
   canonicalizeOf,
   checkMessagesOf,
+  clearZvecIndexCache,
   comparableZvecRoot,
   gateMessagesOf,
   lessonMessagesOf,
@@ -101,18 +102,19 @@ describe("toolPresentOf：枚举得出时按真名判", () => {
     assert.deepEqual(legacyCalls, [
       ["all", scope],
       ["get", "bash", scope],
+      ["all", scope],
       ["get", "zg_search", scope],
     ]);
 
     const otherScope = { id: "agent-2" };
     assert.equal(legacy("bash", otherScope), true);
-    assert.deepEqual(legacyCalls.slice(3), [
+    assert.deepEqual(legacyCalls.slice(4), [
       ["all", otherScope],
       ["get", "bash", otherScope],
     ]);
   });
 
-  it("原始值作用域按值缓存，不同作用域分别枚举", () => {
+  it("每次调用重新枚举，不同作用域分别传入", () => {
     const allCalls: unknown[][] = [];
     const getCalls: unknown[][] = [];
     const legacy = toolPresentOf({
@@ -131,7 +133,7 @@ describe("toolPresentOf：枚举得出时按真名判", () => {
     assert.equal(legacy("bash", "agent-b"), true);
     assert.equal(legacy("bash", null), true);
 
-    assert.deepEqual(allCalls, [["agent-a"], ["agent-b"], [undefined]]);
+    assert.deepEqual(allCalls, [["agent-a"], ["agent-a"], ["agent-b"], [undefined]]);
     assert.deepEqual(getCalls, [
       ["bash", "agent-a"],
       ["bash", "agent-a"],
@@ -343,6 +345,69 @@ describe("zvecIndexedOf：只认通过覆盖校验的 .zvec-grep/manifest.json�
   });
 });
 
+describe("zvecIndexedOf：正结果缓存与失效", () => {
+  it("正结果命中缓存，清除缓存后重新探测", async () => {
+    const root = await makeRoot();
+    clearZvecIndexCache();
+    try {
+      await plantZvecIndex(root);
+      assert.equal(zvecIndexedOf(root), true);
+      await rm(path.join(root, ZVEC_DIR, ZVEC_MANIFEST), { force: true });
+      assert.equal(zvecIndexedOf(root), true, "有效期内命中缓存");
+      clearZvecIndexCache();
+      assert.equal(zvecIndexedOf(root), false, "清缓存后重新探测磁盘");
+    } finally {
+      clearZvecIndexCache();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("缓存超过有效期后重新探测", async () => {
+    const root = await makeRoot();
+    clearZvecIndexCache();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1_000_000);
+    try {
+      await plantZvecIndex(root);
+      assert.equal(zvecIndexedOf(root), true);
+      await rm(path.join(root, ZVEC_DIR, ZVEC_MANIFEST), { force: true });
+      assert.equal(zvecIndexedOf(root), true);
+      vi.setSystemTime(1_000_000 + 30_001);
+      assert.equal(zvecIndexedOf(root), false);
+    } finally {
+      vi.useRealTimers();
+      clearZvecIndexCache();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("缓存满了淘汰最早一条", async () => {
+    clearZvecIndexCache();
+    const roots: string[] = [];
+    try {
+      for (let index = 0; index < 65; index += 1) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- 每个索引根要落盘后才能进入下一次探测
+        const root = await makeRoot();
+        roots.push(root);
+        // oxlint-disable-next-line eslint/no-await-in-loop -- 每个索引根要落盘后才能进入下一次探测
+        await plantZvecIndex(root);
+      }
+      for (const root of roots) {
+        assert.equal(zvecIndexedOf(root), true);
+      }
+      const [first, second] = roots;
+      assert.ok(first !== undefined && second !== undefined);
+      await rm(path.join(first, ZVEC_DIR, ZVEC_MANIFEST), { force: true });
+      await rm(path.join(second, ZVEC_DIR, ZVEC_MANIFEST), { force: true });
+      assert.equal(zvecIndexedOf(first), false, "最早一条已被淘汰");
+      assert.equal(zvecIndexedOf(second), true, "较新的条目仍在缓存里");
+    } finally {
+      clearZvecIndexCache();
+      await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
+    }
+  });
+});
+
 describe("localeMessagesOf：文案语言跟随官方偏好，读坏了一律回中文", () => {
   it("偏好是 en 时交英文表", () => {
     const messages = localeMessagesOf({
@@ -389,6 +454,33 @@ describe("localeMessagesOf：文案语言跟随官方偏好，读坏了一律回
     assert.equal(describes, 1, "热路径不该每次 describe");
     notify?.(LOCALE_SETTINGS_NAMESPACE);
     assert.equal(messages().rmrf, MESSAGES.en.rmrf);
+  });
+
+  it("有订阅时缓存超过兜底有效期也会重新获取", () => {
+    let rows: readonly unknown[] = [{ ns: LOCALE_SETTINGS_NAMESPACE, value: { preference: "zh" } }];
+    let describes = 0;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(2_000_000);
+    try {
+      const messages = localeMessagesOf({
+        settings: {
+          describe: (): readonly unknown[] => {
+            describes += 1;
+            return rows;
+          },
+        },
+        on: (): void => undefined,
+      });
+      assert.equal(messages().rmrf, MESSAGES.zh.rmrf);
+      rows = [{ ns: LOCALE_SETTINGS_NAMESPACE, value: { preference: "en" } }];
+      assert.equal(messages().rmrf, MESSAGES.zh.rmrf);
+      assert.equal(describes, 1);
+      vi.setSystemTime(2_000_000 + 60_001);
+      assert.equal(messages().rmrf, MESSAGES.en.rmrf);
+      assert.equal(describes, 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("无订阅时每次实时获取，晚到的 locale 行不会永久失踪", () => {
@@ -440,6 +532,35 @@ describe("localeMessagesOf：文案语言跟随官方偏好，读坏了一律回
     assert.equal(messages().rmrf, MESSAGES.en.rmrf, "没收到失效信号前必须吃缓存");
     notify?.(LOCALE_SETTINGS_NAMESPACE);
     assert.equal(messages().rmrf, MESSAGES.zh.rmrf);
+  });
+
+  it("失效后 locale 行缺席或 describe 抛错时清掉旧缓存并回落默认语言", () => {
+    let rows: readonly unknown[] = [{ ns: LOCALE_SETTINGS_NAMESPACE, value: { preference: "en" } }];
+    let shouldThrow = false;
+    let notify: ((namespace: unknown) => void) | undefined;
+    const messages = localeMessagesOf({
+      settings: {
+        describe: (): readonly unknown[] => {
+          if (shouldThrow) {
+            throw new Error("describe failed");
+          }
+          return rows;
+        },
+      },
+      on: (_event: string, listener: (namespace: unknown) => void): void => {
+        notify = listener;
+      },
+    });
+    assert.equal(messages().rmrf, MESSAGES.en.rmrf);
+    rows = [];
+    notify?.(LOCALE_SETTINGS_NAMESPACE);
+    assert.equal(messages().rmrf, MESSAGES.zh.rmrf, "locale 行消失后不能沿用旧偏好");
+    rows = [{ ns: LOCALE_SETTINGS_NAMESPACE, value: { preference: "en" } }];
+    notify?.(LOCALE_SETTINGS_NAMESPACE);
+    assert.equal(messages().rmrf, MESSAGES.en.rmrf);
+    shouldThrow = true;
+    notify?.(LOCALE_SETTINGS_NAMESPACE);
+    assert.equal(messages().rmrf, MESSAGES.zh.rmrf, "describe 抛错后不能沿用旧偏好");
   });
 
   it("别的命名空间的失效信号不打断缓存", () => {

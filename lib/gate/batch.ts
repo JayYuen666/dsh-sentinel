@@ -61,9 +61,16 @@ export interface GateBatchDeps {
   readonly now?: () => number;
 }
 
-/** 本批是否全部通过；失败、not-run、预算跳过与取消都会把它置假。 */
+/** 本批是否全部通过，以及首个失败的门禁与结论；失败、not-run、预算跳过与取消都会把 `allPassed` 置假。 */
 interface BatchState {
   allPassed: boolean;
+  firstFailure?: { readonly gate: Gate; readonly outcome: GateProblem };
+}
+
+/** 一批门禁的返回值：是否全过，以及（若有）首个未过的门禁。 */
+export interface GateBatchResult {
+  readonly passed: boolean;
+  readonly failure?: { readonly gate: Gate; readonly outcome: GateProblem };
 }
 
 /** 注入与记录都允许同步或异步，统一 await，避免 `=> void` 放过 async rejection。 */
@@ -274,10 +281,11 @@ async function processGate(run: BatchRun, left: readonly Gate[]): Promise<void> 
   // 正值无穷表示不限预算，继续跑；只有 NaN / 负数（或小于最小有用窗口）才算耗尽。
   if (Number.isNaN(remaining) || remaining < MIN_USEFUL_GATE_MS) {
     run.batch.allPassed = false;
-    const skipped: GateOutcome = {
+    const skipped: GateProblem = {
       kind: "not-run",
       text: skippedText(run.messages, left, Number.isFinite(remaining) ? remaining : 0),
     };
+    run.batch.firstFailure ??= { gate, outcome: skipped };
     // 预算不足是整段尾部都没跑：每条都要有自己的记录，通知仍只发一次。
     await recordSkipped(run, left, 0, skipped);
     if (isAborted(run.signal)) {
@@ -288,6 +296,10 @@ async function processGate(run: BatchRun, left: readonly Gate[]): Promise<void> 
   }
   const outcome = await outcomeOf(run, gate, windowFor(remaining, left.length - 1));
   await recordOutcome(run, gate, outcome);
+  if (outcome.kind !== "pass") {
+    run.batch.allPassed = false;
+    run.batch.firstFailure ??= { gate, outcome };
+  }
   // 命令结束后信号翻转：结论已经记录，但不能再注入修复提示或继续下一条。
   if (isAborted(run.signal)) {
     run.batch.allPassed = false;
@@ -297,7 +309,6 @@ async function processGate(run: BatchRun, left: readonly Gate[]): Promise<void> 
     await processGate(run, left.slice(1));
     return;
   }
-  run.batch.allPassed = false;
   if (!(await takeAttempt(run, gate, outcome))) {
     await processGate(run, left.slice(1));
   }
@@ -391,9 +402,10 @@ function releaseAll(
  * 续跑时继续判断是否已经达到重开上限。本批在首次失败注入后即停，本函数永不 reject（执行器
  * 面的失败已在 `runGate` 里折成 not-run），走到 catch 说明是本包缺陷。
  */
-export async function runGateBatch(deps: GateBatchDeps): Promise<void> {
+export async function runGateBatch(deps: GateBatchDeps): Promise<GateBatchResult> {
   let hold: BatchHold | undefined;
   let cleanupGrants: readonly (() => void)[] = [];
+  let result: GateBatchResult = { passed: false };
   try {
     // 先冻结本批看到的数组：外部在执行期间改数组不能让“加了几次”和“减了几次”错位。
     const gates = [...deps.gates];
@@ -404,28 +416,35 @@ export async function runGateBatch(deps: GateBatchDeps): Promise<void> {
         deps.log,
         `[sentinel] ${deps.sessionId}: a gate batch is already running; this batch is skipped`,
       );
-      return;
+      return result;
     }
     if (gates.some((gate) => (deps.roots.activeGateRoots.get(gate.root) ?? 0) > 0)) {
       warnQuietly(
         deps.log,
         `[sentinel] ${deps.sessionId}: a gate batch is already running on this project root; this batch is skipped`,
       );
-      return;
+      return result;
     }
     const started = (deps.now ?? defaultNow)();
     hold = holdCounters(deps, gates);
+    const batch: BatchState = { allPassed: true };
     const run: BatchRun = {
       ...deps,
       gates,
       grants,
       started,
-      batch: { allPassed: true },
+      batch,
     };
     await processGate(run, gates);
-    if (run.batch.allPassed && gates.length > 0 && !isAborted(run.signal)) {
+    if (batch.allPassed && gates.length > 0 && !isAborted(run.signal)) {
       run.quota.delete(run.quotaKey);
     }
+    result = batch.allPassed
+      ? { passed: true }
+      : {
+          passed: false,
+          ...(batch.firstFailure === undefined ? {} : { failure: batch.firstFailure }),
+        };
   } catch (error) {
     errorQuietly(deps.log, `[sentinel] ${deps.sessionId}: gate batch failed: ${String(error)}`);
   } finally {
@@ -439,4 +458,5 @@ export async function runGateBatch(deps: GateBatchDeps): Promise<void> {
       );
     }
   }
+  return result;
 }

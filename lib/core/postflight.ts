@@ -162,10 +162,13 @@ export function preflightSignalOf(caller: AbortSignal | undefined): AbortSignal 
 /** 只读的检视：`read` / `view`，以及并存编辑器 `str_replace_editor` 的 view 动词。
  *  与读时记录认的接口刻意不同源：那里只管基线，这里还多认 `view` 这个独立工具名。 */
 export function isInspectCall(name: string, args: Record<string, unknown>): boolean {
+  const { command } = args;
   return (
     name === "read" ||
     name === "view" ||
-    (name === "str_replace_editor" && args["command"] === "view")
+    (name === "str_replace_editor" &&
+      typeof command === "string" &&
+      command.toLowerCase() === "view")
   );
 }
 
@@ -556,6 +559,10 @@ export async function preflightOnPostExecute(
 ): Promise<PostToolDecision> {
   const downstream: PostToolDecision = await advance();
   if (result.isError) {
+    return downstream;
+  }
+  const args = isRecord(exec.arguments) ? exec.arguments : {};
+  if (!isInspectCall(exec.name, args)) {
     return downstream;
   }
   const req = requestSafely(reqOf, exec);

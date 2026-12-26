@@ -137,17 +137,30 @@ describe("rememberObservedPath：后端自报的观察顺手记一形", () => {
     const absolute = path.join(W_ROOT, KEY_PATH);
     const real = path.join(W_ROOT, "real-rsa");
     const fs: PathsOnly = { processPath: (): string => real };
-    rememberObservedPath(fs, targetOf(absolute), { id: "s-1" });
+    rememberObservedPath(fs, targetOf(absolute), { agent: { session: { id: "s-1" } } });
     assert.equal(officialPathOf(absolute, undefined, "s-1"), real);
     assert.equal(officialPathOf(absolute, undefined), undefined);
   });
 
-  it("actor 的 id 不是字符串时按无作用域记", () => {
+  it("actor 的 session id 不是字符串时按无作用域记", () => {
     const absolute = path.join(W_ROOT, KEY_PATH);
     const real = path.join(W_ROOT, "real-rsa");
     const fs: PathsOnly = { processPath: (): string => real };
-    rememberObservedPath(fs, targetOf(absolute), { id: 42 });
+    rememberObservedPath(fs, targetOf(absolute), { agent: { session: { id: 42 } } });
     assert.equal(officialPathOf(absolute, undefined), real);
+  });
+
+  it("actor 是真实 ToolExecution 形状时把会话 id 当作用域", () => {
+    const absolute = path.join(W_ROOT, KEY_PATH);
+    const real = path.join(W_ROOT, "real-rsa");
+    const fs: PathsOnly = { processPath: (): string => real };
+    rememberObservedPath(fs, targetOf(absolute), {
+      agent: { session: { id: "s-real" } },
+      callId: "c1",
+      name: "write",
+    });
+    assert.equal(officialPathOf(absolute, undefined, "s-real"), real);
+    assert.equal(officialPathOf(absolute, undefined), undefined);
   });
 
   it("processPath 抛错时只丢这一形，不往外传", () => {

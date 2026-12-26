@@ -303,14 +303,15 @@ describe("发流：请求形状", () => {
     const first = captured.at(0);
     assert.ok(first !== undefined, "必须发出一次请求");
     assert.equal(first.options.system, digestSystemPrompt(zh));
-    const message = first.options.messages[0] as {
-      role: string;
-      content: readonly { type: string; text: string }[];
-      source: { kind: string; form: string };
-    };
+    const message = first.options.messages.at(0);
+    assert.ok(message !== undefined, "必须带一条用户帧");
     assert.equal(message.role, "user");
+    assert.equal(typeof message.id, "string", "消息由官方 createUserMessage 构造，带持久化 id");
     assert.deepEqual(message.source, { kind: "plugin:dsh-sentinel", form: "instructions" });
-    const body = message.content.at(0)?.text ?? "";
+    assert.equal(first.options.purpose, "sentinel-lessons-digest");
+    const block = message.content.at(0);
+    assert.ok(block?.type === "text");
+    const body = block.text;
     assert.equal(body.includes(`${QUOTE_MARK} 太慢了`), true);
     assert.equal(body.includes(zh.lessonsNoHistory), true, "背景段也进同一帧");
     assert.equal(first.options.signal instanceof AbortSignal, true);

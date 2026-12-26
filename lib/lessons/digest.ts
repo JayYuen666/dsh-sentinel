@@ -11,6 +11,8 @@
 // 文本面不定义在这里：差评投影在 negative-feedback.ts，system/用户帧拼装与产出解析在
 // digest-prompt.ts。本文件只剩「跑一次提炼」（取数 → 发流 → 建卡）。
 import { createHash } from "node:crypto";
+import { createUserMessage } from "@deepseek-ai/dsh-llm";
+import type { LlmRequestPurpose, RequestMessage } from "@deepseek-ai/dsh-llm";
 import type { SessionEvent } from "@deepseek-ai/dsh-session";
 import { errorText, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { deriveProject } from "./lesson-store.ts";
@@ -29,6 +31,15 @@ import { fill } from "./messages.ts";
 import type { SentinelLessonMessages } from "./messages.ts";
 
 export type { SessionEvent } from "@deepseek-ai/dsh-session";
+
+declare module "@deepseek-ai/dsh-llm/types" {
+  interface LlmRequestPurposeMap {
+    "sentinel-lessons-digest": true;
+  }
+}
+
+/** 经验提炼请求的 purpose：随请求进入传输元数据，供适配器识别这是插件发起的提炼调用。 */
+export const DIGEST_REQUEST_PURPOSE = "sentinel-lessons-digest" as const;
 
 /** 会话的归因读取：只要能读出 id 与工作目录就够，不替宿主重定必选性。 */
 export interface SessionLike {
@@ -49,7 +60,8 @@ export interface DigestStreamOptions {
   readonly provider: string;
   readonly model: string;
   readonly reasoningEffort?: string;
-  readonly messages: readonly unknown[];
+  readonly messages: readonly RequestMessage[];
+  readonly purpose: LlmRequestPurpose;
   readonly system: string;
   readonly signal: AbortSignal;
 }
@@ -249,12 +261,12 @@ async function streamDigestText(
         ? {}
         : { reasoningEffort: selection.reasoningEffort }),
       messages: [
-        {
-          role: "user",
+        createUserMessage({
           content: [{ type: "text", text: prompt }],
           source: { kind: LESSON_SOURCE_KIND, form: "instructions" },
-        },
+        }),
       ],
+      purpose: DIGEST_REQUEST_PURPOSE,
       system: digestSystemPrompt(messages),
       signal: controller.signal,
     });

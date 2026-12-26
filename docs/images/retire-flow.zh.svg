@@ -9,7 +9,7 @@
      style='display:block;max-width:100%;height:auto'>
 
   <title id='rt-title'>让出、迁移与旧包的退役</title>
-  <desc id='rt-desc'>让出是在装配时按段判定的；被让出的段整段不接线，恢复该段需重新装配；迁移是先装后卸；退役是发布后由维护者执行的命令。</desc>
+  <desc id='rt-desc'>让出按同名服务逐段判定；被让出的段整段不接线，服务移除后自动接回，迁移是先装后卸；退役是发布后由维护者执行的命令。</desc>
 
   <defs>
     <style>
@@ -226,9 +226,9 @@
       </g>
     </g>
 
-    <text x='74' y='45' class='rt-section'>1 · 装配时按段让出</text>
+    <text x='74' y='45' class='rt-section'>1 · 按同名服务逐段让出</text>
 
-    <text x='24' y='87'>装配时每段读同名服务键：<tspan class='rt-teal rt-bold'>读得到 →</tspan> 整段不接线并打一条</text>
+    <text x='24' y='87'>每段读同名服务键并监听服务变化：<tspan class='rt-teal rt-bold'>读得到 →</tspan> 整段不接线并打一条</text>
 
     <!-- 日志区域 -->
     <rect x='24' y='102' width='512' height='42' rx='9' class='rt-code-bg'/>
@@ -254,8 +254,8 @@
                               M-8 9V3H-2'/>
     </g>
 
-    <text x='76' y='347'>这是装配时的一次判定：被让出的段恢复运转</text>
-    <text x='76' y='373'>需要重新装配（<tspan class='rt-teal rt-bold'>重启或重载条目</tspan>）。</text>
+    <text x='76' y='347'>这是实时判定：被让出的段在服务移除后</text>
+    <text x='76' y='373'>自动接回，服务重新出现时再次让出。</text>
   </g>
 
   <!-- ================================

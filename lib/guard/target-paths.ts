@@ -2,6 +2,7 @@
 
 import path from "node:path";
 import {
+  fieldOf,
   isAncestorDirOf as isAncestorPathOf,
   isPathInside,
 } from "@jayyuen66/dsh-plugin-shared/tool";
@@ -127,7 +128,8 @@ const actorIdOf = (actor: object | undefined): string => {
   if (actor === undefined) {
     return "";
   }
-  const id: unknown = Reflect.get(actor, "id");
+  // 官方 `fs/observed` 第三参是 `ToolExecution`：会话在 `agent.session.id`（顶层没有 id）。
+  const id: unknown = fieldOf(fieldOf(fieldOf(actor, "agent"), "session"), "id");
   return typeof id === "string" ? id : "";
 };
 

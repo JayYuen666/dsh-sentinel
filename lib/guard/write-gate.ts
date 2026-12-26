@@ -2,7 +2,8 @@
 
 import type { JudgeCost } from "./judge-stats.ts";
 import type { WriteTarget, WriteTargetScan } from "./write-targets.ts";
-import { isApplyPatchToolName, isEditToolName } from "./tool-names.ts";
+import { isReadOnlyToolCall } from "./edit-targets.ts";
+import { isApplyPatchToolName, isEditToolName, isReadLikeToolName } from "./tool-names.ts";
 
 export interface SecretDecision {
   readonly reason: string | undefined;
@@ -35,6 +36,11 @@ export function writeGateDecisionOf(
   name: string,
   args: Record<string, unknown>,
 ): WriteGateDecision {
+  // 纯读取形态（`str_replace_editor view` / MCP 的 `action:"read"`）不写盘也不判密钥：
+  // 读取面的密钥闸走另一条路；这里提前退出，避免被下面的不透明写闸误判。
+  if (isReadLikeToolName(name, args["command"]) && isReadOnlyToolCall(args)) {
+    return { deny: undefined, secretCost: undefined };
+  }
   const scan = hooks.scan(name, args);
   // 写类工具解析不出目标时同样不能放行：补丁溢出与普通 edit 的畸形参数都属这一类。
   if (isEditToolName(name) && (scan.targets.length === 0 || scan.overflow)) {

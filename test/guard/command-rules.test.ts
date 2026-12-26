@@ -33,7 +33,7 @@ import {
   structureView,
 } from "../../lib/guard/command-segments.ts";
 import { MESSAGES, renderFix } from "../../lib/guard/messages.ts";
-import { askRequestOf, targetAskRequestOf } from "../../lib/guard/confirm.ts";
+import { askRequestFromHit, askRequestOf, targetAskRequestOf } from "../../lib/guard/confirm.ts";
 import { decideRule } from "../../lib/guard/mode-policy.ts";
 import type { PolicyFacts } from "../../lib/guard/mode-policy.ts";
 
@@ -1219,8 +1219,25 @@ describe("find / xargs 的整树删除：命令头不是 rm，但目标包住可
     );
   });
 
-  it("windows 方言不套 POSIX find 语义", () => {
+  it("windows 方言不套 POSIX find 语义，但 xargs 仍按自身语义判定", () => {
     assert.equal(bashVerdictOf("pwsh", { command: "find . -delete" }), undefined);
+    assert.equal(
+      bashVerdictOf("pwsh", { command: "xargs rm -rf" })?.verdict.key,
+      "nestedShellUnconfirmed",
+    );
+    assert.equal(
+      bashVerdictOf("pwsh", { command: String.raw`xargs rm -rf C:\Windows` })?.verdict.key,
+      "rmrf",
+    );
+  });
+
+  it("windows 宿主上的 xargs 目标按 Windows 字形判定", () => {
+    platformStub.value = "win32";
+    assert.equal(
+      bashVerdictOf("bash", { command: String.raw`xargs rm -rf C:\Windows` })?.verdict.key,
+      "rmrf",
+    );
+    resetStubs();
   });
 });
 
@@ -1989,6 +2006,14 @@ describe("绕过的路子回归：取代码串再执行、但看不见动作的�
     "uv --directory /tmp run python -c 'print(1)'",
     "poetry --directory ./x run python -c 'print(1)'",
     "npm --prefix /tmp exec python -c 'print(1)'",
+    'env python -c "print(1)"',
+    'sudo python -c "print(1)"',
+    'sudo -u root python -c "print(1)"',
+    'timeout 5 python -c "print(1)"',
+    'env node -e "process.exit()"',
+    'sudo uv run python -c "print(1)"',
+    'sudo npx node -e "process.exit()"',
+    'command node -e "process.exit()"',
   ];
 
   it.each(CODE_EVAL_ROWS)("%s ⇒ 需确认（不是放行，也不是判死）", (command) => {
@@ -4195,6 +4220,29 @@ describe("大括号分组", () => {
   });
 });
 
+describe("askRequestFromHit：直接消费已判定的命中", () => {
+  it("没有命中时不构造请求；显式处置为 ask 时按命中构造", () => {
+    const verdict = bashVerdict(GIT_RESET_HARD);
+    assert.ok(verdict !== undefined);
+    const hit = { verdict, command: GIT_RESET_HARD };
+    assert.equal(
+      askRequestFromHit(undefined, { severityOf: () => "ask" }, WORKSPACE_ASKABLE, MESSAGES.zh),
+      undefined,
+    );
+    const request = askRequestFromHit(
+      hit,
+      { severityOf: () => "ask" },
+      WORKSPACE_ASKABLE,
+      MESSAGES.zh,
+    );
+    assert.equal(request?.key, "gitResetHard");
+    assert.equal(
+      askRequestFromHit(hit, undefined, WORKSPACE_ASKABLE, MESSAGES.zh)?.key,
+      "gitResetHard",
+    );
+  });
+});
+
 describe("askRequestOf：只有 ask 档才构造请求", () => {
   it("命中但处置为 allow / deny 时交回 undefined（下游各自处理）", () => {
     const command = GIT_RESET_HARD;
@@ -4576,9 +4624,24 @@ describe("基础设施破坏族：terraform / docker / kubectl / 迁移命令", 
       "python -m alembic upgrade head",
       "pnpm exec prisma migrate deploy",
       "yarn prisma migrate deploy",
+      "pnpm --filter foo exec prisma migrate deploy",
+      "pnpm -C dir exec prisma migrate deploy",
+      "uv --directory /tmp run prisma migrate deploy",
+      "python -X dev -m manage.py migrate",
+      "Python -m manage.py migrate",
+      "PRISMA migrate deploy",
     ]) {
       assert.equal(gitKeyOf(command), "dbMigrate", command);
     }
+  });
+
+  it("windows 大小写变体的基础设施命令词同样命中", () => {
+    assert.equal(gitKeyOf("Terraform destroy"), "tfDestroy");
+    assert.equal(gitKeyOf("Tofu apply -auto-approve"), "tfAutoApprove");
+    assert.equal(gitKeyOf("Docker.exe system prune -af"), "dockerPrune");
+    assert.equal(gitKeyOf("Docker compose down -v"), "composeDownVolumes");
+    assert.equal(gitKeyOf("KUBECTL.exe delete pod web-1"), "kubectlDelete");
+    assert.equal(gitKeyOf("GIT reset --hard"), "gitResetHard");
   });
 
   it("只读动作与干跑旗标不判（问用户是纯噪音）", () => {
@@ -4603,6 +4666,11 @@ describe("基础设施破坏族：terraform / docker / kubectl / 迁移命令", 
     assert.equal(gitKeyOf("grep manage.py migrate docs/"), undefined);
     assert.equal(gitKeyOf("rg prisma migrate src/"), undefined);
     assert.equal(gitKeyOf("npx prisma migrate deploy"), "dbMigrate");
+  });
+
+  it("启动器前缀兼容非取值旗标，非启动器阻断后续迁移候选", () => {
+    assert.equal(gitKeyOf("python -u -m manage.py migrate"), "dbMigrate");
+    assert.equal(gitKeyOf("python notes prisma migrate"), undefined);
   });
 
   it("包路径前缀与包装词都认（与其余族同一条纪律）", () => {

@@ -582,6 +582,38 @@ describe("预检：两条监听器", () => {
     );
   });
 
+  it("后执行：非检视调用不读取预检请求", async () => {
+    let calls = 0;
+    const reqOf: PreflightRequestOf = () => {
+      calls += 1;
+      return ABSENT_REQUEST;
+    };
+    assert.equal(
+      await preflightOnPostExecute(
+        execOf("bash", { command: "echo hi" }),
+        resultOf(false),
+        acceptNext,
+        reqOf,
+      ),
+      acceptDecision,
+    );
+    assert.equal(calls, 0);
+  });
+
+  it("后执行：检视调用的参数不是记录时按空对象继续", async () => {
+    let calls = 0;
+    const reqOf: PreflightRequestOf = () => {
+      calls += 1;
+      return ABSENT_REQUEST;
+    };
+    const exec = { ...execOf("read", {}), arguments: "not-a-record" };
+    assert.equal(
+      await preflightOnPostExecute(exec as PreExecuteParams[0], resultOf(false), acceptNext, reqOf),
+      acceptDecision,
+    );
+    assert.equal(calls, 1);
+  });
+
   it("后执行：成功读取时把引用面并进决定", async () => {
     const fsTree = fakeFsOf();
     const reqOf: PreflightRequestOf = () =>

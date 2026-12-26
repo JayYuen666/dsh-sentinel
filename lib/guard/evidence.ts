@@ -18,6 +18,7 @@ import path from "node:path";
 import type { ToolCallRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import { editTargetPath } from "./danger-rules.ts";
+import { declaredTargets } from "./edit-targets.ts";
 import type {
   DeliveryWatermark,
   FactEvidenceInput,
@@ -565,6 +566,10 @@ export function callPathsOf(name: string, args: Record<string, unknown>): string
   const gatePath = editTargetPath(name, args);
   if (gatePath !== null) {
     return [gatePath];
+  }
+  const declared = declaredTargets(args);
+  if (declared.length > 0) {
+    return declared;
   }
   const targets: string[] = [];
   const candidate =

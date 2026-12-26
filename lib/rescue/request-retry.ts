@@ -1,18 +1,19 @@
-// lib/rescue/request-retry.ts —— 请求级重试：官方重试策略放行之后的最后一级限速阶梯。
+// lib/rescue/request-retry.ts —— 请求级重试：官方重试处理器退场之后的最后一级限速阶梯。
 //
 // `agent/request-finish` 是官方 waterfall：每次模型请求尝试结束都会派发。外层 `llm-retry` 先按
-// 提供方的策略表态，它不吃这个码才把决定权交下来；成功等其它结束原因这里不接。本阶梯只接
-// 失败里的限速族（429、限流措辞、配额窗口）；5xx / 超时 / 传输中断这些「瞬时但不是限速」的
-// 形状仍归官方，本阶梯不越界去接。
+// 提供方的策略表态：它还能重试时在这里交出 `{kind:"retry"}`，本阶梯原样采纳；它退场（码表不含、
+// 额度用尽、提供方等待超过上限或策略放行）之后，本阶梯才接手。成功等其它结束原因这里不接。
+// 本阶梯只接失败里的限速族（429、限流措辞、配额窗口）；5xx / 超时 / 传输中断这些「瞬时但不是
+// 限速」的形状仍归官方，本阶梯不越界去接。
 //
-// 「官方吃不吃」读 payload 自带的 `retryPolicy`：那是适配器注册路由时算好的、llm-retry 这一
-// 次真正会用的策略。从设置行反推用户写了什么，既绕路又可能与实际捕获的那份不一致。
+// 「官方是否已经重试」只看下游在本次 waterfall 里交回了什么：`llm-retry` 的额度与等待上限由
+// 它自己按会话投影判定，本阶梯再读 payload 的 `retryPolicy` 推一次只会两边各说一套。
 //
 // 判据与 `failure-classify.ts` 同源（永久码、认证状态、余额措辞、限速措辞共用一份知识）：
 // 同一份载荷按调用路径给出相反答案，是这条链路最贵的一种错。
 //
-// 阶梯与上限是固定常量（`lib/core/defaults.ts`），不设设置键：这条腿只在官方策略不吃限速码
-// 时才会真的动起来，额度由常量限定。
+// 阶梯与上限是固定常量（`lib/core/defaults.ts`），不设设置键：这条腿只在官方退场后才会真的
+// 动起来，额度由常量限定。
 
 import type { RequestFinishAction } from "@deepseek-ai/dsh-agent";
 import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
@@ -53,6 +54,8 @@ export interface RequestRetryDeps {
   readonly retries: Map<string, number>;
   /** 宿主定时器投影（`ctx.timer.timeout`）；缺席时本阶梯不代等，请求按终态收束。 */
   readonly timeout?: (callback: () => void, delayMs: number) => unknown;
+  /** 插件卸载信号：卸载时中止等待，正在等待的 `agent/request-finish` waterfall 随之落定。 */
+  readonly lifetime?: AbortSignal;
 }
 
 /** 从 `agent/request-finish` 载荷里取出的那几位。 */
@@ -60,26 +63,8 @@ interface LadderInput {
   readonly sessionId: string;
   readonly provider: string;
   readonly failure: LlmFailureLike;
-  readonly retryPolicy: unknown;
   readonly providerRetryAfterMs: number | undefined;
   readonly signal: AbortSignal | undefined;
-}
-
-/** 官方 `normal` 策略是否已经覆盖这个码。
- *
- *  载荷来自未类型化的 waterfall 监听接口，这里只探官方 `ResolvedRetryPolicy` 里真正要用的两位
- *  （`mode` 与 `retryableCodes`），探不出就当官方不接手。`always` 模式**不算**独占：它先把
- *  决定权交给下游（`settleDownstream(next)`），下游不接时它也不接，本阶梯正好是最后一级。 */
-export function hostOwnsRetry(policy: unknown, failure: LlmFailureLike): boolean {
-  if (!isRecord(policy) || policy["mode"] !== "normal") {
-    return false;
-  }
-  const codes: unknown = policy["retryableCodes"];
-  const code: unknown = fieldOf(failure, "code");
-  if (!Array.isArray(codes) || typeof code !== "string" || code === "") {
-    return false;
-  }
-  return codes.some((row: unknown) => row === code);
 }
 
 /** QUOTA 码单独成判：它同时是「额度到了」与「分钟限速」的外衣，只有证据能分开。
@@ -124,11 +109,6 @@ export function isRequestRetryWorthy(failure: FailureLike): boolean {
     return false;
   }
   return fields.code === "QUOTA" ? quotaRetryWorthy(fields) : plainRetryWorthy(fields);
-}
-
-/** 官方不接、且失败值得重发时，本阶梯才接手。 */
-export function pluginLadderWorthy(policy: unknown, failure: LlmFailureLike): boolean {
-  return isRequestRetryWorthy(failure) && !hostOwnsRetry(policy, failure);
 }
 
 /** 第 n 档退避：超出档位取最后一档；空表落到封顶值（那张表是常量，空表只是形状上的保护）。 */
@@ -260,10 +240,23 @@ function ladderInputOf(raw: unknown): LadderInput | null {
     sessionId,
     provider: typeof provider === "string" ? provider : "",
     failure,
-    retryPolicy: fieldOf(raw, "retryPolicy"),
     providerRetryAfterMs: fieldsOf(failure).retryAfterMs,
     signal: signal instanceof AbortSignal ? signal : undefined,
   };
+}
+
+/** 把回合信号与插件卸载信号合成一条：任一触发都让等待收束。 */
+function retrySignalOf(
+  turnSignal: AbortSignal | undefined,
+  lifetime: AbortSignal | undefined,
+): AbortSignal | undefined {
+  if (turnSignal === undefined) {
+    return lifetime;
+  }
+  if (lifetime === undefined) {
+    return turnSignal;
+  }
+  return AbortSignal.any([turnSignal, lifetime]);
 }
 
 /** 最后一级：官方放行之后按固定阶梯补发同一个请求。 */
@@ -297,17 +290,24 @@ async function ladderStep(
   deps.log.info(
     `[sentinel] request retry scheduled (${input.sessionId}) in ${String(delayMs)}ms (${String(reserved)}/${String(DEFAULT_REQUEST_RETRY_MAX)})`,
   );
-  const aborted = await sleepWithAbort(timer, input.signal, delayMs);
+  const aborted = await sleepWithAbort(timer, retrySignalOf(input.signal, deps.lifetime), delayMs);
   if (aborted) {
-    // 等待期间被取消：这次没有补发，名额退回（仅当没有后来者覆盖时）。
+    // 等待期间被取消或插件卸载：这次没有补发，名额退回（仅当没有后来者覆盖时）。
     if (deps.retries.get(input.sessionId) === reserved) {
       lruPut(deps.retries, input.sessionId, count);
     }
-    deps.log.info(`[sentinel] request retry ladder ended (${input.sessionId}): turn aborted`);
+    deps.log.info(
+      deps.lifetime?.aborted === true
+        ? `[sentinel] request retry ladder ended (${input.sessionId}): plugin disposed`
+        : `[sentinel] request retry ladder ended (${input.sessionId}): turn aborted`,
+    );
     return null;
   }
   return { kind: "retry" };
 }
+
+/** 无决策出口：官方契约里没这条记录，waterfall 落成 undefined。 */
+const NO_DECISION: RequestFinishAction = undefined;
 
 /** `agent/request-finish` 的监听体：唯一能交回 `{kind:"retry"}` 的出口在本阶梯，其余一律让出。 */
 export async function handleRequestFinish(
@@ -317,22 +317,22 @@ export async function handleRequestFinish(
 ): Promise<RequestFinishAction> {
   const next = nextOf(nextRaw);
   const input = ladderInputOf(raw);
-  const letDownstream = async (): Promise<RequestFinishAction> =>
-    (await settleDownstream(deps, next)) ?? undefined;
-  if (input === null) {
-    return letDownstream();
-  }
-  const config = deps.config();
-  if (!config.rescueEnabled || providerExcluded(config, input.provider)) {
-    return letDownstream();
-  }
-  if (!pluginLadderWorthy(input.retryPolicy, input.failure)) {
-    return letDownstream();
-  }
+  // 先问下游：官方 `llm-retry` 还有重试额度时在这里交回 `{kind:"retry"}`，本阶梯原样采纳；
+  // 它退场（码表不含、额度用尽、等待超限或策略放行）之后才轮到本阶梯接手。
   const downstream = await settleDownstream(deps, next);
   if (downstream !== null) {
     return downstream;
   }
+  if (input === null) {
+    return NO_DECISION;
+  }
+  const config = deps.config();
+  if (!config.rescueEnabled || providerExcluded(config, input.provider)) {
+    return NO_DECISION;
+  }
+  if (!isRequestRetryWorthy(input.failure)) {
+    return NO_DECISION;
+  }
   // 阶梯的 `null` 是「这次不重试」，对外必须落成 `undefined`（官方契约里没这条记录）。
-  return (await ladderStep(deps, input)) ?? undefined;
+  return (await ladderStep(deps, input)) ?? NO_DECISION;
 }

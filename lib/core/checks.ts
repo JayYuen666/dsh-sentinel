@@ -1,8 +1,11 @@
-// lib/core/checks.ts —— 回合结束的「待办检查」合流：门禁失败与未完成清单进同一张表，
-// 一个回合只发一条消息。
+// lib/core/checks.ts —— 回合结束的「待办检查」队列：门禁失败与未完成清单进同一张表，
+// 各自按来源取用，同一来源的多条检查合成一条消息。
 //
-// 为什么合流：门禁与待办清单原本各发各的 `followup`，同一回合失败两处就是两条消息，模型要
-// 读两遍才拼得出"这一轮还剩什么"。合流后只有一条：抬头、逐条、一句动作要求。
+// 为什么合流：同一来源一次攒下多条时，逐条发就是几条消息，模型要读几遍才拼得出"这一轮
+// 还剩什么"。合流后只有一条：抬头、逐条、一句动作要求。
+//
+// 为什么按来源隔离：门禁与未完成清单的发送时机与去向不同（门禁 steer 进当前回合、未完成
+// 清单排延迟后 followup），一方结算时只能取走自己那一类，另一方的待发条目必须留在队列里。
 //
 // 去重的键是 `kind + fingerprint`：同一条门禁在同一个回合里重复报、或清单在一次结束里被算了
 // 两遍，都只留一条（后来的正文覆盖前一条，位次不动）。
@@ -44,8 +47,8 @@ export interface CheckEntry {
 export interface CheckQueue {
   /** 入队一条；同 `kind + fingerprint` 已存在时**原地覆盖**正文。 */
   readonly add: (sessionId: string, entry: CheckEntry) => void;
-  /** 取走该会话的全部检查并清空。 */
-  readonly take: (sessionId: string) => readonly CheckEntry[];
+  /** 取走该会话的检查并清空；给了 `kind` 时只取这一类，其余条目留在队列里。 */
+  readonly take: (sessionId: string, kind?: CheckKind) => readonly CheckEntry[];
   /** 丢掉该会话的**一条**检查（清单闭合时只撤自己那一条，不碰同回合的门禁条目）。 */
   readonly remove: (sessionId: string, kind: CheckKind, fingerprint: string) => void;
   /** 丢掉该会话的全部检查（回合取消、会话销毁）。 */
@@ -80,10 +83,23 @@ export function createCheckQueue(cap: number = CHECK_ENTRY_CAP): CheckQueue {
       }
       queues.set(sessionId, list);
     },
-    take: (sessionId: string): readonly CheckEntry[] => {
+    take: (sessionId: string, kind?: CheckKind): readonly CheckEntry[] => {
       const list = queues.get(sessionId);
-      queues.delete(sessionId);
-      return list ?? [];
+      if (list === undefined) {
+        return [];
+      }
+      if (kind === undefined) {
+        queues.delete(sessionId);
+        return list;
+      }
+      const taken = list.filter((item) => item.kind === kind);
+      const rest = list.filter((item) => item.kind !== kind);
+      if (rest.length === 0) {
+        queues.delete(sessionId);
+      } else {
+        queues.set(sessionId, rest);
+      }
+      return taken;
     },
     remove: (sessionId: string, kind: CheckKind, fingerprint: string): void => {
       const list = queues.get(sessionId);
@@ -154,6 +170,7 @@ export interface CheckSink {
 /**
  * 取出该会话积压的检查并发一条消息；空表什么也不做。
  *
+ * 给了 `kind` 时只取这一类，别的来源的待发条目原样留在队列里。
  * 发送失败不重新入队：会话可能已经关掉，重排只会反复撞同一处。调用点负责记日志。
  * @returns 是否真的发出了消息
  */
@@ -162,8 +179,9 @@ export function flushChecks(
   sessionId: string,
   sink: CheckSink,
   messages: SentinelCheckMessages,
+  kind?: CheckKind,
 ): boolean {
-  const message = checksMessageOf(queue.take(sessionId), messages);
+  const message = checksMessageOf(queue.take(sessionId, kind), messages);
   if (message === undefined) {
     return false;
   }

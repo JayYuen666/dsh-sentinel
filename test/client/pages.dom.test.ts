@@ -1,6 +1,6 @@
 // test/client/pages.dom.test.ts —— 分区页的真实挂载面：控件分型、部署值读数、保存/撤销/越界阻断。
 
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import React, { act } from "react";
@@ -10,7 +10,7 @@ import { GatePage } from "../../src/pages/gate.ts";
 import { GuardPage } from "../../src/pages/guard.ts";
 import { RescuePage } from "../../src/pages/rescue.ts";
 import { OverviewPage } from "../../src/pages/overview.ts";
-import { LessonsPage } from "../../src/pages/lessons.ts";
+import { LessonsPage, RULES_POLL_MS } from "../../src/pages/lessons.ts";
 import { deploymentItems } from "../../src/pages/shared.ts";
 import type { ConfigScope, FormSnapshot, PageProps } from "../../src/pages/shared.ts";
 import type {
@@ -19,7 +19,7 @@ import type {
   RemoteRulesReply,
   SentinelReader,
 } from "../../src/remote.ts";
-import type { SentinelStateView } from "../../lib/remote/schema.ts";
+import type { SentinelStateView, SentinelStatsView } from "../../lib/remote/schema.ts";
 import type {
   SessionAutoResumeItem,
   SessionAutoResumeView,
@@ -27,7 +27,7 @@ import type {
 import { brandString } from "@deepseek-ai/dsh-brand";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { UI_MESSAGES } from "../../src/ui-messages.ts";
-import type { Translate } from "../../src/ui-messages.ts";
+import type { Translate, UiMessages } from "../../src/ui-messages.ts";
 import { BUILTIN_BASE } from "../../lib/settings-schema.ts";
 
 // type-escape: happy-dom 里的 React act 开关只存在于运行期全局，官方没有类型面。
@@ -40,6 +40,8 @@ const tZh: Translate = (key, params) =>
     const param = params?.[name];
     return typeof param === "string" || typeof param === "number" ? `${param}` : "";
   });
+
+type ActionReply = Awaited<ReturnType<SentinelReader["lessonAction"]>>;
 
 type PageComponent = (
   props: PageProps & { readonly reader: SentinelReader | undefined },
@@ -513,7 +515,7 @@ function readerOf(overrides: Partial<SentinelReader> = {}): SentinelReader {
 
 const STATE_VIEW: SentinelStateView = {
   guard: { denied: 3, byRule: { rmrf: 3 } },
-  gate: { runs: 4, fails: 1 },
+  gate: { runs: 4, fails: 1, lastManual: null },
   rescue: { resumptions: 5, maxTokensContinues: 6, reasks: 7 },
   lessons: { armed: 8, injected: 9 },
   results: { total: 10, succeeded: 6, failed: 4 },
@@ -525,6 +527,17 @@ const STATE_VIEW: SentinelStateView = {
     decayIntervalMs: 60_000,
     maxInjectedRules: 12,
   },
+};
+
+const STATS_VIEW: SentinelStatsView = {
+  lessons: {
+    rules: { armed: 2, candidate: 1, demoted: 0, rejected: 1, archived: 1 },
+    count: 5,
+  },
+  guard: { denied: 0, byRule: {} },
+  gate: { runs: 0, fails: 0 },
+  rescue: { resumptions: 0, maxTokensContinues: 0, reasks: 0 },
+  results: { total: 0, succeeded: 0, failed: 0 },
 };
 
 function itemOf(overrides: Partial<SessionAutoResumeItem> = {}): SessionAutoResumeItem {
@@ -567,6 +580,20 @@ function buttonByText(label: string): HTMLElement {
   const nodes = [...container.querySelectorAll<HTMLElement>(ACTION_BUTTON)];
   const node = nodes.find((candidate) => candidate.textContent === label);
   assert.ok(node !== undefined, `${label} 按钮已渲染`);
+  return node;
+}
+
+function actionButtonOf(action: string): HTMLElement {
+  const node = container.querySelector<HTMLElement>(`button[data-action="${action}"]`);
+  assert.ok(node !== null, `${action} 动作按钮已渲染`);
+  return node;
+}
+
+function editInputOf(): HTMLInputElement {
+  const node = container.querySelector<HTMLInputElement>(
+    `input[aria-label="${tZh("actionEditPlaceholder")}"]`,
+  );
+  assert.ok(node !== null, "规则编辑框已渲染");
   return node;
 }
 
@@ -719,6 +746,56 @@ describe("总览页挂载面", () => {
     assert.ok(textOf().includes("9"));
     assert.ok(textOf().includes("lessons"));
     assert.ok(textOf().includes("gate"));
+  });
+
+  it("最近一次手动门禁按状态、命令与未执行原因渲染", async () => {
+    const command = "pnpm check";
+    const cases: readonly {
+      readonly last: SentinelStateView["gate"]["lastManual"];
+      readonly expected: string;
+    }[] = [
+      { last: null, expected: tZh("manualGateLine", { state: tZh("manualGateNone") }) },
+      {
+        last: { runId: "r1", state: "running" },
+        expected: tZh("manualGateLine", { state: tZh("manualGateRunning") }),
+      },
+      {
+        last: { runId: "r2", state: "passed", command },
+        expected: tZh("manualGateWithCommand", {
+          state: tZh("manualGatePassed"),
+          command,
+        }),
+      },
+      {
+        last: { runId: "r3", state: "failed", command, problem: "code-failure" },
+        expected: tZh("manualGateWithCommand", {
+          state: tZh("manualGateFailed"),
+          command,
+        }),
+      },
+      {
+        last: { runId: "r4", state: "failed", problem: "not-run" },
+        expected: tZh("manualGateLine", { state: tZh("manualGateNotRun") }),
+      },
+      {
+        last: { runId: "r5", state: "failed" },
+        expected: tZh("manualGateLine", { state: tZh("manualGateFailed") }),
+      },
+    ];
+    const reader = readerOf();
+    for (const item of cases) {
+      const state: SentinelStateView = {
+        ...STATE_VIEW,
+        gate: { ...STATE_VIEW.gate, lastManual: item.last },
+      };
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 逐态挂载同一个页面并核对对应文案
+      await renderPage(OverviewPage, scopeOf().scope, {
+        reader: { ...reader, state: () => Promise.resolve(state) },
+      });
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 等本轮读数落地后再断言
+      await flush();
+      assert.ok(textOf().includes(item.expected), item.expected);
+    }
   });
 
   it("回执未落地时先画读取中", async () => {
@@ -1120,6 +1197,7 @@ describe("总览页挂载面", () => {
     const watchers: { onView: (view: SessionAutoResumeView) => void }[] = [];
     const reader = readerOf({
       state: () => Promise.resolve(STATE_VIEW),
+      stats: () => Promise.resolve(STATS_VIEW),
       watch: (onView) => {
         watchers.push({ onView });
         return () => {
@@ -1143,6 +1221,127 @@ describe("总览页挂载面", () => {
       root = null;
     });
     assert.equal(stopped, 1);
+  });
+
+  it("持久化规则库存与进程内计数分开渲染", async () => {
+    const reader = readerOf({
+      state: () =>
+        Promise.resolve({
+          ...STATE_VIEW,
+          guard: { denied: 0, byRule: {} },
+          lessons: { armed: 0, injected: 0 },
+        }),
+      stats: () =>
+        Promise.resolve({
+          ...STATS_VIEW,
+          lessons: { rules: { armed: 2, candidate: 1 }, count: 5 },
+        }),
+    });
+    await renderPage(OverviewPage, scopeOf().scope, { reader });
+    await flush();
+    assert.ok(textOf().includes(tZh("stockTitle")));
+    for (const key of [
+      "stockArmed",
+      "stockCandidate",
+      "stockDemoted",
+      "stockRejected",
+      "stockArchived",
+      "stockLessons",
+    ] as const) {
+      assert.ok(textOf().includes(tZh(key)), `${key} 已渲染`);
+    }
+    assert.ok(textOf().includes("2"));
+    assert.ok(textOf().includes("5"));
+  });
+
+  it("规则库存缺席时只提示库存未读到，进程内计数照常显示", async () => {
+    const reader = readerOf({ state: () => Promise.resolve(STATE_VIEW) });
+    await renderPage(OverviewPage, scopeOf().scope, { reader });
+    await flush();
+    assert.ok(textOf().includes(tZh("kpiGuardDenied")));
+    assert.ok(textOf().includes(tZh("stockUnavailable")));
+  });
+
+  it("规则库存读取失败时按 stockFailed 提示且不遮住进程内计数", async () => {
+    const reader = readerOf({
+      state: () => Promise.resolve(STATE_VIEW),
+      stats: () => Promise.reject(new Error("stock boom")),
+    });
+    await renderPage(OverviewPage, scopeOf().scope, { reader });
+    await flush();
+    assert.ok(textOf().includes(tZh("kpiGuardDenied")));
+    assert.ok(textOf().includes(tZh("stockFailed", { message: "stock boom" })));
+  });
+
+  it("规则库存未落地时先画读取中，卸载后的回执不再写回", async () => {
+    let resolveStats: ((value: SentinelStatsView | undefined) => void) | undefined;
+    // oxlint-disable-next-line promise/avoid-new -- 用例手动控制库存回执的落定时点
+    const pending = new Promise<SentinelStatsView | undefined>((resolve) => {
+      resolveStats = resolve;
+    });
+    const reader = readerOf({
+      state: () => Promise.resolve(STATE_VIEW),
+      stats: () => pending,
+    });
+    await renderPage(OverviewPage, scopeOf().scope, { reader });
+    await flush();
+    assert.ok(textOf().includes(tZh("stockTitle")));
+    assert.ok(textOf().includes(tZh("loadingLabel")));
+    await act(async () => {
+      root?.unmount();
+      root = null;
+    });
+    await act(async () => {
+      resolveStats?.(STATS_VIEW);
+      await pending;
+      await settle();
+    });
+    assert.equal(container.textContent, "");
+  });
+
+  it("规则库存在卸载后失败不再写错误", async () => {
+    let rejectStats: ((reason: Error) => void) | undefined;
+    // oxlint-disable-next-line promise/avoid-new -- 用例手动控制库存失败的落定时点
+    const pending = new Promise<SentinelStatsView | undefined>((_resolve, reject) => {
+      rejectStats = reject;
+    });
+    const reader = readerOf({
+      state: () => Promise.resolve(STATE_VIEW),
+      stats: () => pending,
+    });
+    await renderPage(OverviewPage, scopeOf().scope, { reader });
+    await flush();
+    await act(async () => {
+      root?.unmount();
+      root = null;
+    });
+    await act(async () => {
+      rejectStats?.(new Error("late stock"));
+      await pending.catch(() => null);
+      await settle();
+    });
+    assert.equal(container.textContent, "");
+  });
+
+  it("换一个读面重读时清掉上一轮库存错误", async () => {
+    const boom = "first stock boom";
+    await renderPage(OverviewPage, scopeOf().scope, {
+      reader: readerOf({
+        state: () => Promise.resolve(STATE_VIEW),
+        stats: () => Promise.reject(new Error(boom)),
+      }),
+    });
+    await flush();
+    assert.ok(textOf().includes(boom));
+    await renderPage(OverviewPage, scopeOf().scope, {
+      reader: readerOf({
+        state: () => Promise.resolve(STATE_VIEW),
+        stats: () => Promise.resolve(STATS_VIEW),
+      }),
+    });
+    await flush();
+    assert.equal(textOf().includes(boom), false);
+    assert.ok(textOf().includes(tZh("stockArmed")));
   });
 });
 
@@ -1640,5 +1839,318 @@ describe("经验页挂载面", () => {
     });
     assert.ok(textOf().includes("新页"));
     assert.equal(textOf().includes("旧页"), false);
+  });
+
+  it("每种规则状态渲染各自可用的人工动作", async () => {
+    const expected: readonly (readonly [
+      RemoteRuleView["status"],
+      readonly (keyof UiMessages)[],
+    ])[] = [
+      ["candidate", ["actionArm", "actionReject", "actionEdit", "actionArchive"]],
+      ["armed", ["actionDemote", "actionEdit", "actionArchive"]],
+      ["demoted", ["actionRevive", "actionEdit", "actionArchive"]],
+      ["rejected", ["actionRevive", "actionEdit", "actionDelete"]],
+      ["archived", ["actionRevive", "actionDelete"]],
+    ];
+    for (const [status, keys] of expected) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 逐状态挂载同一个页面并核对动作按钮
+      await renderPage(LessonsPage, scopeOf().scope, {
+        reader: readerOf({
+          rules: () => Promise.resolve(rulesOf([ruleOf({ id: `rule-${status}`, status })])),
+        }),
+      });
+      // oxlint-disable-next-line eslint/no-await-in-loop -- 等本轮规则回执落地
+      await flush();
+      for (const key of keys) {
+        assert.ok(
+          [...container.querySelectorAll<HTMLElement>(ACTION_BUTTON)].some(
+            (node) => node.textContent === tZh(key),
+          ),
+          `${status} 行有 ${key}`,
+        );
+      }
+    }
+  });
+
+  it("确认生效动作提交 arm 并刷新库存", async () => {
+    const actions: unknown[] = [];
+    let rulesCalls = 0;
+    const reader = readerOf({
+      rules: () => {
+        rulesCalls += 1;
+        return Promise.resolve(
+          rulesOf([
+            ruleOf({
+              id: "rule-1",
+              status: rulesCalls === 1 ? "candidate" : "armed",
+            }),
+          ]),
+        );
+      },
+      lessonAction: (request) => {
+        actions.push(request);
+        return Promise.resolve({ ok: true, state: "armed", revision: 2 });
+      },
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    await clickNode(actionButtonOf("arm"));
+    assert.deepEqual(actions, [{ id: "rule-1", action: "arm" }]);
+    assert.equal(rulesCalls, 2);
+    assert.ok(textOf().includes(tZh("statusArmed")));
+    assert.ok(textOf().includes(tZh("actionDemote")));
+  });
+
+  it("编辑规则可改写正文并保存，也可取消放弃", async () => {
+    const actions: unknown[] = [];
+    const reader = readerOf({
+      rules: () => Promise.resolve(rulesOf([ruleOf({ status: "candidate" })])),
+      lessonAction: (request) => {
+        actions.push(request);
+        return Promise.resolve({ ok: true, state: "candidate", revision: 1 });
+      },
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    await clickNode(actionButtonOf("edit"));
+    const input = editInputOf();
+    assert.equal(input.value, "先读再改");
+    const inputProps = reactPropsOf(input);
+    await act(async () => {
+      (inputProps["onChange"] as (event: { target: { value: string } }) => void)({
+        target: { value: "改完再保存" },
+      });
+      await settle();
+    });
+    assert.equal(input.value, "改完再保存");
+    await clickNode(actionButtonOf("save"));
+    assert.deepEqual(actions, [{ id: "rule-1", action: "edit", statement: "改完再保存" }]);
+    assert.equal(
+      container.querySelector<HTMLInputElement>(
+        `input[aria-label="${tZh("actionEditPlaceholder")}"]`,
+      ),
+      null,
+    );
+    await clickNode(actionButtonOf("edit"));
+    assert.ok(
+      container.querySelector<HTMLInputElement>(
+        `input[aria-label="${tZh("actionEditPlaceholder")}"]`,
+      ) !== null,
+    );
+    await clickNode(actionButtonOf("cancel"));
+    assert.equal(
+      container.querySelector<HTMLInputElement>(
+        `input[aria-label="${tZh("actionEditPlaceholder")}"]`,
+      ),
+      null,
+    );
+    assert.equal(actions.length, 1);
+  });
+
+  it("编辑被拒绝时保留编辑框并显示拒绝码，继续修改后成功关闭", async () => {
+    let attempt = 0;
+    const reader = readerOf({
+      rules: () => Promise.resolve(rulesOf([ruleOf({ status: "candidate" })])),
+      lessonAction: () => {
+        attempt += 1;
+        return Promise.resolve(
+          attempt === 1
+            ? { ok: false, code: "BAD_ARGS", status: 400 }
+            : { ok: true, state: "candidate", revision: 2 },
+        );
+      },
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    await clickNode(actionButtonOf("edit"));
+    await clickNode(actionButtonOf("save"));
+    assert.ok(textOf().includes(tZh("actionFailedCode", { code: "BAD_ARGS" })));
+    assert.ok(
+      container.querySelector<HTMLInputElement>(
+        `input[aria-label="${tZh("actionEditPlaceholder")}"]`,
+      ) !== null,
+    );
+    await clickNode(actionButtonOf("save"));
+    assert.equal(
+      container.querySelector<HTMLInputElement>(
+        `input[aria-label="${tZh("actionEditPlaceholder")}"]`,
+      ),
+      null,
+    );
+    assert.equal(textOf().includes(tZh("actionFailedCode", { code: "BAD_ARGS" })), false);
+  });
+
+  it("删除需要两步确认，可取消并支持确认失败后重试", async () => {
+    const actions: unknown[] = [];
+    let attempt = 0;
+    const reader = readerOf({
+      rules: () => Promise.resolve(rulesOf([ruleOf({ status: "rejected" })])),
+      lessonAction: (request) => {
+        actions.push(request);
+        attempt += 1;
+        return Promise.resolve(
+          attempt === 1
+            ? { ok: false, code: "CONFLICT", status: 409 }
+            : { ok: true, state: "deleted", revision: 3 },
+        );
+      },
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    await clickNode(actionButtonOf("delete"));
+    assert.equal(buttonByText(tZh("actionDeleteConfirm")).textContent, tZh("actionDeleteConfirm"));
+    await clickNode(actionButtonOf("cancel-delete"));
+    assert.equal(textOf().includes(tZh("actionDeleteConfirm")), false);
+    await clickNode(actionButtonOf("delete"));
+    await clickNode(actionButtonOf("confirm-delete"));
+    assert.ok(textOf().includes(tZh("actionFailedCode", { code: "CONFLICT" })));
+    assert.ok(textOf().includes(tZh("actionDeleteConfirm")));
+    await clickNode(actionButtonOf("confirm-delete"));
+    assert.deepEqual(actions, [
+      { id: "rule-1", action: "delete" },
+      { id: "rule-1", action: "delete" },
+    ]);
+    assert.equal(textOf().includes(tZh("actionDeleteConfirm")), false);
+  });
+
+  it("动作回执缺席、被拒与抛错分别显示对应提示", async () => {
+    let mode = "missing";
+    const reader = readerOf({
+      rules: () => Promise.resolve(rulesOf([ruleOf({ status: "candidate" })])),
+      lessonAction: () => {
+        if (mode === "missing") {
+          return Promise.resolve(ABSENT_READER_VALUE);
+        }
+        if (mode === "boom") {
+          return Promise.reject(new Error("network down"));
+        }
+        return Promise.resolve({ ok: false, code: "DISABLED", status: 503 });
+      },
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    await clickNode(actionButtonOf("arm"));
+    assert.ok(textOf().includes(tZh("actionUnreadable")));
+    mode = "boom";
+    await clickNode(actionButtonOf("arm"));
+    assert.ok(textOf().includes(tZh("actionFailed", { message: "network down" })));
+    mode = "refused";
+    await clickNode(actionButtonOf("arm"));
+    assert.ok(textOf().includes(tZh("actionFailedCode", { code: "DISABLED" })));
+  });
+
+  it("动作在途时页面卸载后回执与失败都不再写回", async () => {
+    let resolveAction: ((value: ActionReply) => void) | undefined;
+    // oxlint-disable-next-line promise/avoid-new -- 用例手动控制动作回执的落定时点
+    const pendingOk = new Promise<ActionReply>((resolve) => {
+      resolveAction = resolve;
+    });
+    const reader = readerOf({
+      rules: () => Promise.resolve(rulesOf([ruleOf({ status: "candidate" })])),
+      lessonAction: () => pendingOk,
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    await clickNode(actionButtonOf("arm"));
+    await act(async () => {
+      root?.unmount();
+      root = null;
+    });
+    await act(async () => {
+      resolveAction?.({ ok: true, state: "armed", revision: 1 });
+      await pendingOk;
+      await settle();
+    });
+    assert.equal(container.textContent, "");
+
+    let rejectAction: ((reason: Error) => void) | undefined;
+    // oxlint-disable-next-line promise/avoid-new -- 用例手动控制动作失败的落定时点
+    const pendingFail = new Promise<ActionReply>((_resolve, reject) => {
+      rejectAction = reject;
+    });
+    await renderPage(LessonsPage, scopeOf().scope, {
+      reader: readerOf({
+        rules: () => Promise.resolve(rulesOf([ruleOf({ status: "candidate" })])),
+        lessonAction: () => pendingFail,
+      }),
+    });
+    await flush();
+    await clickNode(actionButtonOf("arm"));
+    await act(async () => {
+      root?.unmount();
+      root = null;
+    });
+    await act(async () => {
+      rejectAction?.(new Error("late action"));
+      await pendingFail.catch(() => null);
+      await settle();
+    });
+    assert.equal(container.textContent, "");
+  });
+
+  it("规则库存较早发出的读取回执晚到时不覆盖较新的结果", async () => {
+    const older = Promise.withResolvers<RemoteRulesReply | undefined>();
+    const newer = Promise.withResolvers<RemoteRulesReply | undefined>();
+    let calls = 0;
+    const reader = readerOf({
+      rules: () => {
+        calls += 1;
+        if (calls === 1) {
+          return Promise.resolve(rulesOf([ruleOf({ statement: "初始规则" })]));
+        }
+        return calls === 2 ? older.promise : newer.promise;
+      },
+    });
+    await renderPage(LessonsPage, scopeOf().scope, { reader });
+    await flush();
+    assert.ok(textOf().includes("初始规则"));
+    const refreshButton =
+      container.querySelector<HTMLElement>(`button[data-field="rulesRefresh"]`) ??
+      buttonByText(tZh("rulesRefresh"));
+    await clickNode(refreshButton);
+    await clickNode(refreshButton);
+    assert.equal(calls, 3);
+    await act(async () => {
+      newer.resolve(rulesOf([ruleOf({ statement: "较新规则" })]));
+      await newer.promise;
+      await settle();
+    });
+    assert.ok(textOf().includes("较新规则"));
+    await act(async () => {
+      older.resolve(rulesOf([ruleOf({ statement: "过期规则" })]));
+      await older.promise;
+      await settle();
+    });
+    assert.ok(textOf().includes("较新规则"));
+    assert.equal(textOf().includes("过期规则"), false);
+  });
+
+  it("刷新按钮与定时轮询都会重新读取规则库存", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const reader = readerOf({
+        rules: () => {
+          calls += 1;
+          return Promise.resolve(rulesOf([ruleOf()]));
+        },
+      });
+      await renderPage(LessonsPage, scopeOf().scope, { reader });
+      await flush();
+      assert.equal(calls, 1);
+      await clickNode(
+        container.querySelector<HTMLElement>(`button[data-field="rulesRefresh"]`) ??
+          buttonByText(tZh("rulesRefresh")),
+      );
+      await flush();
+      assert.equal(calls, 2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RULES_POLL_MS);
+        await settle();
+      });
+      assert.equal(calls, 3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

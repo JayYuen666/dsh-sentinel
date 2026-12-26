@@ -12,6 +12,9 @@ const TARGET_PATH_KEYS = [
   "notebookPath",
   "target_path",
   "targetPath",
+  // 官方 MCP filesystem server 的 move_file / copy_file 用 source + destination。
+  "source",
+  "destination",
 ];
 
 /** 批量目标键：数组形态同样逐个检查。 */

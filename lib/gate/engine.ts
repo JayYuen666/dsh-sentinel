@@ -593,7 +593,7 @@ function pythonGateCommands(entry: ProjectRoot): readonly GateCommand[] {
   if (pylintConfigured === true || hasAny(files, PYLINT_CONFIGS)) {
     commands.push(["pylint", "."] as const);
   }
-  if (pytestConfigured === true || hasAny(files, PYTEST_CONFIGS)) {
+  if (pytestConfigured === true || has(files, "pytest.ini")) {
     commands.push(["pytest", "-q"] as const);
   }
   if (mypyConfigured === true || hasAny(files, MYPY_CONFIGS)) {

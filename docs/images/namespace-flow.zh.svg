@@ -9,7 +9,7 @@
      aria-labelledby='ns-title ns-desc'>
 
   <title id='ns-title'>数据命名空间 sentinel：十二个方法，拒绝以数据回执</title>
-  <desc id='ns-desc'>所有调用通过 POST 请求访问 /api/sentinel/&lt;方法&gt;；拒绝回执为 {ok:false, code, status}，不抛异常；四个同能力插件在装配时按段让出，恢复该段需要重新装配。所有数据均在本地存储。</desc>
+  <desc id='ns-desc'>所有调用通过 POST 请求访问 /api/sentinel/&lt;方法&gt;；拒绝回执为 {ok:false, code, status}，不抛异常；四个同能力插件在存在同名服务时按段让出，服务移除后该段自动接回、重新出现时再次让出。所有数据均在本地存储。</desc>
 
   <!-- ==================================================
        01. 主题与全局样式
@@ -610,7 +610,7 @@
     </g>
   </g>
 
-  <text class='ns-section ns-ink' x='86' y='904'>插件共存：装配时按段判定是否让出</text>
+  <text class='ns-section ns-ink' x='86' y='904'>插件共存：按同名服务逐段让出并实时重接线</text>
   <path class='ns-rule' d='M430 897H1240'/>
 
   <!-- ================================================
@@ -689,7 +689,7 @@
     <rect class='ns-card' width='504' height='224' rx='18'/>
 
     <g class='ns-copy' font-size='15'>
-      <text x='20' y='28'><tspan class='ns-ink ns-strong'>装配时若能读到同名服务</tspan>，整段不接线，并记录一条日志：</text>
+      <text x='20' y='28'><tspan class='ns-ink ns-strong'>读到同名服务时</tspan>，整段不接线，并记录一条日志：</text>
 
       <!-- 日志内容独立控制宽度，左右保留安全空间 -->
       <rect class='ns-blue' x='14' y='39'
@@ -712,7 +712,7 @@
 
       <text x='20' y='177'>再从 <tspan class='ns-mono ns-blue'>profile</tspan> 中移除这四个插件。</text>
 
-      <text x='20' y='203' class='ns-muted'>恢复让出的段需要重新装配，并非安装期互斥。</text>
+      <text x='20' y='203' class='ns-muted'>服务移除后自动接回，重新出现时再次让出，并非安装期互斥。</text>
     </g>
   </g>
 

@@ -5,6 +5,8 @@
 // 都是**一次形状判断**（宿主给了哪几位、给的是哪种协议、拿不到时降级到哪条路），与本包判定链
 // 没有关系。把它们摊在 `host.ts` 里，接线表就会被淹没在适配代码里。
 
+import os from "node:os";
+
 import type { SentinelSettings } from "../settings-schema.ts";
 import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { settingsOf, strArray } from "../settings-read.ts";
@@ -31,9 +33,17 @@ import { renderDenyMessage } from "../guard/gaps.ts";
 import type { WriteTarget } from "../guard/write-targets.ts";
 import { readSecretDecisionOf } from "../guard/read-gate.ts";
 import { isReadOnlyToolCall, readToolTargetsOf } from "../guard/edit-targets.ts";
-import { shellFaceOf } from "../guard/shell-face.ts";
-import { askRequestOf } from "../guard/confirm.ts";
-import type { AskDeduper } from "../guard/confirm.ts";
+import { shellFaceOf, sandboxAppliesTo } from "../guard/shell-face.ts";
+import {
+  type DispositionFactory,
+  type EffectiveDisposition,
+  effectiveDispositionFactory,
+} from "../guard/effective-disposition.ts";
+import { bashVerdictOf } from "../guard/danger-rules.ts";
+import type { BashHit } from "../guard/danger-rules.ts";
+import { askRequestFromHit } from "../guard/confirm.ts";
+import type { AskDeduper, AskRequest } from "../guard/confirm.ts";
+import { type ExecDecisionMemo, effectiveMemoKeyOf } from "../guard/exec-memo.ts";
 import {
   BLAST_COMMANDS,
   blastPreflightSkippedOf,
@@ -238,8 +248,13 @@ export interface ConfirmDeps {
   readonly messages: () => DangerGuardMessages;
   /** 本机形解析：读取面与写面用同一个注入，软链指向凭据时两侧结论一致。 */
   readonly realpath?: GuardDeps["realpath"];
+  /** 有效处置（沙箱覆盖）与守卫同一套路径事实；缺省按原样/临时目录取。 */
+  readonly canonicalize?: GuardDeps["canonicalize"];
+  readonly tempDir?: GuardDeps["tempDir"];
   /** 预判不量爆炸半径：那一步会起只读子进程，不属于预判的职责。 */
   readonly preview?: boolean;
+  /** 与守卫共用的一次执行判定缓冲（同一次工具调用的 pre-execute 与 guard 拿到同一个 exec）。 */
+  readonly memo?: ExecDecisionMemo;
 }
 
 /** 会话 id 只从运行期对象上取；形状不符就当作拿不到，不让一次畸形载荷把判定整条打断。 */
@@ -287,7 +302,71 @@ function readGateDecisionOf(input: {
   if (decision.verdict === "deny") {
     return { kind: "deny", reason: decision.reason };
   }
-  return { kind: "ask", ...decision.ask };
+  // 官方 `PreToolDecision` 的 ask 分支只认 reason 与 displayReason；AskRequest 上的 key/command
+  // 留给内部去重与爆炸半径测量，不进宿主决定对象。
+  return {
+    kind: "ask",
+    reason: decision.ask.reason,
+    displayReason: decision.ask.displayReason,
+  };
+}
+
+/** 需确认档与守卫共用的有效处置（沙箱覆盖）：同一个工厂与同一套路径事实，避免两边结论分叉。 */
+function confirmDispositionFactoryOf(deps: ConfirmDeps): DispositionFactory {
+  return effectiveDispositionFactory({
+    shellRaw: () => deps.get?.("shell"),
+    policyRaw: () => deps.get?.("sandboxPolicy"),
+    canonicalize: deps.canonicalize ?? ((value: string): string => value),
+    tempDir: deps.tempDir ?? os.tmpdir(),
+  });
+}
+
+type ParentToken = NonNullable<Parameters<typeof policyFactsOf>[0]["parent"]>;
+
+function confirmFactsOf(
+  deps: ConfirmDeps,
+  exec: Parameters<ConfirmOf>[0],
+  parent: ParentToken | undefined,
+): ReturnType<typeof policyFactsOf> {
+  return policyFactsOf({
+    get: (serviceName) => deps.get?.(serviceName),
+    session: exec.agent?.session,
+    ...(parent === undefined ? {} : { parent }),
+    sandboxCovers: false,
+    sandboxMode: sandboxModeOf,
+  });
+}
+
+interface AskDecisionOptions {
+  readonly deps: ConfirmDeps;
+  readonly exec: Parameters<ConfirmOf>[0];
+  readonly messages: DangerGuardMessages;
+  readonly ask: AskRequest;
+  readonly cwd: string | undefined;
+  readonly parent: ParentToken | undefined;
+}
+
+/** `ask` 档的量级测量与最终决定组装。 */
+async function askDecisionOf(options: AskDecisionOptions): Promise<PreToolDecision> {
+  const { deps, exec, messages, ask, cwd, parent } = options;
+  const blastCommand = blastPreflightSkippedOf(ask.key, ask.command)
+    ? undefined
+    : BLAST_COMMANDS[ask.key];
+  const blast =
+    deps.preview === true || blastCommand === undefined
+      ? undefined
+      : await measureBlastOf({
+          shellRaw: deps.get === undefined ? undefined : deps.get("shell"),
+          policyRaw: deps.get === undefined ? undefined : deps.get("sandboxPolicy"),
+          command: blastCommand,
+          sourceCommand: ask.command,
+          cwd,
+          session: exec.agent?.session,
+          ...(parent === undefined ? {} : { parent }),
+          signal: preflightSignalOf(exec.signal),
+        });
+  const asked = withBlast(ask, blast, messages);
+  return { kind: "ask", reason: asked.reason, displayReason: asked.displayReason };
 }
 
 /** 需确认档的体：读取面密钥闸先判，再过 shell 的四档表；`ask` 档再量一趟爆炸半径。 */
@@ -305,13 +384,11 @@ async function confirmDecisionOf(
   }
   const args = exec.arguments;
   const parent = exec.parent?.token;
-  const facts = policyFactsOf({
-    get: (serviceName) => deps.get?.(serviceName),
-    session: exec.agent?.session,
-    ...(parent === undefined ? {} : { parent }),
-    sandboxCovers: false,
-    sandboxMode: sandboxModeOf,
-  });
+  const { memo } = deps;
+  const facts =
+    memo === undefined
+      ? confirmFactsOf(deps, exec, parent)
+      : memo.factsOf(exec, () => confirmFactsOf(deps, exec, parent));
   const cwd = effectiveCwdOf(deps.get === undefined ? {} : { get: deps.get }, exec.agent?.session);
   const readDecision = readGateDecisionOf({
     cfg,
@@ -327,27 +404,20 @@ async function confirmDecisionOf(
     return readDecision;
   }
   const face = shellFaceOf(exec.name, args);
-  const ask = askRequestOf(face.name, face.args, undefined, facts, messages);
+  const sandbox = exec.host === undefined && sandboxAppliesTo(exec.name, args, facts.mode);
+  const effectiveKey = effectiveMemoKeyOf(cwd, sandbox);
+  const buildEffective = (): EffectiveDisposition =>
+    confirmDispositionFactoryOf(deps)(exec.agent?.session, cwd, facts, sandbox, parent);
+  const effective =
+    memo === undefined ? buildEffective() : memo.effectiveOf(exec, effectiveKey, buildEffective);
+  const judge = (): BashHit | undefined =>
+    bashVerdictOf(face.name, face.args, { severityOf: effective.dispositionOf });
+  const hit = memo === undefined ? judge() : memo.bashHitOf(exec, effectiveKey, judge).hit;
+  const ask = askRequestFromHit(hit, { severityOf: effective.dispositionOf }, facts, messages);
   if (ask === undefined) {
     return undefined as PreToolDecision | undefined;
   }
-  const blastCommand = blastPreflightSkippedOf(ask.key, ask.command)
-    ? undefined
-    : BLAST_COMMANDS[ask.key];
-  const blast =
-    deps.preview === true || blastCommand === undefined
-      ? undefined
-      : await measureBlastOf({
-          shellRaw: deps.get === undefined ? undefined : deps.get("shell"),
-          policyRaw: deps.get === undefined ? undefined : deps.get("sandboxPolicy"),
-          command: blastCommand,
-          sourceCommand: ask.command,
-          cwd,
-          session: exec.agent?.session,
-          ...(parent === undefined ? {} : { parent }),
-          signal: preflightSignalOf(exec.signal),
-        });
-  return { kind: "ask", ...withBlast(ask, blast, messages) };
+  return askDecisionOf({ deps, exec, messages, ask, cwd, parent });
 }
 
 /**
@@ -452,6 +522,11 @@ export interface ReadFacesDeps {
   readonly present: ToolPresent;
   /** 读取面密钥闸的本机形解析（与写侧同一个）。 */
   readonly realpath?: GuardDeps["realpath"];
+  /** 需确认档的有效处置与守卫共用同一套路径事实。 */
+  readonly canonicalize?: GuardDeps["canonicalize"];
+  readonly tempDir?: GuardDeps["tempDir"];
+  /** 与守卫共用的一次执行判定缓冲。 */
+  readonly memo?: ExecDecisionMemo;
   /** 经验上报与守卫共用的一个去重表；缺席时守卫自建，会话收场也就少回收一份。 */
   readonly deduper?: AskDeduper;
 }
@@ -492,6 +567,8 @@ export interface GuardPredicateDeps extends FactDenyDeps {
   readonly tempDir: GuardDeps["tempDir"];
   readonly realpath: GuardDeps["realpath"];
   readonly deduper?: AskDeduper;
+  /** 与需确认档共用的一次执行判定缓冲。 */
+  readonly memo?: ExecDecisionMemo;
 }
 
 function guardDepsOf(deps: GuardPredicateDeps, preview: boolean): GuardDeps {
@@ -506,6 +583,7 @@ function guardDepsOf(deps: GuardPredicateDeps, preview: boolean): GuardDeps {
     ...(deps.deduper === undefined ? {} : { deduper: deps.deduper }),
     factDeny: factDenyFactory(deps, preview),
     confirmChannel: true,
+    ...(deps.memo === undefined ? {} : { memo: deps.memo }),
     ...(preview ? { preview: true } : {}),
   };
 }
@@ -547,6 +625,9 @@ export async function previewDecisionOf(
       config: () => cfg,
       messages: deps.messages,
       realpath: deps.realpath,
+      canonicalize: deps.canonicalize,
+      tempDir: deps.tempDir,
+      ...(deps.memo === undefined ? {} : { memo: deps.memo }),
       preview: true,
     },
     exec,

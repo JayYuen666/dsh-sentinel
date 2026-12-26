@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 
 import { bashVerdictOf } from "./danger-rules.ts";
-import type { BashDangerOptions, RuleTier } from "./danger-rules.ts";
+import type { BashDangerOptions, BashHit, RuleTier } from "./danger-rules.ts";
 import type { BashDenialKey, BashVerdict } from "./verdict-types.ts";
 import { modeNoteApplies, modeNoteKeyOf, severityResolverOf } from "./mode-policy.ts";
 import type { PolicyFacts } from "./mode-policy.ts";
@@ -138,6 +138,37 @@ export function askRequestOf(
     };
   }
   return request;
+}
+
+/**
+ * 已经跑过命令扫描的出口：直接按命中结果决定要不要问，不再扫第二遍。
+ *
+ * @param hit     命令扫描结果（`undefined` = 没有命中，或工具不是 shell 面）。
+ * @param opts    调用点的实际处置（与扫描时的 `severityOf` 同一份）。
+ * @param facts   档位事实。
+ * @param messages 当次语言的文案表。
+ * @returns `ask` 档返回审批请求；其余返回 `undefined`。
+ */
+export function askRequestFromHit(
+  hit: BashHit | undefined,
+  opts: BashDangerOptions | undefined,
+  facts: PolicyFacts,
+  messages: DangerGuardMessages,
+): AskRequest | undefined {
+  if (hit === undefined) {
+    return undefined as AskRequest | undefined;
+  }
+  const base = opts?.severityOf ?? severityResolverOf(facts);
+  if (base(hit.verdict) !== "ask") {
+    return undefined as AskRequest | undefined;
+  }
+  const { key } = hit.verdict;
+  return {
+    key,
+    command: hit.command,
+    reason: reasonWithNote(key, facts, messages),
+    displayReason: displayReasonWithNote(key, facts, messages),
+  };
 }
 
 /**

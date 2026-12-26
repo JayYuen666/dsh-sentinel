@@ -15,7 +15,7 @@
      style='display:block;max-width:100%;height:auto'>
 
   <title id='ns12-title'>One namespace, twelve methods, refusals as data</title>
-  <desc id='ns12-desc'>Every call goes through /api/sentinel/&lt;method&gt;; refusals return {ok:false, code, status}; four same-capability plugins yield per segment at assembly, and resuming a yielded segment needs a re-assembly.</desc>
+  <desc id='ns12-desc'>Every call goes through /api/sentinel/&lt;method&gt;; refusals return {ok:false, code, status}; four same-capability plugins yield per segment when a same-named service is present, and the segment re-wires automatically when that service disappears and yields again when it returns.</desc>
 
   <defs>
     <style>
@@ -612,7 +612,7 @@
         <path d='M6 8V9Q6 12 9 12H15Q18 12 18 9V8M12 12V16'/>
       </g>
 
-      <text x='50' y='27' class='heading'><tspan class='violet accent'>Coexistence:</tspan> yielding is decided per segment, at assembly</text>
+      <text x='50' y='27' class='heading'><tspan class='violet accent'>Coexistence:</tspan> yielding follows same-named services per segment, live</text>
     </g>
 
     <!-- ==========================================
@@ -656,7 +656,7 @@
 
       <!-- Left explanatory column -->
       <g class='note muted'>
-        <text x='26' y='261'><tspan class='strong'>Same-named service at assembly:</tspan> that segment skips wiring</text>
+        <text x='26' y='261'><tspan class='strong'>Same-named service present:</tspan> that segment skips wiring</text>
         <text x='26' y='295' class='mono violet log'>[sentinel] &lt;seg&gt; yields to a coexisting plugin &lt;pkg&gt;,</text>
         <text x='26' y='329'>and logs it; <tspan class='mono'>state.yielded</tspan> reflects it live.</text>
         <text x='26' y='375'><tspan class='strong'>Unreadable:</tspan> the segment does its own work.</text>
@@ -677,7 +677,7 @@
         <text x='682' y='261'><tspan class='strong'>To move here:</tspan> install this package first,</text>
         <text x='682' y='295'>confirm all four segments work,</text>
         <text x='682' y='329'>then remove the four plugins.</text>
-        <text x='680' y='375'>Resuming it needs a re-assembly; no install-time exclusion.</text>
+        <text x='680' y='375'>Removing it re-wires the segment; no install-time exclusion.</text>
       </g>
     </g>
 

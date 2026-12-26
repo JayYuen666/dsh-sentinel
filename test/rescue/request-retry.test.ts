@@ -14,9 +14,7 @@ import {
 import { BUILTIN_BASE } from "../../lib/settings-schema.ts";
 import {
   handleRequestFinish,
-  hostOwnsRetry,
   isRequestRetryWorthy,
-  pluginLadderWorthy,
   requestBackoffMs,
 } from "../../lib/rescue/request-retry.ts";
 import type { RequestRetryDeps } from "../../lib/rescue/request-retry.ts";
@@ -108,33 +106,6 @@ function payloadOf(
   };
 }
 
-describe("hostOwnsRetry：读 payload 自带的 retryPolicy", () => {
-  it("normal 策略列了这个码就是官方接手", () => {
-    assert.equal(
-      hostOwnsRetry({ mode: "normal", retryableCodes: ["RATE_LIMIT"] }, { code: "RATE_LIMIT" }),
-      true,
-    );
-  });
-
-  it("官方默认码表里没有限速族时不算接手", () => {
-    assert.equal(
-      hostOwnsRetry(
-        { mode: "normal", retryableCodes: HOST_CODES_WITHOUT_RATE_LIMIT },
-        { code: "RATE_LIMIT" },
-      ),
-      false,
-    );
-  });
-
-  it("always 模式不算独占：它会把决定权交给下游", () => {
-    assert.equal(hostOwnsRetry({ mode: "always" }, { code: "RATE_LIMIT" }), false);
-  });
-
-  it("载荷缺 retryPolicy 时按官方不接手", () => {
-    assert.equal(hostOwnsRetry(undefined, { code: "RATE_LIMIT" }), false);
-  });
-});
-
 describe("isRequestRetryWorthy：范围收在限速族", () => {
   it("429 值得重发", () => {
     assert.equal(
@@ -158,23 +129,6 @@ describe("isRequestRetryWorthy：范围收在限速族", () => {
   it("普通服务端错误留给官方", () => {
     assert.equal(
       isRequestRetryWorthy({ code: "SERVER", message: "upstream 503", status: 503 }),
-      false,
-    );
-  });
-});
-
-describe("pluginLadderWorthy：官方不接且值得重发", () => {
-  it("官方码表没覆盖的限速码才轮到这里", () => {
-    const policy = { mode: "normal", retryableCodes: HOST_CODES_WITHOUT_RATE_LIMIT };
-    assert.equal(
-      pluginLadderWorthy(policy, { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE }),
-      true,
-    );
-    assert.equal(
-      pluginLadderWorthy(
-        { mode: "normal", retryableCodes: ["RATE_LIMIT"] },
-        { code: "RATE_LIMIT" },
-      ),
       false,
     );
   });
@@ -273,18 +227,21 @@ describe("handleRequestFinish：先问下游，再决定要不要接", () => {
     assert.equal(rig.deps.retries.get(SESSION_ID), 1);
   });
 
-  it("官方已经覆盖这个码时把决定权交回去", async () => {
+  it("官方策略的码表含限速码但下游已放行（官方退场）时由本阶梯接力", async () => {
     const rig = rigOf();
+    const seen = { count: 0 };
     const action = await handleRequestFinish(
       rig.deps,
       payloadOf(
         { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE },
         { mode: "normal", retryableCodes: ["RATE_LIMIT"] },
       ),
-      nextOf("pass", { count: 0 }),
+      nextOf("pass", seen),
     );
-    assert.equal(action, undefined);
-    assert.equal(rig.timers.length, 0);
+    assert.deepEqual(action, { kind: "retry" });
+    assert.equal(seen.count, 1);
+    assert.deepEqual(rig.delays, [DEFAULT_REQUEST_RETRY_BACKOFF_MS[0]]);
+    assert.equal(rig.deps.retries.get(SESSION_ID), 1);
   });
 
   it("鉴权失败不重试", async () => {
@@ -504,18 +461,6 @@ function controlledRigOf(): ControlledRig {
 }
 
 describe("等待期与阶梯末段", () => {
-  it("官方策略的码表或码读不出时不算接手", () => {
-    assert.equal(
-      hostOwnsRetry({ mode: "normal", retryableCodes: "RATE_LIMIT" }, { code: "RATE_LIMIT" }),
-      false,
-    );
-    assert.equal(hostOwnsRetry({ mode: "normal", retryableCodes: ["RATE_LIMIT"] }, {}), false);
-    assert.equal(
-      hostOwnsRetry({ mode: "normal", retryableCodes: ["RATE_LIMIT"] }, { code: "" }),
-      false,
-    );
-  });
-
   it("限速族每一档都按同一份措辞分档", () => {
     assert.equal(isRequestRetryWorthy({ code: "QUOTA", message: RATE_LIMIT_MESSAGE }), true);
     assert.equal(isRequestRetryWorthy({ code: "SERVER", message: "insufficient balance" }), false);
@@ -602,6 +547,41 @@ describe("等待期与阶梯末段", () => {
     const action = await pending;
     assert.equal(action, undefined);
     assert.equal(rig.deps.retries.get(SESSION_ID), 9);
+  });
+
+  it("插件卸载时中止等待并退回名额，waterfall 落定", async () => {
+    const rig = controlledRigOf();
+    const lifetime = new AbortController();
+    const deps: RequestRetryDeps = { ...rig.deps, lifetime: lifetime.signal };
+    const pending = handleRequestFinish(
+      deps,
+      payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
+      nextOf("pass", { count: 0 }),
+    );
+    await sleep(0);
+    assert.equal(rig.timers.length, 1);
+    lifetime.abort(new Error("disposed"));
+    const action = await pending;
+    assert.equal(action, undefined);
+    assert.deepEqual(rig.disposed, [1]);
+    assert.equal(deps.retries.get(SESSION_ID), 0);
+    assert.ok(rig.lines.some((line) => line.includes("plugin disposed")));
+  });
+
+  it("插件已卸载时不再排队", async () => {
+    const rig = rigOf();
+    const lifetime = new AbortController();
+    lifetime.abort(new Error("disposed"));
+    const deps: RequestRetryDeps = { ...rig.deps, lifetime: lifetime.signal };
+    const action = await handleRequestFinish(
+      deps,
+      payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
+      nextOf("pass", { count: 0 }),
+    );
+    assert.equal(action, undefined);
+    assert.equal(rig.timers.length, 0);
+    assert.equal(deps.retries.get(SESSION_ID), 0);
+    assert.ok(rig.lines.some((line) => line.includes("plugin disposed")));
   });
 
   it("载荷没有回合信号与提供方时按定时器到点继续", async () => {

@@ -11,7 +11,7 @@ import {
 
 const STATE: SentinelState = {
   guard: { denied: 3, byRule: { noVerify: 2, rmrf: 1 } },
-  gate: { runs: 4, fails: 1 },
+  gate: { runs: 4, fails: 1, lastManual: null },
   rescue: { resumptions: 2, maxTokensContinues: 1, reasks: 0 },
   lessons: { armed: 5, injected: 2 },
   results: { total: 9, succeeded: 6, failed: 3 },
@@ -49,7 +49,7 @@ describe("sentinel_status", () => {
             { rule: "rmrf", count: 1 },
           ],
         },
-        gate: { runs: 4, fails: 1 },
+        gate: { runs: 4, fails: 1, lastManual: null },
         rescue: { resumptions: 2, maxTokensContinues: 1, reasks: 0 },
         lessons: { armed: 5, injected: 2 },
         results: { total: 9, succeeded: 6, failed: 3 },
@@ -58,6 +58,44 @@ describe("sentinel_status", () => {
     });
     const blocks = tool.output.render({}, value);
     assert.deepEqual(blocks, [{ type: "text", text: JSON.stringify(value, null, 2) }]);
+    const schema = tool.output.schema as {
+      properties: {
+        counters: {
+          properties: { gate: { required: string[]; properties: Record<string, unknown> } };
+        };
+      };
+    };
+    assert.equal(schema.properties.counters.properties.gate.required.includes("lastManual"), true);
+    assert.notEqual(schema.properties.counters.properties.gate.properties["lastManual"], undefined);
+  });
+
+  it("报告最近一次手动门禁结果", async () => {
+    const tool = sentinelStatusTool({
+      version: "v",
+      state: () => ({
+        ...STATE,
+        gate: {
+          runs: 5,
+          fails: 2,
+          lastManual: {
+            runId: "r1",
+            state: "failed",
+            command: "pnpm check",
+            problem: "code-failure",
+          },
+        },
+      }),
+      settings: () => BUILTIN_BASE,
+    });
+    const value = (await tool.execute({}, {} as never)) as {
+      counters: { gate: { lastManual: unknown } };
+    };
+    assert.deepEqual(value.counters.gate.lastManual, {
+      runId: "r1",
+      state: "failed",
+      command: "pnpm check",
+      problem: "code-failure",
+    });
   });
 
   it("让出优先于关闭：关闭的段仍在 yielded 时报告 yielded", async () => {
@@ -112,5 +150,20 @@ describe("sentinel_preview", () => {
     await assert.rejects(call([]), /参数必须是对象/u);
     await assert.rejects(call({ tool: "" }), /tool 必须是非空字符串/u);
     await assert.rejects(call({ tool: "bash", arguments: [] }), /arguments 必须是对象/u);
+  });
+});
+
+describe("工具执行主机声明", () => {
+  it("两件只读工具都声明 host: independent，不交给执行主机策略改写", () => {
+    const status = sentinelStatusTool({
+      version: "v",
+      state: () => STATE,
+      settings: () => BUILTIN_BASE,
+    });
+    const preview = sentinelPreviewTool({
+      preview: async () => ({ verdict: "allow" }),
+    });
+    assert.equal(status.host, "independent");
+    assert.equal(preview.host, "independent");
   });
 });

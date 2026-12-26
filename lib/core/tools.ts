@@ -4,7 +4,9 @@
 // 但不记统计、不上报、不写记录、不执行被预判的工具。
 
 import type { ToolDefinition, ToolExecution } from "@deepseek-ai/dsh-tools";
+import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
+import type { ManualGateState } from "../gate/types.ts";
 import type { GuardPreview } from "./wiring.ts";
 import { SENTINEL_SEGMENTS } from "./state.ts";
 import type { SentinelSegment, SentinelState } from "./state.ts";
@@ -25,7 +27,7 @@ export interface SentinelStatusValue {
   };
   counters: {
     guard: { denied: number; byRule: { rule: string; count: number }[] };
-    gate: { runs: number; fails: number };
+    gate: { runs: number; fails: number; lastManual: ManualGateState | null };
     rescue: { resumptions: number; maxTokensContinues: number; reasks: number };
     lessons: { armed: number; injected: number };
     results: { total: number; succeeded: number; failed: number };
@@ -38,10 +40,6 @@ export interface SentinelPreviewValue {
   tool: string;
   verdict: "allow" | "ask" | "deny";
   reason?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function statusSchema(): Record<string, unknown> {
@@ -102,10 +100,26 @@ function statusSchema(): Record<string, unknown> {
           gate: {
             type: "object",
             additionalProperties: false,
-            required: ["runs", "fails"],
+            required: ["runs", "fails", "lastManual"],
             properties: {
               runs: { type: "integer" },
               fails: { type: "integer" },
+              lastManual: {
+                oneOf: [
+                  { type: "null" },
+                  {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["runId", "state"],
+                    properties: {
+                      runId: { type: "string" },
+                      state: { type: "string", enum: ["running", "passed", "failed"] },
+                      command: { type: "string" },
+                      problem: { type: "string", enum: ["code-failure", "not-run"] },
+                    },
+                  },
+                ],
+              },
             },
           },
           rescue: {
@@ -195,6 +209,9 @@ export function sentinelStatusTool(options: {
 }): ToolDefinition {
   return {
     name: SENTINEL_STATUS_TOOL,
+    // 只在宿主进程内读本地计数与设置：声明为 independent，避免 exec-host-policy 把它改写成
+    // 指向非本地执行主机的主机目标条目后在政策前被拒。
+    host: "independent",
     description:
       "读取 dsh-sentinel 当前四段（guard/gate/rescue/lessons）启用、让出与计数状态，以及宿主 tools/result 交回的最终工具结果成功/失败总数；只读，不改设置与记录。",
     parameters: { type: "object", additionalProperties: false, properties: {} },
@@ -238,6 +255,8 @@ export function sentinelPreviewTool(options: {
 }): ToolDefinition {
   return {
     name: SENTINEL_PREVIEW_TOOL,
+    // 判定链只读本进程状态，不碰执行主机：声明为 independent，理由同 sentinel_status。
+    host: "independent",
     description:
       "按 dsh-sentinel 当前的 guard 与审批规则预判一次假设的工具调用会得到 allow、ask 还是 deny，并给出拒绝或审批理由。只覆盖本插件的判定，不代表宿主设置档位或其它插件的结果；不执行目标工具，不写统计与记录。",
     parameters: {

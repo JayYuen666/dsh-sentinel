@@ -3,7 +3,8 @@
 import { applyPatchTargetsOf } from "@jayyuen66/dsh-plugin-shared/tool";
 import { DEFAULT_BIG_EDIT_CHARS, DEFAULT_SMALL_EDIT_CHARS } from "../core/defaults.ts";
 import { editTargetPath } from "./danger-rules.ts";
-import { isApplyPatchToolName, isMcpCreatableToolName } from "./tool-names.ts";
+import { declaredTargets } from "./edit-targets.ts";
+import { isApplyPatchToolName, isEditToolName, isMcpCreatableToolName } from "./tool-names.ts";
 
 /** 触及导出名单/签名的关键字：改动文本含这些词 → 影响范围大概率超出文件自身，升档。 */
 const SIG_KEYWORD_RE =
@@ -141,6 +142,17 @@ export function writeTargetsOf(name: string, args: Record<string, unknown>): Wri
     };
   }
   const target = editTargetPath(name, args);
+  if (target === null && isEditToolName(name) && name.startsWith("mcp__")) {
+    // move_file / copy_file 等 MCP 写工具用 source + destination 声明两个目标，
+    // 单个 `editTargetPath` 拾不到；交给按目标键解析的 `declaredTargets` 并逐目标核。
+    const declared = dedupeWriteTargets(
+      declaredTargets(args).map((filePath) => ({
+        path: filePath,
+        creatable: riskFactsOf(name, args, filePath).creatable,
+      })),
+    );
+    return { targets: declared, overflow: false };
+  }
   return {
     targets:
       target === null

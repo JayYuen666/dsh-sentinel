@@ -22,9 +22,10 @@ import { AskDeduper } from "./confirm.ts";
 import { bashVerdictOf, editDanger } from "./danger-rules.ts";
 import type { BashDangerOptions, BashHit } from "./danger-rules.ts";
 import type { SessionLogFace } from "./evidence.ts";
-import { declaredTargets, isReadOnlyToolCall } from "./edit-targets.ts";
+import { declaredTargets } from "./edit-targets.ts";
 import type { DispositionFactory, EffectiveDisposition } from "./effective-disposition.ts";
 import { effectiveDispositionFactory } from "./effective-disposition.ts";
+import { type ExecDecisionMemo, effectiveMemoKeyOf } from "./exec-memo.ts";
 import { isJudged, noteAllowedHit, noteAskSkipped, noteRuleHit } from "./judge-stats.ts";
 import type { JudgeCost } from "./judge-stats.ts";
 import { reportDeny, reportPass, sampleJudge } from "./lesson-report.ts";
@@ -40,7 +41,6 @@ import { sandboxAppliesTo, shellFaceOf } from "./shell-face.ts";
 import type { ShellFace } from "./shell-face.ts";
 import { resolvedFormsOf } from "./target-paths.ts";
 import type { LocalRealpath } from "./target-paths.ts";
-import { isReadLikeToolName } from "./tool-names.ts";
 import type { Fix } from "./fix.ts";
 import type { BashDenialKey, BashVerdict } from "./verdict-types.ts";
 import { writeGateDecisionOf } from "./write-gate.ts";
@@ -133,6 +133,8 @@ export interface GuardDeps {
   readonly confirmChannel?: boolean;
   /** 预判只求结论：不记统计、不写上报、不触发降级告警。 */
   readonly preview?: boolean;
+  /** 与需确认档共用的一次执行判定缓冲；缺席时每次现算。 */
+  readonly memo?: ExecDecisionMemo;
 }
 
 /** 一次 guard 调用的运行时输入：设置运行时值 + 文案表 + 会话 cwd。 */
@@ -223,8 +225,22 @@ interface BashJudge {
 function judgeBashOf(
   face: ShellFace,
   severityOf: (verdict: BashVerdict) => RuleVerdict,
+  memo?: { readonly exec: object; readonly key: string; readonly store: ExecDecisionMemo },
 ): BashJudge {
   const opts: BashDangerOptions = { severityOf };
+  if (memo !== undefined) {
+    const judged = memo.store.bashHitOf(memo.exec, memo.key, () =>
+      bashVerdictOf(face.name, face.args, opts),
+    );
+    const { hit } = judged;
+    const cost: JudgeCost = {
+      face: "bash",
+      ms: hit === undefined ? 0 : judged.ms,
+      length: hit === undefined ? 0 : hit.command.length,
+      judged: hit !== undefined,
+    };
+    return { denial: hit, cost };
+  }
   const cost: JudgeCost = { face: "bash", ms: 0, length: 0, judged: false };
   const startedAt = performance.now();
   const hit = bashVerdictOf(face.name, face.args, opts);
@@ -244,8 +260,8 @@ interface SecretJudge {
 }
 
 /**
- * 密钥闸：纯读取直接放行（只读动词不该因为目标叫 `.env` 就被拒），否则逐目标过词法面与
- * 宿主给的解析形。命中时带上**解析形**——软链指向的凭据面也算命中。
+ * 密钥闸：写类调用逐目标过词法面与宿主给的解析形。命中时带上**解析形**——软链指向的
+ * 凭据面也算命中。纯读取形态在 `writeGateDecisionOf` 入口已经放行，不进入这里。
  */
 function judgeSecretOf(
   deps: GuardDeps,
@@ -255,9 +271,6 @@ function judgeSecretOf(
   args: Record<string, unknown>,
 ): SecretJudge {
   const idle: JudgeCost = { face: "secret", ms: 0, length: 0, judged: false };
-  if (isReadLikeToolName(name, args["command"]) && isReadOnlyToolCall(args)) {
-    return { reason: undefined, cost: idle };
-  }
   const patterns = strArray(rt.cfg.guardExtraSecretPatterns, "guardExtraSecretPatterns");
   if (patterns !== undefined && deps.preview !== true) {
     reportRejectedSecretPatterns(patterns);
@@ -501,21 +514,27 @@ export function createGuardAssessor(input: GuardDeps): (exec: GuardExecution) =>
       }
     };
 
-    const facts = policyFactsOf({
-      get: (serviceName) => deps.get?.(serviceName),
-      session,
-      ...(parent === undefined ? {} : { parent }),
-      sandboxCovers: false,
-      sandboxMode: sandboxModeOf,
-    });
-    const effective = dispositionFactory(
-      session,
-      rt.cwd,
-      facts,
-      exec.host === undefined && sandboxAppliesTo(name, args, facts.mode),
-      parent,
+    const { memo } = deps;
+    const buildFacts = (): PolicyFacts =>
+      policyFactsOf({
+        get: (serviceName) => deps.get?.(serviceName),
+        session,
+        ...(parent === undefined ? {} : { parent }),
+        sandboxCovers: false,
+        sandboxMode: sandboxModeOf,
+      });
+    const facts = memo === undefined ? buildFacts() : memo.factsOf(exec, buildFacts);
+    const sandbox = exec.host === undefined && sandboxAppliesTo(name, args, facts.mode);
+    const effectiveKey = effectiveMemoKeyOf(rt.cwd, sandbox);
+    const buildEffective = (): EffectiveDisposition =>
+      dispositionFactory(session, rt.cwd, facts, sandbox, parent);
+    const effective =
+      memo === undefined ? buildEffective() : memo.effectiveOf(exec, effectiveKey, buildEffective);
+    const judge = judgeBashOf(
+      shellFaceOf(name, args),
+      effective.dispositionOf,
+      memo === undefined ? undefined : { exec, key: effectiveKey, store: memo },
     );
-    const judge = judgeBashOf(shellFaceOf(name, args), effective.dispositionOf);
     sample(judge.cost);
 
     const hit = judge.denial;

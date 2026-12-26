@@ -1,7 +1,7 @@
 // src/pages/lessons.ts —— 经验段：规则库存、证据分页与逐条动作。
 
 import { createElement, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import {
   Badge,
   DataTable,
@@ -51,6 +51,30 @@ const STATUS_KEY = {
   archived: "statusArchived",
 } as const;
 
+/** 自动刷新间隔：经验库由回合/门禁写入，页面不订阅数据库变更，按固定节奏重读即可。 */
+export const RULES_POLL_MS = 5000;
+
+type RuleAction = "arm" | "reject" | "demote" | "archive" | "revive" | "edit" | "delete";
+
+/** 每种状态允许的人工动作：列表只放当前状态下有意义的按钮，最终校验仍在服务端。 */
+const ACTIONS_BY_STATUS = {
+  candidate: ["arm", "reject", "edit", "archive"],
+  armed: ["demote", "edit", "archive"],
+  demoted: ["revive", "edit", "archive"],
+  rejected: ["revive", "edit", "delete"],
+  archived: ["revive", "delete"],
+} as const satisfies Record<RemoteRuleView["status"], readonly RuleAction[]>;
+
+const ACTION_LABEL = {
+  arm: "actionArm",
+  reject: "actionReject",
+  demote: "actionDemote",
+  archive: "actionArchive",
+  revive: "actionRevive",
+  edit: "actionEdit",
+  delete: "actionDelete",
+} as const satisfies Record<RuleAction, keyof UiMessages>;
+
 /** 规则表的列定义。 */
 function columnsOf(t: Translate): readonly DataTableColumn[] {
   return [
@@ -60,6 +84,7 @@ function columnsOf(t: Translate): readonly DataTableColumn[] {
     { key: "status", label: t("colStatus"), width: "9rem" },
     { key: "occurrences", label: t("colOccurrences"), numeric: true, width: "6rem" },
     { key: "violation", label: t("colViolation"), numeric: true, width: "6rem" },
+    { key: "actions", label: t("colActions"), width: "18rem" },
     { key: "detail", label: t("evidenceTitle"), width: "7rem" },
   ];
 }
@@ -79,12 +104,77 @@ function statusCellOf(rule: RemoteRuleView, t: Translate): ReactNode {
   );
 }
 
-/** 一条规则的表格行：状态按文案键翻译，待定的追加一个标记，末列逐行看证据。 */
-function rowOf(
-  rule: RemoteRuleView,
-  t: Translate,
-  onDetail: (rule: RemoteRuleView) => void,
-): DataTableRow {
+/** 行内动作与编辑态的上下文：动作按钮只调用这里，不自己维护异步状态。 */
+interface RuleRowContext {
+  readonly editing: { readonly id: string; readonly text: string } | null;
+  readonly pendingDeleteId: string | null;
+  readonly onDetail: (rule: RemoteRuleView) => void;
+  readonly onAction: (rule: RemoteRuleView, action: RuleAction) => void;
+  readonly onEditText: (id: string, text: string) => void;
+  readonly onSaveEdit: (rule: RemoteRuleView, text: string) => void;
+  readonly onCancelEdit: () => void;
+  readonly onConfirmDelete: (rule: RemoteRuleView) => void;
+  readonly onCancelDelete: () => void;
+}
+
+function actionButton(key: string, label: string, onClick: () => void): ReactNode {
+  return createElement(
+    "button",
+    { key, type: "button", className: "dsu-btn", "data-action": key, onClick },
+    label,
+  );
+}
+
+/** 编辑态、删除确认与常规动作三档互斥：同一行一次只呈现一种操作面板。 */
+function actionsCellOf(rule: RemoteRuleView, t: Translate, context: RuleRowContext): ReactNode {
+  const { editing } = context;
+  if (editing !== null && editing.id === rule.id) {
+    return createElement(
+      "div",
+      { className: "dsu-row" },
+      createElement("input", {
+        type: "text",
+        className: "dsu-input",
+        "aria-label": t("actionEditPlaceholder"),
+        placeholder: t("actionEditPlaceholder"),
+        value: editing.text,
+        onChange: (event: ChangeEvent<HTMLInputElement>) => {
+          context.onEditText(rule.id, event.target.value);
+        },
+      }),
+      actionButton("save", t("actionSave"), () => {
+        context.onSaveEdit(rule, editing.text);
+      }),
+      actionButton("cancel", t("actionCancel"), () => {
+        context.onCancelEdit();
+      }),
+    );
+  }
+  if (context.pendingDeleteId === rule.id) {
+    return createElement(
+      "div",
+      { className: "dsu-row" },
+      actionButton("confirm-delete", t("actionDeleteConfirm"), () => {
+        context.onConfirmDelete(rule);
+      }),
+      actionButton("cancel-delete", t("actionCancel"), () => {
+        context.onCancelDelete();
+      }),
+    );
+  }
+  return createElement(
+    "div",
+    { className: "dsu-row" },
+    ACTIONS_BY_STATUS[rule.status].map((action) =>
+      actionButton(action, t(ACTION_LABEL[action]), () => {
+        context.onAction(rule, action);
+      }),
+    ),
+  );
+}
+
+/** 一条规则的表格行：状态按文案键翻译，待定的追加一个标记，操作列与证据列各自成格。 */
+function rowOf(rule: RemoteRuleView, t: Translate, context: RuleRowContext): DataTableRow {
   return {
     key: rule.id,
     cells: [
@@ -94,13 +184,14 @@ function rowOf(
       statusCellOf(rule, t),
       String(rule.occurrences),
       String(rule.violation),
+      actionsCellOf(rule, t, context),
       createElement(
         "button",
         {
           type: "button",
           className: "dsu-btn",
           onClick: () => {
-            onDetail(rule);
+            context.onDetail(rule);
           },
         },
         t("detailTitle"),
@@ -144,13 +235,15 @@ type RulesReadState =
 /** 读一次规则库存；回执回来时页面可能已经卸载，`latch.live` 是那条护栏。 */
 async function readRules(
   reader: SentinelReader,
-  latch: { live: boolean },
+  latch: { live: boolean; seq: number },
   report: (next: RulesReadState) => void,
   t: Translate,
 ): Promise<void> {
+  const seq = latch.seq + 1;
+  latch.seq = seq;
   try {
     const reply = await reader.rules();
-    if (!latch.live) {
+    if (!latch.live || seq !== latch.seq) {
       return;
     }
     if (reply === undefined) {
@@ -168,7 +261,7 @@ async function readRules(
     report({ kind: "loaded", rules: reply.rules });
   } catch (error: unknown) {
     const message = errorText(error);
-    if (latch.live) {
+    if (latch.live && seq === latch.seq) {
       report({ kind: "failed", message });
     }
   }
@@ -254,33 +347,73 @@ interface RulesRead {
   readonly state: RulesReadState;
   readonly detail: RemoteRuleDetail | undefined;
   readonly detailError: string | null;
+  readonly actionError: string | null;
   readonly loadingMore: boolean;
   readonly openDetail: (rule: RemoteRuleView) => void;
   readonly loadMore: (previous: DetailPage, cursor: number) => void;
+  readonly refresh: () => void;
+  readonly act: (id: string, action: RuleAction, statement?: string) => Promise<boolean>;
 }
 
-/** 读规则库存与证据页；卸载与换读面都会让在途回执作废。 */
+/** 读规则库存与证据页；卸载与换读面都会让在途回执作废，库存按固定间隔重读。 */
 function useRulesRead(reader: SentinelReader, t: Translate): RulesRead {
   const [state, setState] = useState<RulesReadState>({ kind: "loading" });
   const [detail, setDetail] = useState<RemoteRuleDetail | undefined>(undefined);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const live = useRef(true);
   const detailSeq = useRef(0);
+  const latchRef = useRef<{ live: boolean; seq: number }>({ live: true, seq: 0 });
   useEffect(() => {
-    const latch: { live: boolean } = { live: true };
+    const latch: { live: boolean; seq: number } = { live: true, seq: 0 };
+    latchRef.current = latch;
     live.current = true;
     setState({ kind: "loading" });
     setDetail(undefined);
     setDetailError(null);
+    setActionError(null);
     setLoadingMore(false);
     void readRules(reader, latch, setState, t);
+    const timer = setInterval(() => {
+      void readRules(reader, latch, setState, t);
+    }, RULES_POLL_MS);
     return () => {
+      clearInterval(timer);
       latch.live = false;
       live.current = false;
       detailSeq.current += 1;
     };
   }, [reader, t]);
+  const refresh = (): void => {
+    void readRules(reader, latchRef.current, setState, t);
+  };
+  const act = async (id: string, action: RuleAction, statement?: string): Promise<boolean> => {
+    setActionError(null);
+    try {
+      const request = statement === undefined ? { id, action } : { id, action, statement };
+      const reply = await reader.lessonAction(request);
+      if (!live.current) {
+        return false;
+      }
+      if (reply === undefined) {
+        setActionError(t("actionUnreadable"));
+        return false;
+      }
+      if (!reply.ok) {
+        setActionError(t("actionFailedCode", { code: reply.code }));
+        return false;
+      }
+      refresh();
+      return true;
+    } catch (error: unknown) {
+      const message = errorText(error);
+      if (live.current) {
+        setActionError(t("actionFailed", { message }));
+      }
+      return false;
+    }
+  };
   const openDetail = (rule: RemoteRuleView): void => {
     detailSeq.current += 1;
     const seq = detailSeq.current;
@@ -320,20 +453,89 @@ function useRulesRead(reader: SentinelReader, t: Translate): RulesRead {
       setDetail(mergeEvidence(previous, next));
     })();
   };
-  return { state, detail, detailError, loadingMore, openDetail, loadMore };
+  return {
+    state,
+    detail,
+    detailError,
+    actionError,
+    loadingMore,
+    openDetail,
+    loadMore,
+    refresh,
+    act,
+  };
 }
 
 function RulesBody(props: { readonly t: Translate; readonly reader: SentinelReader }): ReactNode {
   const { t, reader } = props;
-  const { state, detail, detailError, loadingMore, openDetail, loadMore } = useRulesRead(reader, t);
+  const {
+    state,
+    detail,
+    detailError,
+    actionError,
+    loadingMore,
+    openDetail,
+    loadMore,
+    refresh,
+    act,
+  } = useRulesRead(reader, t);
+  const [editing, setEditing] = useState<{ readonly id: string; readonly text: string } | null>(
+    null,
+  );
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const context: RuleRowContext = {
+    editing,
+    pendingDeleteId,
+    onDetail: openDetail,
+    onAction: (rule, action): void => {
+      if (action === "edit") {
+        setEditing({ id: rule.id, text: rule.statement });
+        return;
+      }
+      if (action === "delete") {
+        setPendingDeleteId(rule.id);
+        return;
+      }
+      void act(rule.id, action);
+    },
+    onEditText: (id, text): void => {
+      setEditing({ id, text });
+    },
+    onSaveEdit: (rule, text): void => {
+      void (async () => {
+        if (await act(rule.id, "edit", text)) {
+          setEditing(null);
+        }
+      })();
+    },
+    onCancelEdit: (): void => {
+      setEditing(null);
+    },
+    onConfirmDelete: (rule): void => {
+      void (async () => {
+        if (await act(rule.id, "delete")) {
+          setPendingDeleteId(null);
+        }
+      })();
+    },
+    onCancelDelete: (): void => {
+      setPendingDeleteId(null);
+    },
+  };
   const rules = state.kind === "loaded" ? state.rules : undefined;
-  const rows = (rules ?? []).map((rule) => rowOf(rule, t, openDetail));
+  const rows = (rules ?? []).map((rule) => rowOf(rule, t, context));
   const empty = createElement(EmptyState, null, emptyLabelOf(state, t));
+  const actions = createElement(
+    "button",
+    { type: "button", className: "dsu-btn", "data-field": "rulesRefresh", onClick: refresh },
+    t("rulesRefresh"),
+  );
   return createElement(
     Section,
     {
       title: t("rulesTitle"),
       hint: t("rulesHint"),
+      actions,
       count: rules === undefined ? undefined : String(rules.length),
     },
     createElement(DataTable, {
@@ -343,6 +545,9 @@ function RulesBody(props: { readonly t: Translate; readonly reader: SentinelRead
       caption: t("rulesTitle"),
       stickyFirst: true,
     }),
+    actionError === null
+      ? null
+      : createElement("p", { className: "dsu-muted", role: "alert" }, actionError),
     createElement(
       Section,
       { title: t("evidenceTitle") },

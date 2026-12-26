@@ -45,7 +45,7 @@ const IGNORE_ERROR = (): void => {
 
 const STATE_VIEW = {
   guard: { denied: 1, byRule: { rmrf: 1 } },
-  gate: { runs: 2, fails: 1 },
+  gate: { runs: 2, fails: 1, lastManual: null },
   rescue: { resumptions: 3, maxTokensContinues: 1, reasks: 1 },
   lessons: { armed: 2, injected: 1 },
   results: { total: 3, succeeded: 2, failed: 1 },

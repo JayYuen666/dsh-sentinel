@@ -76,6 +76,12 @@ export function fakeForm(value: Record<string, unknown> = {}): ConfigForm<Record
 export interface FakeClientOptions {
   readonly disposeSlots?: boolean;
   readonly onDisposer?: boolean;
+  /** 假 `remoteAccess` 服务：用例验证按端点准入安装/撤除分区。 */
+  readonly remoteAccess?: unknown;
+  /** 读 `remoteAccess` 时抛错：用例验证可选服务读取失败时的降级路径。 */
+  readonly remoteAccessThrows?: boolean;
+  /** 假 Remote 网关服务：只验证读面能否造出来，不真的挂载 describe 面。 */
+  readonly remote?: unknown;
 }
 
 /** 造一份假上下文；`effect` 当场执行工厂并把标签与撤除器都记下来。 */
@@ -108,7 +114,18 @@ export function fakeClientRig(
       // 官方 effect 的撤除器可以是异步的；用例判「挂到 effect 上」，不判回收。
       return () => NO_ASYNC_CLEANUP;
     },
-    get: () => ABSENT_SERVICE,
+    get: (name?: string): unknown => {
+      if (name === "remoteAccess" && rigOptions.remoteAccessThrows === true) {
+        throw new Error("remoteAccess 服务读取失败");
+      }
+      if (name === "remoteAccess" && rigOptions.remoteAccess !== undefined) {
+        return rigOptions.remoteAccess;
+      }
+      if (name === "remote" && rigOptions.remote !== undefined) {
+        return rigOptions.remote;
+      }
+      return ABSENT_SERVICE;
+    },
     on: (event: string, listener: () => void): (() => void) | undefined => {
       onEvents.push(event);
       onListeners.set(event, listener);
@@ -132,7 +149,8 @@ export function fakeClientRig(
       },
       register: (options: Record<string, unknown>, component: unknown) => {
         const { name } = options;
-        entries.push({ slot: String(name), options, component });
+        const entry: FakeRegistration = { slot: String(name), options, component };
+        entries.push(entry);
         if (name === "settings.section") {
           sections.push({ id: String(options["id"]), order: Number(options["order"]) });
           labels.push(labelTextOf(options["label"]));
@@ -144,7 +162,27 @@ export function fakeClientRig(
         return rigOptions.disposeSlots === false
           ? undefined
           : () => {
-              // 卸载：用例不判回收顺序，只判注册发生过
+              const at = entries.indexOf(entry);
+              if (at !== -1) {
+                entries.splice(at, 1);
+              }
+              if (name === "settings.section") {
+                const index = sections.findIndex((item) => item.id === String(options["id"]));
+                if (index !== -1) {
+                  sections.splice(index, 1);
+                  labels.splice(index, 1);
+                }
+              } else if (name === "settings.section.icon") {
+                const index = icons.indexOf(String(options["id"]));
+                if (index !== -1) {
+                  icons.splice(index, 1);
+                }
+              } else if (name === "plugins.bundle.config") {
+                const index = bundleKeys.indexOf(String(options["key"]));
+                if (index !== -1) {
+                  bundleKeys.splice(index, 1);
+                }
+              }
             };
       },
     },

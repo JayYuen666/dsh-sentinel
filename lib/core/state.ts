@@ -6,6 +6,7 @@
 // 宿主最终交回的结果，不是本包的判定命中。
 
 import { statsSnapshot } from "../guard/judge-stats.ts";
+import type { ManualGateState } from "../gate/types.ts";
 
 /** 本包的四段；顺序就是总览页与让出提示的展示顺序。 */
 export const SENTINEL_SEGMENTS = ["guard", "gate", "rescue", "lessons"] as const;
@@ -21,6 +22,11 @@ const LEGACY_OF: Readonly<
   rescue: { service: "sessionRescue", pkg: "@jayyuen66/dsh-session-rescue" },
   lessons: { service: "lessonLoop", pkg: "@jayyuen66/dsh-lesson-loop" },
 };
+
+/** 让出判定看的服务名清单：宿主服务变更监听按这一份比对。 */
+export const COEXISTING_SERVICES: readonly string[] = SENTINEL_SEGMENTS.map(
+  (segment) => LEGACY_OF[segment].service,
+);
 
 /** 让出提示的落点（与其余各段同一档 console）。 */
 export interface StateLog {
@@ -65,7 +71,12 @@ export function yieldedSegmentsOf(
 /** 四段计数：总览页与 `state()` 共用一份形状。 */
 export interface SentinelState {
   readonly guard: { readonly denied: number; readonly byRule: Record<string, number> };
-  readonly gate: { readonly runs: number; readonly fails: number };
+  readonly gate: {
+    readonly runs: number;
+    readonly fails: number;
+    /** 最近一次手动门禁批次的结果；从未手动运行过为 null。 */
+    readonly lastManual: ManualGateState | null;
+  };
   readonly rescue: {
     readonly resumptions: number;
     readonly maxTokensContinues: number;
@@ -87,6 +98,8 @@ export type RescueCount = "resume" | "continue" | "reask";
 export interface SentinelCounters {
   /** 门禁批次跑完一条门禁：`passed` 为假时同时计一次失败。 */
   readonly noteGate: (passed: boolean) => void;
+  /** 最近一次手动门禁批次的状态变化（起飞、通过或未通过）。 */
+  readonly noteManual: (value: ManualGateState) => void;
   /** 中断恢复侧注入一次（按种类计）。 */
   readonly noteRescue: (kind: RescueCount) => void;
   /** 经验侧最近一次的 armed 条数与实际注入条数。 */
@@ -134,6 +147,7 @@ function guardFromStats(): SentinelState["guard"] {
  */
 export function createSentinelCounters(options: CountersOptions = {}): SentinelCounters {
   const gate = { runs: 0, fails: 0 };
+  let lastManual: ManualGateState | null = null;
   const rescue = { resumptions: 0, maxTokensContinues: 0, reasks: 0 };
   const lessons = { armed: 0, injected: 0 };
   const results = { total: 0, succeeded: 0, failed: 0 };
@@ -157,6 +171,9 @@ export function createSentinelCounters(options: CountersOptions = {}): SentinelC
         gate.fails += 1;
       }
     },
+    noteManual: (value: ManualGateState): void => {
+      lastManual = { ...value };
+    },
     noteRescue: (kind: RescueCount): void => {
       bumpRescue[kind]();
     },
@@ -174,7 +191,11 @@ export function createSentinelCounters(options: CountersOptions = {}): SentinelC
     },
     state: (): SentinelState => ({
       guard: guardOf(),
-      gate: { runs: gate.runs, fails: gate.fails },
+      gate: {
+        runs: gate.runs,
+        fails: gate.fails,
+        lastManual: lastManual === null ? null : { ...lastManual },
+      },
       rescue: { ...rescue },
       lessons: { ...lessons },
       results: { ...results },

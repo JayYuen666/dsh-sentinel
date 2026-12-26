@@ -5,6 +5,7 @@
 
 import type { SessionAutoResumeView } from "@deepseek-ai/dsh-session-auto-resume/types";
 
+import type { ManualGateState } from "../gate/types.ts";
 import type { RuleDetailReplyOrFailure, RuleView } from "../lessons/rules-shape.ts";
 
 /** 数据面命名空间：`TypertRemoteService` 的 serviceKey 与 wire 命名空间同值。 */
@@ -84,10 +85,16 @@ export interface SentinelRefusal {
   readonly status: 400 | 404 | 409 | 503;
 }
 
+/** 门禁计数：总览与统计共用的那一档读数。 */
+export interface SentinelGateCountsView {
+  readonly runs: number;
+  readonly fails: number;
+}
+
 /** 四段计数与最终工具结果（`state` 的载荷；与编排层 `SentinelState` 逐字段同形）。 */
 export interface SentinelStateView {
   readonly guard: { readonly denied: number; readonly byRule: Readonly<Record<string, number>> };
-  readonly gate: { readonly runs: number; readonly fails: number };
+  readonly gate: SentinelGateCountsView & { readonly lastManual: ManualGateState | null };
   readonly rescue: {
     readonly resumptions: number;
     readonly maxTokensContinues: number;
@@ -117,7 +124,7 @@ export interface SentinelStatsView {
     readonly count: number;
   };
   readonly guard: SentinelStateView["guard"];
-  readonly gate: SentinelStateView["gate"];
+  readonly gate: SentinelGateCountsView;
   readonly rescue: SentinelStateView["rescue"];
   readonly results: SentinelStateView["results"];
 }

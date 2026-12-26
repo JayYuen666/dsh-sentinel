@@ -10,7 +10,7 @@ import type { ConfigForm } from "@deepseek-ai/dsh-client-ui-settings/client";
 // `SlotMap`，注册点才认得出这个槽名。这个 `import type` 既是把那份 merge 载入类型程序的入口，
 // 也是运行期 props 形状（`view` / `entryKey`）的唯一来源——自己抄一份就多一处会跟官方不一致的地方。
 import type { PluginConfigViewProps } from "@deepseek-ai/dsh-client-ui-plugin-manager/client";
-import { claimApply } from "@jayyuen66/dsh-plugin-shared/client";
+import { claimApply, isRecord } from "@jayyuen66/dsh-plugin-shared/client";
 import { SETTINGS_NS } from "../lib/settings-names.ts";
 import { SENTINEL_PACKAGE_NAME, createSentinelReader } from "./remote.ts";
 import type { SentinelReader } from "./remote.ts";
@@ -25,8 +25,9 @@ import type { Translate } from "./ui-messages.ts";
 
 /** 客户端条目依次需要的宿主服务：都是**已 inject 才可见**的可选面（cordis 的装配期门禁）。
  *
- *  数据面刻意**不在** inject 里：它按 `ctx.get("remote", false)` 当可选面读。写进 inject 会让没有
- *  Remote 网关的部署整条客户端入口不激活，那时连设置页骨架都画不出来。 */
+ *  数据面与 `remoteAccess` 刻意**不在** inject 里：前者按 `ctx.get("remote", false)`、后者按
+ *  `ctx.get("remoteAccess", false)` 当可选面读。写进 inject 会让没有 Remote 网关或 remoteAccess
+ *  的部署整条客户端入口不激活，那时连设置页骨架都画不出来。 */
 export const SENTINEL_CLIENT_INJECT_NAMES = ["slots", "configForms", "locale"] as const;
 
 /** 界面文案的 locale 命名空间。与设置命名空间（`sentinel-settings`）、槽位键（包名）刻意分开：
@@ -58,11 +59,83 @@ interface PageInject {
 }
 
 /** 一个分区的静态描述：注册选项与组件各一份。 */
+type SectionId =
+  | "sentinel-overview"
+  | "sentinel-guard"
+  | "sentinel-gate"
+  | "sentinel-rescue"
+  | "sentinel-lessons";
+
 interface SectionSpec {
-  readonly id: string;
+  readonly id: SectionId;
   readonly order: number;
   readonly navKey: keyof typeof UI_MESSAGES.zh;
   readonly render: (inject: PageInject) => ReactNode;
+}
+
+/** 本包数据面的端点串：`${namespace}/${method}`，与宿主网关注册名一致。 */
+const ENDPOINT_STATE = "sentinel/state";
+const ENDPOINT_STATS = "sentinel/stats";
+const ENDPOINT_RESTORE = "sentinel/restore";
+const ENDPOINT_RESTORE_DECIDE = "sentinel/restoreDecide";
+const ENDPOINT_RULES = "sentinel/rules";
+const ENDPOINT_LESSON_DETAIL = "sentinel/lessonDetail";
+const ENDPOINT_LESSON_ACTION = "sentinel/lessonAction";
+const ENDPOINT_RESUME = "sentinel/resume";
+
+/** 各分区页面实际调用的远端端点。`remoteAccess` 服务存在时，分区只在这组端点全部放行期间
+ *  注册，任一转拒即整块撤除；Guard / Rescue 两页只走设置表单，不调用远端端点，不受门控。 */
+const SECTION_ACTIONS: Readonly<Record<SectionId, readonly string[]>> = {
+  "sentinel-overview": [ENDPOINT_STATE, ENDPOINT_STATS, ENDPOINT_RESTORE, ENDPOINT_RESTORE_DECIDE],
+  "sentinel-guard": [],
+  "sentinel-gate": [ENDPOINT_STATE],
+  "sentinel-rescue": [],
+  "sentinel-lessons": [
+    ENDPOINT_STATE,
+    ENDPOINT_RULES,
+    ENDPOINT_LESSON_DETAIL,
+    ENDPOINT_LESSON_ACTION,
+  ],
+};
+
+/** 插件详情卡复用 OverviewPage，端点集合与总览页一致。 */
+const BUNDLE_ACTIONS = SECTION_ACTIONS["sentinel-overview"];
+
+/** 官方 `remoteAccess` 客户端服务在本包用到的唯一职责；结构投影避免新增宿主依赖。
+ *  `action` 是官方 `${namespace}/${method}` 端点串，本包端点不在宿主生成的 `TypertRemoteMap` 里。 */
+interface RemoteAccessFace {
+  readonly whenAccess: (action: string, callback: () => () => void) => () => void;
+}
+
+const isRemoteAccess = (value: unknown): value is RemoteAccessFace =>
+  isRecord(value) && typeof value["whenAccess"] === "function";
+
+/** 读可选的 `remoteAccess` 服务：缺席（旧宿主或替身）时返回 undefined，调用方按不设门处理。 */
+function remoteAccessOf(ctx: ClientCtx): RemoteAccessFace | undefined {
+  let raw: unknown;
+  try {
+    raw = ctx.get("remoteAccess", false);
+  } catch {
+    // gates-allow: [silent-catch] 可选服务读取失败只降级为不设门，不能让整条客户端入口装配失败
+    raw = undefined;
+  }
+  return isRemoteAccess(raw) ? raw : undefined;
+}
+
+/** 在逐端点准入下安装一段槽位副作用：全部动作放行时安装，任一转拒即按逆序撤除，再放行时重装。 */
+function installWhenAllowed(
+  access: RemoteAccessFace,
+  actions: readonly string[],
+  install: () => () => void,
+): () => void {
+  const gated = (index: number): (() => void) => {
+    const action = actions[index];
+    if (action === undefined) {
+      return install();
+    }
+    return access.whenAccess(action, () => gated(index + 1));
+  };
+  return gated(0);
 }
 
 /* 宿主已占 -10 / 0 / 10 / 15 / 20，scrapling 30、rtk 31、ocr-review 32；本包五页接在后面。 */
@@ -247,43 +320,70 @@ export function apply(ctx: ClientCtx): void {
   if (!claimApply(ctx, "__dshSentinelCardApplied", "dsh-sentinel card")) {
     return;
   }
+  const access = remoteAccessOf(ctx);
+  // 读面以 `sentinel/state` 为根端点：remoteAccess 在时跟随它的准入翻转读写面是否可用；
+  // 服务缺席（旧宿主 / 替身）时不设门，保持原有行为。
+  let readAllowed = access === undefined;
+  let resumeAllowed = access === undefined;
+  if (access !== undefined) {
+    ctx.effect(
+      () =>
+        access.whenAccess(ENDPOINT_STATE, () => {
+          readAllowed = true;
+          return () => {
+            readAllowed = false;
+          };
+        }),
+      "sentinel: remote access gate",
+    );
+    ctx.effect(
+      () =>
+        access.whenAccess(ENDPOINT_RESUME, () => {
+          resumeAllowed = true;
+          return () => {
+            resumeAllowed = false;
+          };
+        }),
+      "sentinel: remote access gate",
+    );
+  }
   // 一个条目只造一个读面：每个读面各挂一次 descriptor 会被网关判成重复挂载。
   let reader: SentinelReader | undefined;
-  const readerOf = (): SentinelReader | undefined => (reader ??= createSentinelReader(ctx));
+  const readerOf = (): SentinelReader | undefined =>
+    readAllowed ? (reader ??= createSentinelReader(ctx)) : undefined;
   ctx.effect(() => ctx.locale.register(LOCALE_NS, UI_MESSAGES), "sentinel: locale dictionaries");
-  wireReconnect(ctx, readerOf);
-  ctx.effect(() => {
-    const disposers: (() => void)[] = [];
-    for (const spec of SECTIONS) {
-      const disposeSection = ctx.slots.inject("settings.section", () =>
-        ctx.slots.register(
-          {
-            name: "settings.section",
-            id: spec.id,
-            order: spec.order,
-            label: () => t(spec.navKey),
-            locale: LOCALE_NS,
-            inject: () => ({ t, scope, reader: readerOf() }),
-          },
-          (props: SectionProps & PageInject) =>
-            createElement("div", { className: "sentinel-page" }, spec.render(props)),
-        ),
-      );
-      const disposeIcon = ctx.slots.inject("settings.section.icon", () =>
-        ctx.slots.register(
-          { name: "settings.section.icon", id: spec.id, order: spec.order },
-          (props: IconProps) => sectionIcon(props.active, props.size, shieldShape()),
-        ),
-      );
-      disposers.push(() => {
-        if (typeof disposeSection === "function") {
-          disposeSection();
-        }
-        if (typeof disposeIcon === "function") {
-          disposeIcon();
-        }
-      });
-    }
+  wireReconnect(ctx, () => (resumeAllowed ? readerOf() : undefined));
+  const registerSection = (spec: SectionSpec): (() => void) => {
+    const disposeSection = ctx.slots.inject("settings.section", () =>
+      ctx.slots.register(
+        {
+          name: "settings.section",
+          id: spec.id,
+          order: spec.order,
+          label: () => t(spec.navKey),
+          locale: LOCALE_NS,
+          inject: () => ({ t, scope, reader: readerOf() }),
+        },
+        (props: SectionProps & PageInject) =>
+          createElement("div", { className: "sentinel-page" }, spec.render(props)),
+      ),
+    );
+    const disposeIcon = ctx.slots.inject("settings.section.icon", () =>
+      ctx.slots.register(
+        { name: "settings.section.icon", id: spec.id, order: spec.order },
+        (props: IconProps) => sectionIcon(props.active, props.size, shieldShape()),
+      ),
+    );
+    return () => {
+      if (typeof disposeSection === "function") {
+        disposeSection();
+      }
+      if (typeof disposeIcon === "function") {
+        disposeIcon();
+      }
+    };
+  };
+  const registerCard = (): (() => void) => {
     const disposeCard = ctx.slots.inject("plugins.bundle.config", () =>
       ctx.slots.register(
         {
@@ -302,11 +402,25 @@ export function apply(ctx: ClientCtx): void {
             : createElement("p", { className: "dsu-muted" }, t("cardSubtitle")),
       ),
     );
-    disposers.push(() => {
+    return () => {
       if (typeof disposeCard === "function") {
         disposeCard();
       }
-    });
+    };
+  };
+  ctx.effect(() => {
+    const disposers: (() => void)[] = [];
+    const install = (actions: readonly string[], register: () => () => void): void => {
+      if (access === undefined || actions.length === 0) {
+        disposers.push(register());
+        return;
+      }
+      disposers.push(installWhenAllowed(access, actions, register));
+    };
+    for (const spec of SECTIONS) {
+      install(SECTION_ACTIONS[spec.id], () => registerSection(spec));
+    }
+    install(BUNDLE_ACTIONS, registerCard);
     return () => {
       for (const dispose of disposers.toReversed()) {
         dispose();

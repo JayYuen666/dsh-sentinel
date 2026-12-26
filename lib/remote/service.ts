@@ -184,7 +184,11 @@ function readingsOf(
 ): Pick<SentinelStateView, "guard" | "gate" | "rescue" | "results"> {
   return {
     guard: { denied: state.guard.denied, byRule: { ...state.guard.byRule } },
-    gate: { runs: state.gate.runs, fails: state.gate.fails },
+    gate: {
+      runs: state.gate.runs,
+      fails: state.gate.fails,
+      lastManual: state.gate.lastManual === null ? null : { ...state.gate.lastManual },
+    },
     rescue: { ...state.rescue },
     results: { ...state.results },
   };
@@ -637,9 +641,13 @@ export class SentinelRemoteService extends TypertRemoteService {
   public stats(): SentinelStatsView {
     const state = this.deps.state();
     const service = this.lessonService();
+    const readings = readingsOf(state);
     return {
       lessons: service === null ? { rules: {}, count: 0 } : lessonStatsOf(service),
-      ...readingsOf(state),
+      guard: readings.guard,
+      gate: { runs: readings.gate.runs, fails: readings.gate.fails },
+      rescue: readings.rescue,
+      results: readings.results,
     };
   }
 

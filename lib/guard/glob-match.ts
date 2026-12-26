@@ -31,8 +31,17 @@ function classOf(pattern: string, index: number): GlobPiece {
   return { src: `[${negated ? "^" : ""}${inner}]`, next: close + 1 };
 }
 
+function literalSource(pattern: string): string {
+  let out = "";
+  for (const ch of pattern) {
+    out += REGEX_METACHARS.has(ch) ? `\\${ch}` : ch;
+  }
+  return out;
+}
+
 /** 把 glob 模式编译成**整串匹配**的正则（`^...$`）。
  *  `*`/`?` 不跨目录分隔符，`**` 跨；字符类保留内容（`[!a]` 转正则的 `[^a]`）。
+ *  非法字符类（如逆序区间 `[z-a]`）退化为整串字面量：不能让畸形模式把同步守卫抛崩。
  */
 export function globRegExp(pattern: string): RegExp {
   let src = "";
@@ -58,7 +67,11 @@ export function globRegExp(pattern: string): RegExp {
       index += 1;
     }
   }
-  return new RegExp(`^${src}$`, "u");
+  try {
+    return new RegExp(`^${src}$`, "u");
+  } catch {
+    return new RegExp(`^${literalSource(pattern)}$`, "u");
+  }
 }
 
 /**

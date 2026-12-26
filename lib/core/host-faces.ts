@@ -36,6 +36,8 @@ import type { LocalRealpath } from "../guard/target-paths.ts";
  *
  * 0.4 起优先用 `getRegistration(name, scope)`：它按调用作用域返回登记项，不经过 root 枚举，
  * 因此 PTC 根下也能看到程序绑定；旧宿主没有这个方法时退回 `get`/`getAll`，两者同样接收 scope。
+ * 旧路枚举只为识别 PTC 根那一种形态（整张表只有 `run_code`），每次现取，不跨调用缓存：
+ * 工具注册表会随插件装卸变化，且作用域可以是任意值，缓存会把过期枚举永久留在表里。
  * PTC 根与枚举失败仍按 unknown 放行（`TOOLS_UNKNOWN`）。两个方向不对称：多点名一个名字只是让
  * 模型白烧一次调用，少点名一个真存在的工具则是把模型要走的门关上。
  * @param raw `ctx.tools` 的原始值（形状由本函数判）
@@ -62,45 +64,12 @@ export function toolPresentOf(raw: unknown): ToolPresent {
     return TOOLS_UNKNOWN;
   }
 
-  const objectEntries = new WeakMap<object, readonly unknown[]>();
-  const primitiveEntries = new Map<unknown, readonly unknown[]>();
-  let unscopedEntries: readonly unknown[] | undefined;
-
-  const entriesFor = (key: unknown): readonly unknown[] => {
-    if (key === undefined) {
-      if (unscopedEntries !== undefined) {
-        return unscopedEntries;
-      }
-    } else if (key !== null && typeof key === "object") {
-      const cached = objectEntries.get(key);
-      if (cached !== undefined) {
-        return cached;
-      }
-    } else {
-      const cached = primitiveEntries.get(key);
-      if (cached !== undefined) {
-        return cached;
-      }
-    }
-
-    const listed: unknown = Reflect.apply(list, raw, [key]);
-    const entries: readonly unknown[] = Array.isArray(listed) ? listed : [];
-
-    if (key === undefined) {
-      unscopedEntries = entries;
-    } else if (key !== null && typeof key === "object") {
-      objectEntries.set(key, entries);
-    } else {
-      primitiveEntries.set(key, entries);
-    }
-    return entries;
-  };
-
   return (name: string, scope?: unknown): boolean => {
     const queryScope = scope === null ? undefined : scope;
     let entries: readonly unknown[];
     try {
-      entries = entriesFor(queryScope);
+      const listed: unknown = Reflect.apply(list, raw, [queryScope]);
+      entries = Array.isArray(listed) ? listed : [];
     } catch {
       return true;
     }
@@ -211,6 +180,48 @@ function manifestCoversRoot(manifestPath: string, dir: string, platform: string)
   );
 }
 
+/** 可用索引判定的正结果缓存上限：条目按最近使用序淘汰。 */
+const ZVEC_INDEX_CACHE_LIMIT = 64;
+/** 正结果缓存的有效期：索引可能在插件运行期间被建出或删除，定时复查一次。 */
+const ZVEC_INDEX_CACHE_TTL_MS = 30_000;
+
+interface ZvecCacheEntry {
+  readonly expiresAt: number;
+}
+
+const zvecIndexCache = new Map<string, ZvecCacheEntry>();
+
+/** 清空索引判定缓存（测试钩子；运行期无调用点）。 */
+export function clearZvecIndexCache(): void {
+  zvecIndexCache.clear();
+}
+
+function zvecCacheKeyOf(dir: string, platform: string): string {
+  return `${platform}\u0000${path.normalize(dir)}`;
+}
+
+function zvecCacheHit(key: string, now: number): boolean {
+  const entry = zvecIndexCache.get(key);
+  if (entry === undefined) {
+    return false;
+  }
+  if (entry.expiresAt <= now) {
+    zvecIndexCache.delete(key);
+    return false;
+  }
+  zvecIndexCache.delete(key);
+  zvecIndexCache.set(key, entry);
+  return true;
+}
+
+function rememberZvecHit(key: string, now: number): void {
+  zvecIndexCache.delete(key);
+  if (zvecIndexCache.size >= ZVEC_INDEX_CACHE_LIMIT) {
+    zvecIndexCache.delete(String(zvecIndexCache.keys().next().value));
+  }
+  zvecIndexCache.set(key, { expiresAt: now + ZVEC_INDEX_CACHE_TTL_MS });
+}
+
 /**
  * 当前目录或其祖先是否存在 zvec-grep 生成的可用索引。
  *
@@ -220,6 +231,9 @@ function manifestCoversRoot(manifestPath: string, dir: string, platform: string)
  * `sourceRoot.recordedPath` 归一后等于该目录）——损坏或指向别处的清单不算索引。
  * 会话目录可能是索引根的子目录，故按 zvec-grep 的规则向上探到深度上限。
  * 相对路径与空值无从判定，按无索引返回 false。
+ *
+ * 正结果按目录 + 平台缓存一个有界 TTL：写入闸与预检每次都问同一会话目录，而每次都要
+ * 读盘解析 manifest。负结果不缓存——索引常在建库之后才出现，缓存缺席会把后续判定锁死。
  * @param dir 会话当前目录（绝对路径）
  * @param platform 平台名（缺省取当前进程平台）
  * @returns 是否存在可用索引
@@ -231,10 +245,16 @@ export function zvecIndexedOf(
   if (typeof dir !== "string" || dir.length === 0 || !path.isAbsolute(dir)) {
     return false;
   }
+  const now = Date.now();
+  const cacheKey = zvecCacheKeyOf(dir, platform);
+  if (zvecCacheHit(cacheKey, now)) {
+    return true;
+  }
   let current = dir;
   for (let depth = 0; depth <= ZVEC_INDEX_SEARCH_DEPTH; depth += 1) {
     const manifestPath = path.join(current, ZVEC_INDEX_DIR, ZVEC_INDEX_MANIFEST);
     if (existsSync(manifestPath) && manifestCoversRoot(manifestPath, current, platform)) {
+      rememberZvecHit(cacheKey, now);
       return true;
     }
     const parent = path.dirname(current);
@@ -254,7 +274,8 @@ export function zvecIndexedOf(
  * 每次 bash/edit/write 都过这道谓词。
  *
  * 失效链：写配置 → `app-boot/config-reload` → SettingsForms 失效 → 微任务里 `describe()` →
- * 对 raw 变化的条目发 `settings/document-updated`。
+ * 对 raw 变化的条目发 `settings/document-updated`。缓存另设 TTL 兜底：条目晚到或事件缺席时，
+ * 偏好最多陈旧一个 TTL。
  *
  * **缺席也缓存**：宿主在条目就位后补发 `settings/document-updated`，订阅在时缓存缺席不会把语言
  * 跟随锁定；只有订阅缺席（拿不到失效信号）才每次实时获取，避免永久停在第一次读到的缺席上。
@@ -263,48 +284,52 @@ export function zvecIndexedOf(
  */
 export type LocalePreference = () => ReturnType<typeof resolveLocalePreference>;
 
+/** 偏好缓存的有效期上限（ms）：失联失效事件时语言切换最多滞后这么久。 */
+const LOCALE_PREFERENCE_TTL_MS = 60_000;
+
 export function localePreferenceOf(ctx: unknown): LocalePreference {
   const settings: unknown = isRecord(ctx) ? ctx["settings"] : undefined;
   const describeRaw: unknown = isRecord(settings) ? settings["describe"] : undefined;
   const subscribeRaw: unknown = isRecord(ctx) ? ctx["on"] : undefined;
   const subscribed = typeof subscribeRaw === "function";
-  let cachedPreference: unknown;
-  let hasCachedPreference = false;
+  let cached: { readonly value: unknown; readonly expiresAt: number } | undefined;
   if (subscribed) {
     Reflect.apply(subscribeRaw, ctx, [
       "settings/document-updated",
       (namespace: unknown): void => {
         if (namespace === LOCALE_SETTINGS_NAMESPACE) {
-          hasCachedPreference = false;
+          cached = undefined;
         }
       },
     ]);
   }
-  return (): ReturnType<typeof resolveLocalePreference> => {
-    const mayCache = subscribed;
-    if ((!hasCachedPreference || !mayCache) && typeof describeRaw === "function") {
-      /** 实时获取一遍设置行表；自检抛错按"取不到偏好"处理（文案语言不该成为报错来源）。 */
-      let described: unknown;
+  /** 实时获取一遍设置行表；自检抛错按"取不到偏好"处理（文案语言不该成为报错来源）。 */
+  const readPreference = (): unknown => {
+    let described: unknown = [];
+    if (typeof describeRaw === "function") {
       try {
         described = Reflect.apply(describeRaw, settings, []);
       } catch {
         // gates-allow: [silent-catch] 文案语言不该成为报错来源：取不到设置行表就按"没有偏好"继续。
         described = [];
       }
-      const rows = Array.isArray(described) ? described : [];
-      const row = rows.find(
-        (desc): desc is Readonly<Record<string, unknown>> =>
-          isRecord(desc) && desc["ns"] === LOCALE_SETTINGS_NAMESPACE,
-      );
-      if (row !== undefined) {
-        cachedPreference = row["value"];
-      }
-      if (mayCache) {
-        hasCachedPreference = true;
-      }
     }
-    const effective = mayCache && !hasCachedPreference ? undefined : cachedPreference;
-    return resolveLocalePreference(effective);
+    const rows = Array.isArray(described) ? described : [];
+    const row = rows.find(
+      (desc): desc is Readonly<Record<string, unknown>> =>
+        isRecord(desc) && desc["ns"] === LOCALE_SETTINGS_NAMESPACE,
+    );
+    return row?.["value"];
+  };
+  return (): ReturnType<typeof resolveLocalePreference> => {
+    if (!subscribed) {
+      return resolveLocalePreference(readPreference());
+    }
+    const now = Date.now();
+    if (cached === undefined || cached.expiresAt <= now) {
+      cached = { value: readPreference(), expiresAt: now + LOCALE_PREFERENCE_TTL_MS };
+    }
+    return resolveLocalePreference(cached.value);
   };
 }
 

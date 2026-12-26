@@ -11,7 +11,7 @@
      font-size='17'>
 
   <title id='rt-title'>Yielding, moving over, and retiring the old packages</title>
-  <desc id='rt-desc'>Yielding is decided per segment at assembly; a yielded segment skips wiring entirely, and resuming it needs a re-assembly; migration is install-then-remove; deprecation is a maintainer command run after publishing.</desc>
+  <desc id='rt-desc'>Yielding follows same-named services per segment; a yielded segment skips wiring entirely and re-wires when the service disappears, then yields again when it returns; migration is install-then-remove; deprecation is a maintainer command run after publishing.</desc>
 
   <defs>
     <style>
@@ -253,10 +253,10 @@
         </g>
 
         <!-- Section heading -->
-        <text class='rt-h2 rt-ink' x='92' y='52'><tspan class='rt-teal'>1 ·</tspan> Yield per segment, at assembly</text>
+        <text class='rt-h2 rt-ink' x='92' y='52'><tspan class='rt-teal'>1 ·</tspan> Yield per segment, following the service</text>
 
         <!-- Shared condition: full-width line -->
-        <text x='92' y='86'>At assembly each segment reads its service key:</text>
+        <text x='92' y='86'>Each segment reads its service key and listens for service changes:</text>
 
         <!-- Column separator -->
         <path class='rt-rule' d='M696 104V196'/>
@@ -299,7 +299,7 @@
                      M-8 3A8.5 8.5 0 0 0 6 6L9 3M9 9V3H3'/>
           </g>
 
-          <text class='rt-note' x='48' y='28'><tspan class='rt-strong'>Decided once at assembly:</tspan> a yielded segment needs a re-assembly (restart or entry reload) to work again.</text>
+          <text class='rt-note' x='48' y='28'><tspan class='rt-strong'>Service-driven, live:</tspan> a yielded segment re-wires automatically when that service is removed.</text>
 
         </g>
 

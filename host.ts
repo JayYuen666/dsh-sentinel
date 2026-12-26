@@ -13,10 +13,11 @@ import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import { AskDeduper } from "./lib/guard/confirm.ts";
 import { claimSingleInstance } from "./lib/guard/instance-guard.ts";
-import { DENIAL_INFO_NAME } from "./lib/guard/guard.ts";
-import type { ToolPresent } from "./lib/guard/guard.ts";
+import { DENIAL_INFO_NAME, effectiveCwdOf } from "./lib/guard/guard.ts";
 import type { SessionLogFace } from "./lib/guard/evidence.ts";
 import type { ToolLedger } from "./lib/guard/tool-ledger.ts";
+import { createExecDecisionMemo } from "./lib/guard/exec-memo.ts";
+import type { ExecDecisionMemo } from "./lib/guard/exec-memo.ts";
 import {
   canonicalizeOf,
   checkMessagesOf,
@@ -31,6 +32,8 @@ import {
 import type { LocalePreference } from "./lib/core/host-faces.ts";
 import { createSentinelRuntime } from "./lib/core/runtime.ts";
 import type { SentinelRuntime } from "./lib/core/runtime.ts";
+import { COEXISTING_SERVICES, SENTINEL_SEGMENTS } from "./lib/core/state.ts";
+import type { SentinelSegment } from "./lib/core/state.ts";
 import {
   guardPredicateOf,
   previewDecisionOf,
@@ -46,6 +49,7 @@ import type { GateLog } from "./lib/gate/gates.ts";
 import { wireTurnGate } from "./lib/gate/trigger.ts";
 import type { GateRuntime } from "./lib/gate/trigger.ts";
 import { wireLessons } from "./lib/lessons/wire.ts";
+import { signalReporterOf } from "./lib/lessons/signal-report.ts";
 import { installSentinelRemote, isSettingsWriteFace } from "./lib/remote/service.ts";
 import {
   TODOS_PROJECTION_KEY,
@@ -234,7 +238,12 @@ function gateRuntimeOf(
     roots: { activeGateRoots: new Map<string, number>() },
     sessions: { activeGateSessions: new Map<string, number>() },
     quota: new Map<string, GateQuotaEntry>(),
+    batches: new Map<string, AbortController>(),
     checks: runtime.hooks.gate,
+    noteManual: (value): void => {
+      runtime.counters.noteManual(value);
+    },
+    reportLesson: signalReporterOf(get),
   };
 }
 
@@ -358,7 +367,8 @@ function rescueRuntimeOf(
       if (type !== TURN_START && type !== TURN_END) {
         return;
       }
-      const row = recentTurns.get(sessionId) ?? {};
+      // 新回合从空白的 start 行开始：上一回合的 end 不能跟着新回合一起报给 idle 判据。
+      const row = type === TURN_START ? {} : (recentTurns.get(sessionId) ?? {});
       if (type === TURN_START) {
         row.start = event;
       } else {
@@ -378,6 +388,9 @@ function rescueRuntimeOf(
     noteRescue: (kind): void => {
       runtime.counters.noteRescue(kind);
     },
+    reportLesson: signalReporterOf(get),
+    cwdOf: (session: unknown): string | undefined =>
+      effectiveCwdOf(get === undefined ? {} : { get }, session),
     retries: new Map<string, number>(),
     suspended: new Map(),
   };
@@ -400,14 +413,19 @@ function hostFaceOf(ctx: SentinelHostContext): WiringHost {
   };
 }
 
+/** 守卫接线共用的一组依赖：守卫谓词、预判工具共用同一份读数、去重表与判定记忆。 */
+interface GuardWiring {
+  readonly ctx: SentinelHostContext;
+  readonly get: ((name: string) => unknown) | undefined;
+  readonly scoped: SessionScoped;
+  readonly locale: LocalePreference;
+  readonly deduper: AskDeduper;
+  readonly memo: ExecDecisionMemo;
+}
+
 /** 真实守卫与 `sentinel_preview` 共用的一套判定依赖；两处都实时取读取面与工具存在性。 */
-function guardPredicateDepsOf(
-  ctx: SentinelHostContext,
-  get: ((name: string) => unknown) | undefined,
-  scoped: SessionScoped,
-  locale: LocalePreference,
-  deduper: AskDeduper,
-): GuardPredicateDeps {
+function guardPredicateDepsOf(wiring: GuardWiring): GuardPredicateDeps {
+  const { ctx, get, scoped, locale, deduper, memo } = wiring;
   return {
     get,
     messages: localeMessagesOf(ctx, locale),
@@ -417,27 +435,23 @@ function guardPredicateDepsOf(
     realpath: PATH_FACES.realpath,
     present: toolPresentOf(ctx.tools),
     deduper,
+    memo,
   };
 }
 
 /** 在 `tools` 服务上挂守卫，并把 disposer 交给宿主回收。
  *
  *  判定体本身由 `guardPredicateOf` 拼（它要读写侧那张记录），这里只负责"取入口 + 挂 + 回收"。
- *  @param scoped 两个装箱（读侧记录、预检 FS 后端），与预检监听**共用同一份**
+ * @param wiring 段作用域、读取面与判定记忆，与预判监听**共用同一份**
  */
-function attachGuard(
-  ctx: SentinelHostContext,
-  get: ((name: string) => unknown) | undefined,
-  scoped: SessionScoped,
-  locale: LocalePreference,
-  deduper: AskDeduper,
-): void {
+function attachGuard(wiring: GuardWiring): void {
+  const { ctx } = wiring;
   const toolsRaw = ctx.tools;
   if (!hasGuard(toolsRaw)) {
     return;
   }
   const guardOf = toolsRaw.guard;
-  const predicate = guardPredicateOf(guardPredicateDepsOf(ctx, get, scoped, locale, deduper));
+  const predicate = guardPredicateOf(guardPredicateDepsOf(wiring));
   const dispose = disposerOf(Reflect.apply(guardOf, toolsRaw, [predicate]));
   if (typeof dispose !== "function") {
     return;
@@ -461,7 +475,8 @@ function installTool(
   const registered = Reflect.apply(toolsRaw.register, toolsRaw, [definition]);
   const dispose = disposerOf(registered);
   if (typeof ctx.effect === "function") {
-    // register 自己归属的是 tools 服务，不是本插件；显式把这个撤除器交给插件生命周期。
+    // 真实 cordis 把服务方法绑到调用方 ctx，register 交回的撤除器已随本插件 fiber 回收；
+    // 再挂一层 effect 是为了收住不随 fiber 回收撤除器的替身服务（测试假 ctx），不改变宿主行为。
     ctx.effect(
       () => (): void => {
         dispose?.();
@@ -471,17 +486,8 @@ function installTool(
   }
 }
 
-/** 注册 `sentinel_status` 与（守卫未让出时的）`sentinel_preview`。 */
-function registerSentinelTools(options: {
-  ctx: SentinelHostContext;
-  get: ((name: string) => unknown) | undefined;
-  scoped: SessionScoped;
-  runtime: SentinelRuntime;
-  locale: LocalePreference;
-  deduper: AskDeduper;
-  guardActive: boolean;
-}): void {
-  const { ctx, get, scoped, runtime, locale, deduper, guardActive } = options;
+/** `sentinel_status` 是插件级读数工具：不随任何一段让出。 */
+function installStatusTool(ctx: SentinelHostContext, runtime: SentinelRuntime): void {
   const toolsRaw = ctx.tools;
   if (!hasRegister(toolsRaw)) {
     return;
@@ -495,15 +501,23 @@ function registerSentinelTools(options: {
       settings: () => runtime.settings(),
     }),
   );
-  if (!guardActive) {
+}
+
+/** `sentinel_preview` 跟着守卫段：守卫让出时它不挂，守卫段中途接回时它跟着装回来。 */
+function installPreviewTool(options: {
+  readonly host: SentinelHostContext;
+  readonly tools: unknown;
+  readonly wiring: GuardWiring;
+}): void {
+  const { host, tools, wiring } = options;
+  if (!hasRegister(tools)) {
     return;
   }
   installTool(
-    ctx,
-    toolsRaw,
+    host,
+    tools,
     sentinelPreviewTool({
-      preview: (exec) =>
-        previewDecisionOf(guardPredicateDepsOf(ctx, get, scoped, locale, deduper), exec),
+      preview: (exec) => previewDecisionOf(guardPredicateDepsOf(wiring), exec),
     }),
   );
 }
@@ -541,12 +555,316 @@ function registerSentinelSkill(ctx: SentinelHostContext): boolean {
   }
 }
 
+// ── 段级资源：安装与卸载各自收口 ─────────────────────────────────────────────
+
+type ListenerFace = (...args: never[]) => unknown;
+type OnFace = (event: string, listener: ListenerFace) => unknown;
+type EffectFace = (factory: () => () => void, label: string) => unknown;
+type InjectFace = (deps: readonly string[], mount: (child: WiringHost) => unknown) => unknown;
+type ProvideFace = (name: string, value: unknown) => unknown;
+
+interface DisposerBag {
+  readonly isClosed: () => boolean;
+  readonly add: (dispose: () => unknown) => void;
+  readonly disposeAll: () => Promise<void>;
+}
+
+/** 一段接线的撤除器收集器：卸载该段时逆序释放，已释放的资源不会二次执行。 */
+function createDisposerBag(): DisposerBag {
+  let items: (() => unknown)[] = [];
+  let closed = false;
+  return {
+    isClosed: (): boolean => closed,
+    add: (dispose: () => unknown): void => {
+      items.push(dispose);
+    },
+    disposeAll: async (): Promise<void> => {
+      closed = true;
+      const pending = items.toReversed();
+      items = [];
+      for (const dispose of pending) {
+        try {
+          // oxlint-disable-next-line eslint/no-await-in-loop -- 逐项释放：前一项收尾后再释放下一项
+          await dispose();
+        } catch (error) {
+          // gates-allow: [silent-catch] 单项清理失败只记录并继续释放其余资源，不阻断卸载。
+          GATE_LOG.warn(`[sentinel] segment cleanup failed: ${String(error)}`);
+        }
+      }
+    },
+  };
+}
+
+const NO_RESULT: unknown = undefined;
+
+function onceDisposer(dispose: () => unknown): () => unknown {
+  let used = false;
+  return (): unknown => {
+    if (used) {
+      return NO_RESULT;
+    }
+    used = true;
+    return dispose();
+  };
+}
+
+/** 段作用域上的 `ctx.effect`：工厂随安装立即执行，撤除器同时交给宿主与该段的收集器。 */
+function scopedEffectOf(bind: object, effect: EffectFace, bag: DisposerBag): EffectFace {
+  return (factory: () => () => void, label: string): unknown => {
+    const cleanup = onceDisposer(factory());
+    bag.add(cleanup);
+    const hold = (): (() => unknown) => cleanup;
+    try {
+      return Reflect.apply(effect, bind, [hold, label]);
+    } catch (error) {
+      void cleanup();
+      throw error;
+    }
+  };
+}
+
+/** 段作用域上的 `ctx.on`：返还的撤除器只执行一次，并随该段一起撤除。 */
+function scopedOnOf(bind: object, on: OnFace, bag: DisposerBag): OnFace {
+  return (event: string, listener: ListenerFace): unknown => {
+    const raw = Reflect.apply(on, bind, [event, listener]);
+    const dispose = disposerOf(raw);
+    if (dispose === undefined) {
+      return raw;
+    }
+    const once = onceDisposer(dispose);
+    bag.add(once);
+    return once;
+  };
+}
+
+function scopedProvideOf(bind: object, provide: ProvideFace, bag: DisposerBag): ProvideFace {
+  return (name: string, value: unknown): unknown => {
+    const raw = Reflect.apply(provide, bind, [name, value]);
+    const dispose = disposerOf(raw);
+    if (dispose === undefined) {
+      return raw;
+    }
+    const once = onceDisposer(dispose);
+    bag.add(once);
+    return once;
+  };
+}
+
+/** 注入返还的 Fiber 上的撤除器（官方契约：`fiber.dispose()`）。 */
+function fiberDisposerOf(raw: unknown): (() => unknown) | undefined {
+  if (raw === null || (typeof raw !== "object" && typeof raw !== "function")) {
+    return undefined as (() => unknown) | undefined;
+  }
+  const dispose: unknown = Reflect.get(raw, "dispose");
+  if (typeof dispose !== "function") {
+    return undefined as (() => unknown) | undefined;
+  }
+  return (): unknown => Reflect.apply(dispose, raw, []);
+}
+
+function wrapInject(
+  bind: object,
+  inject: InjectFace,
+  bag: DisposerBag,
+  scopeChild: (child: WiringHost, bag: DisposerBag) => WiringHost,
+): InjectFace {
+  return (deps: readonly string[], mount: (child: WiringHost) => unknown): unknown => {
+    const raw = Reflect.apply(inject, bind, [
+      deps,
+      (child: WiringHost): unknown => (bag.isClosed() ? undefined : mount(scopeChild(child, bag))),
+    ]);
+    const dispose = fiberDisposerOf(raw);
+    if (dispose !== undefined) {
+      bag.add(onceDisposer(dispose));
+    }
+    return raw;
+  };
+}
+
+/** 注入子上下文的作用域视图：子上下文的订阅与 effect 同样归该段的收集器管。
+ *  Cordis 的服务属性由代理按需解析，展开对象会丢掉它们，因此代理转发读取而不是复制自有属性。 */
+function scopedChildOf(child: WiringHost, bag: DisposerBag): WiringHost {
+  const overrides = new Map<PropertyKey, unknown>();
+  if (typeof child.inject === "function") {
+    overrides.set("inject", wrapInject(child, child.inject, bag, scopedChildOf));
+  }
+  if (typeof child.effect === "function") {
+    overrides.set("effect", scopedEffectOf(child, child.effect, bag));
+  }
+  if (typeof child.on === "function") {
+    overrides.set("on", scopedOnOf(child, child.on, bag));
+  }
+  return new Proxy(child, {
+    get(target, property) {
+      if (overrides.has(property)) {
+        return overrides.get(property);
+      }
+      const value: unknown = Reflect.get(target, property);
+      return value;
+    },
+  });
+}
+
+/**
+ * 段作用域上的宿主面：读取口照原样透传，订阅、注入与 effect 全部记进该段的收集器。
+ * 各段接线拿到的都是这份视图，卸载该段即可整段拔掉，不影响其余段。
+ */
+function segmentHostOf(ctx: SentinelHostContext, bag: DisposerBag): SentinelHostContext {
+  // Cordis 的 Context 是 Proxy：tools/settings 等服务属性不在自有可枚举键里，展开 ctx 会丢掉它们。
+  const base = hostFaceOf(ctx);
+  const read = base.get;
+  const { timer } = ctx;
+  return {
+    ...base,
+    ...(timer === undefined ? {} : { timer }),
+    ...(read === undefined
+      ? {}
+      : {
+          get: (name: string): unknown => {
+            const bind = ctx;
+            return Reflect.apply(read, bind, [name]);
+          },
+        }),
+    ...(typeof base.on === "function" ? { on: scopedOnOf(ctx, base.on, bag) } : {}),
+    ...(typeof base.effect === "function" ? { effect: scopedEffectOf(ctx, base.effect, bag) } : {}),
+    ...(typeof base.inject === "function"
+      ? { inject: wrapInject(ctx, base.inject, bag, scopedChildOf) }
+      : {}),
+    ...(typeof ctx.provide === "function"
+      ? { provide: scopedProvideOf(ctx, ctx.provide, bag) }
+      : {}),
+  };
+}
+
+interface SegmentManagerOptions {
+  readonly ctx: SentinelHostContext;
+  readonly get: ((name: string) => unknown) | undefined;
+  readonly scoped: SessionScoped;
+  readonly runtime: SentinelRuntime;
+  readonly locale: LocalePreference;
+  readonly deduper: AskDeduper;
+  readonly memo: ExecDecisionMemo;
+}
+
+interface SegmentManager {
+  readonly gateRuntime: () => GateRuntime | undefined;
+  readonly rescueRuntime: () => RescueRuntime | undefined;
+  readonly reconcileOnce: () => Promise<void>;
+}
+
+/** 四段的安装器与卸载器：让出结论变化时只动状态发生变化的那几段。 */
+function createSegmentManager(options: SegmentManagerOptions): SegmentManager {
+  const { ctx, get, scoped, runtime, locale, deduper, memo } = options;
+  let gateRuntime: GateRuntime | undefined;
+  let rescueRuntime: RescueRuntime | undefined;
+  const installed = new Set<SentinelSegment>();
+  const uninstallers = new Map<SentinelSegment, () => Promise<void>>();
+
+  const installSegment = async (segment: SentinelSegment): Promise<() => Promise<void>> => {
+    const bag = createDisposerBag();
+    const host = segmentHostOf(ctx, bag);
+    const fsBefore = scoped.fsBox.value;
+    const ledgerBefore = scoped.ledgerBox.value;
+    try {
+      if (segment === "guard") {
+        await wireReadFaces(host, scoped, {
+          config: () => settingsOf(get),
+          messages: localeMessagesOf(ctx, locale),
+          present: toolPresentOf(ctx.tools),
+          realpath: PATH_FACES.realpath,
+          canonicalize: PATH_FACES.canonicalize,
+          tempDir: os.tmpdir(),
+          deduper,
+          memo,
+        });
+        const wiring: GuardWiring = { ctx: host, get, scoped, locale, deduper, memo };
+        attachGuard(wiring);
+        installPreviewTool({ host, tools: ctx.tools, wiring });
+        return async (): Promise<void> => {
+          scoped.fsBox.value = undefined;
+          scoped.ledgerBox.value = undefined;
+          await bag.disposeAll();
+        };
+      }
+      if (segment === "gate") {
+        // 回合级事件与数据面的手动入口读的是同一份运行时：让出段不建，数据面读回 undefined。
+        const gate = gateRuntimeOf(host, get, scoped, runtime, locale);
+        wireTurnGate(host, gate);
+        gateRuntime = gate;
+        return async (): Promise<void> => {
+          gateRuntime = undefined;
+          for (const controller of gate.batches?.values() ?? []) {
+            controller.abort();
+          }
+          gate.batches?.clear();
+          await bag.disposeAll();
+        };
+      }
+      if (segment === "rescue") {
+        const rescue = rescueRuntimeOf(host, get, runtime, locale);
+        wireRescue(host, rescue);
+        rescueRuntime = rescue;
+        return async (): Promise<void> => {
+          rescueRuntime = undefined;
+          await bag.disposeAll();
+          rescue.scheduler.disposeAll();
+          rescue.suspended.clear();
+        };
+      }
+      wireLessons(host, {
+        config: runtime.settings,
+        messages: lessonMessagesOf(ctx, locale),
+        noteLessons: (armed, injected): void => {
+          runtime.counters.noteLessons(armed, injected);
+        },
+        noteService: (name, value): void => {
+          runtime.noteOwnService(name, value);
+        },
+      });
+      return async (): Promise<void> => {
+        await bag.disposeAll();
+      };
+    } catch (error) {
+      await bag.disposeAll();
+      scoped.fsBox.value = fsBefore;
+      scoped.ledgerBox.value = ledgerBefore;
+      throw error;
+    }
+  };
+
+  const reconcileOnce = async (): Promise<void> => {
+    const yielded = runtime.yieldToCoexisting();
+    for (const segment of SENTINEL_SEGMENTS) {
+      const allowed = !yielded.includes(segment);
+      const active = installed.has(segment);
+      if (allowed && !active) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- 四段按固定顺序逐段接线，前一段建好再建下一段
+        const dispose = await installSegment(segment);
+        installed.add(segment);
+        uninstallers.set(segment, dispose);
+      } else if (!allowed && active) {
+        installed.delete(segment);
+        const dispose = uninstallers.get(segment);
+        uninstallers.delete(segment);
+        // oxlint-disable-next-line eslint/no-await-in-loop -- 四段按固定顺序逐段撤除
+        await dispose?.();
+      }
+    }
+  };
+
+  return {
+    gateRuntime: (): GateRuntime | undefined => gateRuntime,
+    rescueRuntime: (): RescueRuntime | undefined => rescueRuntime,
+    reconcileOnce,
+  };
+}
+
 /**
  * 装配运行条目。
  *
- * 顺序固定为：单实例让出 → 挂守卫。让出必须在挂守卫**之前**：market 热挂与 bundle 层两条
- * 路径会各跑一次 `apply`，而后一次若也挂了守卫，`tools.guard` 是 append（不去重、不抛），
- * 同一条判定就会跑两遍、上报翻倍。
+ * 顺序固定为：单实例让出 → 工具与生命周期监听 → 按段装配（随宿主服务变更增量重判让出）。
+ * 单实例判定必须在接线之前：market 热挂与 bundle 层两条路径会各跑一次 `apply`，而后一次
+ * 若也挂了守卫，`tools.guard` 是 append（不去重、不抛），同一条判定就会跑两遍、上报翻倍。
  * @param ctx 宿主上下文（每一位都可选，见 `SentinelHostContext`）
  */
 export async function apply(ctx: SentinelHostContext): Promise<void> {
@@ -568,8 +886,8 @@ export async function apply(ctx: SentinelHostContext): Promise<void> {
   };
   const get = getOf(ctx);
   const locale = localePreferenceOf(ctx);
-  const present: ToolPresent = toolPresentOf(ctx.tools);
   const askDeduper = new AskDeduper();
+  const memo = createExecDecisionMemo();
   // 编排层：四段共用的一份读数与合流。它先建，下面四段各自从它取挂钩。
   const runtime = createSentinelRuntime({
     ...(get === undefined ? {} : { get }),
@@ -579,61 +897,87 @@ export async function apply(ctx: SentinelHostContext): Promise<void> {
   wireResultStats(hostFaceOf(ctx), (isError): void => {
     runtime.counters.noteResult(isError);
   });
-  // 真按段让出：同能力插件已发布同名服务（且不是本包自己挂出的那一份）时，该段整段
-  // 不接线——工具守卫、事件监听、命令、服务与定时器都留给它，本包只保留读数组件与让出读数。
-  const yielded = runtime.yieldToCoexisting();
-  const yieldedOf = (segment: (typeof yielded)[number]): boolean => yielded.includes(segment);
-  if (!yieldedOf("guard")) {
-    await wireReadFaces(hostFaceOf(ctx), scoped, {
-      config: () => settingsOf(get),
-      messages: localeMessagesOf(ctx, locale),
-      present,
-      realpath: PATH_FACES.realpath,
-      deduper: askDeduper,
-    });
-    attachGuard(ctx, get, scoped, locale, askDeduper);
-  }
-  // 两份运行时各被两条入口共用：回合级事件与数据面的手动入口读的是同一份状态，
-  // 拆成两份会让「手动跑一轮」的计数落进另一张表。让出的段不建运行时，数据面读回 undefined。
-  const gateRuntime = yieldedOf("gate")
-    ? undefined
-    : gateRuntimeOf(ctx, get, scoped, runtime, locale);
-  if (gateRuntime !== undefined) {
-    wireTurnGate(ctx, gateRuntime);
-  }
-  const rescueRuntime = yieldedOf("rescue")
-    ? undefined
-    : rescueRuntimeOf(ctx, get, runtime, locale);
-  if (rescueRuntime !== undefined) {
-    wireRescue(ctx, rescueRuntime);
-  }
-  if (!yieldedOf("lessons")) {
-    wireLessons(ctx, {
-      config: runtime.settings,
-      messages: lessonMessagesOf(ctx, locale),
-      noteLessons: (armed, injected): void => {
-        runtime.counters.noteLessons(armed, injected);
-      },
-      noteService: (name, value): void => {
-        runtime.noteOwnService(name, value);
-      },
-    });
-  }
-  registerSentinelTools({
+  installStatusTool(ctx, runtime);
+  const segments = createSegmentManager({
     ctx,
     get,
     scoped,
     runtime,
     locale,
     deduper: askDeduper,
-    guardActive: !yieldedOf("guard"),
+    memo,
   });
+  let reconciling = false;
+  let pendingReconcile = false;
+  const takePending = (): boolean => {
+    if (!pendingReconcile) {
+      return false;
+    }
+    pendingReconcile = false;
+    return true;
+  };
+  const reconcile = async (): Promise<void> => {
+    if (reconciling) {
+      pendingReconcile = true;
+      return;
+    }
+    reconciling = true;
+    pendingReconcile = false;
+    try {
+      await segments.reconcileOnce();
+      while (takePending()) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- 串行重判：重判期间又来了服务变更就再跑一轮
+        await segments.reconcileOnce();
+      }
+    } finally {
+      reconciling = false;
+    }
+  };
+  const reconcileSafely = async (): Promise<void> => {
+    try {
+      await reconcile();
+    } catch (error) {
+      // gates-allow: [silent-catch] 服务变更派发是同步回调，重判失败只能落在日志里；下一次变更会重新触发
+      GATE_LOG.warn(`[sentinel] segment reconcile failed: ${String(error)}`);
+    }
+  };
+  const onServiceChange = (name: unknown): void => {
+    if (typeof name === "string" && COEXISTING_SERVICES.includes(name)) {
+      void reconcileSafely();
+    }
+  };
+  const onSessionDisposed = (raw: unknown): void => {
+    const id = isRecord(raw) ? raw["id"] : raw;
+    if (typeof id === "string") {
+      runtime.dropChecks(id);
+    }
+  };
+  const subscribe = ctx.on;
+  const offService =
+    typeof subscribe === "function"
+      ? disposerOf(Reflect.apply(subscribe, ctx, ["internal/service", onServiceChange]))
+      : undefined;
+  const offDisposed =
+    typeof subscribe === "function"
+      ? disposerOf(Reflect.apply(subscribe, ctx, ["session/disposed", onSessionDisposed]))
+      : undefined;
+  if (typeof ctx.effect === "function") {
+    ctx.effect(
+      () => (): void => {
+        offService?.();
+        offDisposed?.();
+      },
+      "sentinel: host lifecycle",
+    );
+  }
+
+  await reconcile();
   registerSentinelSkill(ctx);
   installSentinelRemote(ctx, {
     ...(get === undefined ? {} : { get }),
     state: runtime.state,
-    gate: () => gateRuntime,
-    rescue: () => rescueRuntime,
+    gate: segments.gateRuntime,
+    rescue: segments.rescueRuntime,
     settings: () => (isSettingsWriteFace(ctx.settings) ? ctx.settings : undefined),
     config: runtime.settings,
     warn: (message): void => {

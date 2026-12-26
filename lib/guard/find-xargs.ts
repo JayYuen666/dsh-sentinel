@@ -675,25 +675,30 @@ function xargsHeadDanger(
   return result;
 }
 
+interface FindScanMode {
+  readonly windowsDialect: boolean;
+  readonly windowsTrack: boolean;
+}
+
 function headDangerOf(
   tokens: readonly ShellToken[],
   start: number,
   state: SourceState,
-  windowsTrack: boolean,
+  mode: FindScanMode,
   deps: FindXargsDeps,
 ): BashVerdict | undefined {
   const head = tokens[start];
   let result: BashVerdict | undefined;
   if (head !== undefined) {
     const bin = deps.binNameOf(head.value).toLowerCase();
-    if (bin === "find") {
-      result = findHeadDanger(tokens, start, state, windowsTrack, deps);
+    if (bin === "find" && !mode.windowsDialect) {
+      result = findHeadDanger(tokens, start, state, mode.windowsTrack, deps);
     } else if (bin === "echo" || bin === "printf") {
       state.tokens = literalSourceTokens(tokens.slice(start));
       state.secretTokens = [];
       state.filtered = false;
     } else if (bin === "xargs") {
-      result = xargsHeadDanger(tokens, start, state, windowsTrack, deps);
+      result = xargsHeadDanger(tokens, start, state, mode.windowsTrack, deps);
     }
   }
   return result;
@@ -702,14 +707,14 @@ function headDangerOf(
 function segmentDangerOf(
   segment: string,
   state: SourceState,
-  windowsTrack: boolean,
+  mode: FindScanMode,
   deps: FindXargsDeps,
 ): BashVerdict | undefined {
   const tokens = deps.lexTokens(deps.peelSeg(segment));
   const starts = candidateStarts(tokens, deps);
   let result: BashVerdict | undefined;
   for (const start of starts) {
-    result = headDangerOf(tokens, start, state, windowsTrack, deps);
+    result = headDangerOf(tokens, start, state, mode, deps);
     if (result !== undefined) {
       break;
     }
@@ -726,6 +731,9 @@ function segmentDangerOf(
  *
  * `xargs` 的上游不可见（没有 `find`/`echo`/`printf` 供目标）时按
  * `nestedShellUnconfirmed` 需确认，不静默放行。
+ *
+ * Windows 方言只跳过 `find`：系统自带 `find.exe` 没有 `-delete`/`-exec` 语义；
+ * `xargs` 没有 Windows 原生实现，既然能解析到就是 POSIX 语义，仍按同一规则判。
  */
 interface SegmentScan {
   readonly result: BashVerdict | undefined;
@@ -733,11 +741,7 @@ interface SegmentScan {
 }
 
 /** 逐段扫管道；状态在非管道边界清空（上游输出不再传给下一条命令）。 */
-function scanPipeSegments(
-  command: string,
-  windowsTrack: boolean,
-  deps: FindXargsDeps,
-): SegmentScan {
+function scanPipeSegments(command: string, mode: FindScanMode, deps: FindXargsDeps): SegmentScan {
   const state: SourceState = { tokens: undefined, secretTokens: undefined, filtered: false };
   const segmentation = deps.splitSegments(command);
   let result: BashVerdict | undefined;
@@ -747,7 +751,7 @@ function scanPipeSegments(
       state.secretTokens = undefined;
       state.filtered = false;
     }
-    const current = segmentDangerOf(text, state, windowsTrack, deps);
+    const current = segmentDangerOf(text, state, mode, deps);
     if (current !== undefined) {
       result ??= current;
       if (current.key === "rmrf") {
@@ -764,13 +768,12 @@ export function findXargsDanger(
   ctx: FindXargsContext,
   deps: FindXargsDeps,
 ): BashVerdict | undefined {
-  let verdict: BashVerdict | undefined;
-  if (!ctx.windowsDialect) {
-    const scan = scanPipeSegments(command, deps.isWindowsHost(), deps);
-    verdict =
-      scan.truncated && scan.result?.key !== "rmrf"
-        ? { key: "nestedShellUnconfirmed" }
-        : scan.result;
-  }
-  return verdict;
+  const mode: FindScanMode = {
+    windowsDialect: ctx.windowsDialect,
+    windowsTrack: deps.isWindowsHost() || ctx.windowsDialect,
+  };
+  const scan = scanPipeSegments(command, mode, deps);
+  return scan.truncated && scan.result?.key !== "rmrf"
+    ? { key: "nestedShellUnconfirmed" }
+    : scan.result;
 }
