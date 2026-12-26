@@ -8,7 +8,7 @@ import os from "node:os";
 
 import pkg from "./package.json" with { type: "json" };
 
-import type { ToolRuntime } from "@deepseek-ai/dsh-tools";
+import type { ToolDefinition, ToolRuntime } from "@deepseek-ai/dsh-tools";
 import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import { AskDeduper } from "./lib/guard/confirm.ts";
@@ -31,8 +31,15 @@ import {
 import type { LocalePreference } from "./lib/core/host-faces.ts";
 import { createSentinelRuntime } from "./lib/core/runtime.ts";
 import type { SentinelRuntime } from "./lib/core/runtime.ts";
-import { guardPredicateOf, wireReadFaces } from "./lib/core/wiring.ts";
-import type { SessionScoped, WiringHost } from "./lib/core/wiring.ts";
+import {
+  guardPredicateOf,
+  previewDecisionOf,
+  wireReadFaces,
+  wireResultStats,
+} from "./lib/core/wiring.ts";
+import type { GuardPredicateDeps, SessionScoped, WiringHost } from "./lib/core/wiring.ts";
+import { sentinelSkill } from "./lib/core/skill.ts";
+import { sentinelPreviewTool, sentinelStatusTool } from "./lib/core/tools.ts";
 import type { GateQuotaEntry } from "./lib/gate/batch.ts";
 import { EditAccumulator } from "./lib/gate/edits.ts";
 import type { GateLog } from "./lib/gate/gates.ts";
@@ -92,6 +99,13 @@ type ToolsGuardFace = Pick<ToolRuntime, "guard">;
  *  与本函数体里唯一那条判据（"guard 是函数"）逐字同源。 */
 function hasGuard(raw: unknown): raw is ToolsGuardFace {
   return typeof raw === "object" && raw !== null && typeof Reflect.get(raw, "guard") === "function";
+}
+
+/** `ctx.tools` 是不是可以注册工具的那一档。与 `hasGuard` 一样只探实际要用的方法。 */
+function hasRegister(raw: unknown): raw is Pick<ToolRuntime, "register"> {
+  return (
+    typeof raw === "object" && raw !== null && typeof Reflect.get(raw, "register") === "function"
+  );
 }
 
 /** 把官方 `guard()` 的返回收成「函数或没有」两档：官方契约是 `() => void`，
@@ -386,6 +400,26 @@ function hostFaceOf(ctx: SentinelHostContext): WiringHost {
   };
 }
 
+/** 真实守卫与 `sentinel_preview` 共用的一套判定依赖；两处都实时取读取面与工具存在性。 */
+function guardPredicateDepsOf(
+  ctx: SentinelHostContext,
+  get: ((name: string) => unknown) | undefined,
+  scoped: SessionScoped,
+  locale: LocalePreference,
+  deduper: AskDeduper,
+): GuardPredicateDeps {
+  return {
+    get,
+    messages: localeMessagesOf(ctx, locale),
+    ledgerOf: () => scoped.ledgerBox.value,
+    canonicalize: PATH_FACES.canonicalize,
+    tempDir: os.tmpdir(),
+    realpath: PATH_FACES.realpath,
+    present: toolPresentOf(ctx.tools),
+    deduper,
+  };
+}
+
 /** 在 `tools` 服务上挂守卫，并把 disposer 交给宿主回收。
  *
  *  判定体本身由 `guardPredicateOf` 拼（它要读写侧那张记录），这里只负责"取入口 + 挂 + 回收"。
@@ -403,17 +437,7 @@ function attachGuard(
     return;
   }
   const guardOf = toolsRaw.guard;
-  const present: ToolPresent = toolPresentOf(toolsRaw);
-  const predicate = guardPredicateOf({
-    get,
-    messages: localeMessagesOf(ctx, locale),
-    ledgerOf: () => scoped.ledgerBox.value,
-    canonicalize: PATH_FACES.canonicalize,
-    tempDir: os.tmpdir(),
-    realpath: PATH_FACES.realpath,
-    present,
-    deduper,
-  });
+  const predicate = guardPredicateOf(guardPredicateDepsOf(ctx, get, scoped, locale, deduper));
   const dispose = disposerOf(Reflect.apply(guardOf, toolsRaw, [predicate]));
   if (typeof dispose !== "function") {
     return;
@@ -426,6 +450,95 @@ function attachGuard(
     return;
   }
   effect(() => dispose, "sentinel: tools.guard");
+}
+
+/** 把一条工具定义挂到 `tools` 服务，并让插件卸载时回收。 */
+function installTool(
+  ctx: SentinelHostContext,
+  toolsRaw: Pick<ToolRuntime, "register">,
+  definition: ToolDefinition,
+): void {
+  const registered = Reflect.apply(toolsRaw.register, toolsRaw, [definition]);
+  const dispose = disposerOf(registered);
+  if (typeof ctx.effect === "function") {
+    // register 自己归属的是 tools 服务，不是本插件；显式把这个撤除器交给插件生命周期。
+    ctx.effect(
+      () => (): void => {
+        dispose?.();
+      },
+      `sentinel: ${definition.name}`,
+    );
+  }
+}
+
+/** 注册 `sentinel_status` 与（守卫未让出时的）`sentinel_preview`。 */
+function registerSentinelTools(options: {
+  ctx: SentinelHostContext;
+  get: ((name: string) => unknown) | undefined;
+  scoped: SessionScoped;
+  runtime: SentinelRuntime;
+  locale: LocalePreference;
+  deduper: AskDeduper;
+  guardActive: boolean;
+}): void {
+  const { ctx, get, scoped, runtime, locale, deduper, guardActive } = options;
+  const toolsRaw = ctx.tools;
+  if (!hasRegister(toolsRaw)) {
+    return;
+  }
+  installTool(
+    ctx,
+    toolsRaw,
+    sentinelStatusTool({
+      version: pkg.version,
+      state: () => runtime.state(),
+      settings: () => runtime.settings(),
+    }),
+  );
+  if (!guardActive) {
+    return;
+  }
+  installTool(
+    ctx,
+    toolsRaw,
+    sentinelPreviewTool({
+      preview: (exec) =>
+        previewDecisionOf(guardPredicateDepsOf(ctx, get, scoped, locale, deduper), exec),
+    }),
+  );
+}
+
+/** 把随包技能注册到可选的 `skills` 服务；服务缺席或形状不符时静默降级。 */
+function registerSentinelSkill(ctx: SentinelHostContext): boolean {
+  if (typeof ctx.inject !== "function") {
+    return false;
+  }
+  try {
+    ctx.inject(["skills"], (child) => {
+      const raw: unknown = Reflect.get(child, "skills");
+      if (!isRecord(raw)) {
+        return;
+      }
+      const { register } = raw;
+      if (typeof register !== "function") {
+        return;
+      }
+      const registered: unknown = Reflect.apply(register, raw, [sentinelSkill()]);
+      const dispose = disposerOf(registered);
+      if (typeof child.effect === "function") {
+        child.effect(
+          () => (): void => {
+            dispose?.();
+          },
+          "sentinel: skill",
+        );
+      }
+    });
+    return true;
+  } catch (error) {
+    GATE_LOG.warn(`[sentinel] skills registration skipped: ${String(error)}`);
+    return false;
+  }
 }
 
 /**
@@ -462,6 +575,9 @@ export async function apply(ctx: SentinelHostContext): Promise<void> {
     ...(get === undefined ? {} : { get }),
     config: () => settingsOf(get),
     messages: checkMessagesOf(ctx, locale),
+  });
+  wireResultStats(hostFaceOf(ctx), (isError): void => {
+    runtime.counters.noteResult(isError);
   });
   // 真按段让出：同能力插件已发布同名服务（且不是本包自己挂出的那一份）时，该段整段
   // 不接线——工具守卫、事件监听、命令、服务与定时器都留给它，本包只保留读数组件与让出读数。
@@ -503,6 +619,16 @@ export async function apply(ctx: SentinelHostContext): Promise<void> {
       },
     });
   }
+  registerSentinelTools({
+    ctx,
+    get,
+    scoped,
+    runtime,
+    locale,
+    deduper: askDeduper,
+    guardActive: !yieldedOf("guard"),
+  });
+  registerSentinelSkill(ctx);
   installSentinelRemote(ctx, {
     ...(get === undefined ? {} : { get }),
     state: runtime.state,

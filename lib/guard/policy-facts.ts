@@ -30,6 +30,8 @@ export interface PolicyFactsInput {
   readonly get: ((name: string) => unknown) | undefined;
   /** 会话（逐会话的 `sandbox/mode` 与 `approval/policy` 覆盖按它解析）。 */
   readonly session: unknown;
+  /** 嵌套工具调用的父执行令牌；父执行获准的临时沙箱升权必须计入当前调用。 */
+  readonly parent?: symbol;
   /** 这次 `rmrf` 的灾难目标是否完全落在沙箱管辖之内（宿主侧算好的事实）。 */
   readonly sandboxCovers: boolean;
   /** 沙箱模式的读法（`lib/guard/sandbox-scope.ts` 的 `sandboxModeOf`，由宿主注入以免本模块碰 fs）。 */
@@ -37,6 +39,7 @@ export interface PolicyFactsInput {
     shellRaw: unknown,
     policyRaw: unknown,
     session: unknown,
+    parent?: symbol,
   ) => string | undefined;
 }
 
@@ -68,8 +71,8 @@ const isPermissionPresetsFace = (value: unknown): value is PermissionPresetsFace
  * @returns 档位事实。
  */
 export function policyFactsOf(input: PolicyFactsInput): PolicyFacts {
-  const { get, session, sandboxCovers, sandboxMode } = input;
-  const modeRaw = sandboxMode(get?.("shell"), get?.("sandboxPolicy"), session);
+  const { get, session, parent, sandboxCovers, sandboxMode } = input;
+  const modeRaw = sandboxMode(get?.("shell"), get?.("sandboxPolicy"), session, parent);
   const mode: GuardPreset = guardPresetOf(modeRaw);
   // 两处服务调用都用这一位：把 session 的"缺席"判据收成一处，避免一边收 null、一边漏。
   const hasSession = session !== undefined && session !== null;

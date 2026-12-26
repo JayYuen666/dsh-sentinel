@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { brandString } from "@deepseek-ai/dsh-brand";
-import type { ToolHostId } from "@deepseek-ai/dsh-tools";
+import type { ToolExecutionToken, ToolHostId } from "@deepseek-ai/dsh-tools";
 
 import {
   createGuard,
@@ -127,9 +127,10 @@ const CMD_RESET_HARD = "git reset --hard";
 const CMD_NO_VERIFY = "git commit --no-verify -m x";
 const CMD_RM_OUTSIDE = "rm -rf ../outside";
 const FULL_ACCESS_MODE = "danger-full-access";
+const WORKSPACE_WRITE_MODE = "workspace-write";
 const WORKSPACE_SERVICES = {
-  shell: { sandboxMode: "workspace-write" },
-  sandboxPolicy: { resolve: () => ({ mode: "workspace-write", workspaceRoot: WORKSPACE }) },
+  shell: { sandboxMode: WORKSPACE_WRITE_MODE },
+  sandboxPolicy: { resolve: () => ({ mode: WORKSPACE_WRITE_MODE, workspaceRoot: WORKSPACE }) },
 };
 
 /** 一张按名字给服务的读法（`GuardDeps.get` 的投影）。 */
@@ -195,6 +196,33 @@ describe("档位处置：allow、ask 与沙箱覆盖", () => {
     assert.equal(out, undefined);
   });
 
+  it("父执行令牌随 session 交给沙箱策略解析", () => {
+    let seen: unknown;
+    // type-escape: 宿主以 branded symbol 标识执行令牌；测试只验证原样透传。
+    const parent = Symbol("parent-token") as ToolExecutionToken;
+    const session = { header: { cwd: WORKSPACE } };
+    const guard = createGuard(
+      depsOf({
+        get: servicesOf({
+          shell: { sandboxMode: WORKSPACE_WRITE_MODE },
+          sandboxPolicy: {
+            resolve: (request: unknown): unknown => {
+              seen = request;
+              return { mode: WORKSPACE_WRITE_MODE, workspaceRoot: WORKSPACE };
+            },
+          },
+        }),
+      }),
+    );
+    guard({
+      name: "bash",
+      arguments: { command: CMD_RM_OUTSIDE },
+      agent: { session },
+      parent: { token: parent, host: undefined },
+    });
+    assert.deepEqual(seen, { session, parent });
+  });
+
   it("会话 id 不是字符串时上报成无会话", () => {
     const guard = createGuard(depsOf());
     const out = guard({
@@ -232,6 +260,25 @@ describe("密钥面与写闸的结构分支", () => {
       return;
     }
     assert.ok(out.reason.length > 0);
+  });
+
+  it("写闸把当前 Agent 作用域传给事实门", () => {
+    const toolScope = { session: { id: "write-agent" } };
+    let seenScope: unknown;
+    const guard = createGuard(
+      depsOf({
+        factDeny: (input) => {
+          seenScope = input.toolScope;
+        },
+      }),
+    );
+    guard({
+      name: "write",
+      arguments: { file_path: `${WORKSPACE}/notes.txt`, content: "x" },
+      host: { id: ENVIRONMENT, cwd: WORKSPACE },
+      agent: toolScope,
+    });
+    assert.equal(seenScope, toolScope);
   });
 
   it("写闸没有命中时回 undefined", () => {

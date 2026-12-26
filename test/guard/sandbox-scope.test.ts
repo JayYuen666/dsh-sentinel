@@ -10,6 +10,7 @@ import {
   sandboxDropsOf,
   sandboxModeOf,
   sandboxScopeOf,
+  sandboxScopeWithParent,
 } from "../../lib/guard/sandbox-scope.ts";
 import type { Canonicalize, SandboxScope } from "../../lib/guard/sandbox-scope.ts";
 import type { PolicyFacts } from "../../lib/guard/mode-policy.ts";
@@ -207,6 +208,28 @@ describe("sandboxScopeOf：读宿主的两个能力清单", () => {
     sandboxScopeOf({ sandboxMode: WRITABLE_MODE }, policy, null, identity, TEMP_ROOT);
     assert.equal(sandboxModeOf({ sandboxMode: WRITABLE_MODE }, policy, null), "read-only");
     assert.deepEqual(seen, [{}, {}]);
+  });
+
+  it("父执行令牌与 session 一并交给 `resolve`，单独的父令牌也原样传递", () => {
+    const seen: unknown[] = [];
+    const session = { id: "s-parent" };
+    const parent = Symbol("parent-token");
+    const policy = {
+      resolve: (request?: { session?: unknown; parent?: symbol }) => {
+        seen.push(request);
+        return { mode: "read-only", workspaceRoot: "/w" };
+      },
+    };
+    sandboxScopeWithParent({ sandboxMode: WRITABLE_MODE }, policy, session, {
+      canonicalize: identity,
+      tempRoot: TEMP_ROOT,
+      parent,
+    });
+    assert.equal(
+      sandboxModeOf({ sandboxMode: WRITABLE_MODE }, policy, undefined, parent),
+      "read-only",
+    );
+    assert.deepEqual(seen, [{ session, parent }, { parent }]);
   });
 });
 

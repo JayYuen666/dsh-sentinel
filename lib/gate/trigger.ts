@@ -143,6 +143,26 @@ function sessionCwdOf(runtime: GateRuntime, session: Session): string | undefine
   return effectiveCwdOf({ get: runtime.get }, session);
 }
 
+/** 会话当前是否选中了远端执行宿主：返回宿主 id；探测失败时也按远端处理，不退回本地目录。 */
+function remoteHostIdOf(runtime: GateRuntime, session: Session): string | undefined {
+  const service = runtime.get?.("workingDirectory");
+  const host = isRecord(service) ? service["host"] : undefined;
+  if (typeof host !== "function") {
+    return undefined as string | undefined;
+  }
+  try {
+    const selected: unknown = Reflect.apply(host, service, [session]);
+    if (!isRecord(selected)) {
+      return undefined as string | undefined;
+    }
+    return typeof selected["id"] === "string" && selected["id"].length > 0
+      ? selected["id"]
+      : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 /** 回合配额键：会话 + 回合；同一回合的续跑共用这份额度。 */
 export function turnKeyOf(sessionId: string, turn: number): string {
   return `gate:${sessionId}:${String(turn)}`;
@@ -418,6 +438,14 @@ async function handleTurnGate(runtime: GateRuntime, payload: GateTurnPayload): P
     return;
   }
   scanEdits(runtime, session, sessionId);
+  const remoteHost = remoteHostIdOf(runtime, session);
+  if (remoteHost !== undefined) {
+    runtime.acc.drain(sessionId);
+    runtime.log.warn(
+      `[sentinel] ${sessionId}: turn-end gate skipped; the working directory is on remote host ${remoteHost} and gates only run locally`,
+    );
+    return;
+  }
   const gates = gatesOf(runtime, policy, runtime.acc.peek(sessionId));
   if (gates.length === 0) {
     // 没有可跑的门禁：这份取材已经消费完，不让它跨回合滞留。
@@ -484,6 +512,7 @@ export type ManualGateOutcome =
   | { readonly kind: "started"; readonly cwd: string; readonly runId: string }
   | { readonly kind: "no-agent" }
   | { readonly kind: "no-cwd" }
+  | { readonly kind: "remote-host" }
   | { readonly kind: "no-shell" }
   | { readonly kind: "no-gate" }
   | { readonly kind: "busy" }
@@ -520,6 +549,13 @@ function startManualGate(runtime: GateRuntime, sessionId: string): ManualGateOut
   const agent = turnAgentOf(runtime.get, sessionId);
   if (agent === null) {
     return { kind: "no-agent" };
+  }
+  const remoteHost = remoteHostIdOf(runtime, agent.session);
+  if (remoteHost !== undefined) {
+    runtime.log.warn(
+      `[sentinel] ${sessionId}: manual gate run skipped; the working directory is on remote host ${remoteHost}`,
+    );
+    return { kind: "remote-host" };
   }
   const cwd = sessionCwdOf(runtime, agent.session);
   if (cwd === undefined) {

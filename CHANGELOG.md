@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 Two deviations are deliberate. A version heading carries the version number only, never a release date: the date a version actually shipped is the npm registry's record (`npm view @jayyuen66/dsh-sentinel time`), and a date copied into this file goes stale the moment a publish is retried. And sections beyond the six standard ones (`Tests`, `Docs`, `Not changed, deliberately`) may appear where they say something the standard six cannot.
 
+## 0.1.1
+
+### Added
+
+- **Model-facing read-only tools.** `sentinel_status` reports the plugin version, each segment's `active` / `disabled` / `yielded` state, the segment switches and counters. `sentinel_preview` evaluates a hypothetical tool call through the guard and approval rules without executing it or writing counters, lessons or denied-pattern records.
+- **Runtime skill `dsh-sentinel`.** Registered when the host exposes the `skills` service; covers the four segments, denial handling, the preview tool's limits and `/lessons-digest`.
+- **Final tool-result counters.** `sentinel_status`, `state`, `stats` and the overview page expose `results.total`, `results.succeeded` and `results.failed`, accumulated from the final outcomes the host reports on `tools/result`. An outcome with `isError: true` counts as failed; a refused pre-execute call is delivered as an error result and is counted. The counts stay process-local and do not attribute a failure to a segment.
+
+### Changed
+
+- **Host support moves to `dsh ^0.4.0-alpha.1`.** The manifest ranges and Cordis peer line follow the new host generation. The retry ladder now listens on `agent/request-finish` and preserves `beforeResend`; reask uses `wake()` when available; sandbox resolution carries the parent execution token; tool discovery uses `getRegistration` with the current Agent scope; and the client's Typert lookup uses the `remote:<namespace>` Cordis key, now built with shared `remoteServiceKey(namespace)` and pinned in tests as the literal `remote:sentinel`. This export lands in shared `0.3.8`; shared `0.3.8` is published and the umbrella catalog carries `^0.3.8`.
+- **Published peers match the runtime graph.** `dsh-agent-loop`, `dsh-sandbox`, `dsh-session-projection`, and `dsh-settings` are type-only, test, or testkit-chain dependencies and remain pinned in `devDependencies` rather than `peerDependencies`. `dsh-fs-observation-policy` is supplied by the host meta package for the row `cordis.patch.yml` enables, so it is pinned in `devDependencies` rather than declared as a peer; `dsh-fs-patch` and `dsh-output-retention` remain through the shared tool-event and text modules that the built host actually loads.
+- **Remote working directories skip local gate execution.** Automatic turn-end gates and manual gate runs report the remote host and skip execution instead of evaluating local paths.
+- **The armed-rule digest avoids unnecessary session reads.** Turns with no armed rules skip the event read, an unreadable event stream warns and skips automatic injection (the manual `/lessons-digest` reports an explicit error), displayed dates use the host local timezone, and the injected count reports shown versus armed rules.
+- **Dependency and CI toolchain updates.** `fast-check` 5.0.0→5.0.1; root catalog toolchain and overrides move to the latest registry releases; pnpm moves to 12.30.1, the CI Node matrix covers 24.22.3 and 26.15.1, and `engines.node` aligns with the host support range `^24.22.3 || >=26.13.1` (24.22.3+ in the 24.x line, or 26.13.1+); workflow `codeql-action` pins move to v4.39.7.
+
+### Fixed
+
+- **设置条目卸载竞态不再触发回落告警。** 条目卸载时宿主仍广播 `settings/document-updated`，衰减定时器的监听会在取值接口撤册后读取快照，打出误导性的「回落内置默认底座」告警；监听改为先探取值接口是否在线（`settingsReaderAvailable`），不在线时跳过，闸门判定与设置读取路径不变；宿主本身没有 `get`（残缺宿主或自定义 facade）时走同一短路，不在设置更新事件里读衰减间隔。
+
+### Tests
+
+- Host-upgrade tests cover `agent/request-finish` retry decisions and `beforeResend`, `wake()` reask and rollback, parent-aware sandbox scopes, Agent-scoped `getRegistration` and fallback registry calls, remote-host gate skipping, and lesson digest read failures and rule limits.
+- Host assembly tests cover tool registration, preview leaving runtime state unchanged, status-only registration when the guard yields, skill registration, tool disposal and result counting while all four segments yield. Unit tests cover status shape, preview input validation, skill metadata, final result counting and the `state` / `stats` projections.
+
+### Docs
+
+- Both READMEs document the new host support window and the `agent/request-finish` retry hook.
+
 ## 0.1.0
 
 The first version: four segments — guard, gate, rescue, lessons — behind one settings surface and one data namespace.

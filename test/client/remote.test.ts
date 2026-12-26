@@ -48,6 +48,7 @@ const STATE_VIEW = {
   gate: { runs: 2, fails: 1 },
   rescue: { resumptions: 3, maxTokensContinues: 1, reasks: 1 },
   lessons: { armed: 2, injected: 1 },
+  results: { total: 3, succeeded: 2, failed: 1 },
   yielded: [] as string[],
   deployment: {
     maxRootDepth: 4,
@@ -72,6 +73,7 @@ const STATS_VIEW = {
   guard: { denied: 1, byRule: {} as Record<string, number> },
   gate: { runs: 2, fails: 1 },
   rescue: { resumptions: 3, maxTokensContinues: 1, reasks: 1 },
+  results: { total: 3, succeeded: 2, failed: 1 },
 };
 
 const CARD = {
@@ -396,8 +398,9 @@ describe("createSentinelReader", () => {
     await reader.state();
     const [contribution] = host.mounts;
     assert.ok(isRecord(contribution));
-    assert.equal(contribution["package"], SENTINEL_PACKAGE_NAME);
-    assert.equal(contribution["descriptors"], SENTINEL_DESCRIPTORS);
+    const { package: pkg, descriptors } = contribution;
+    assert.equal(pkg, SENTINEL_PACKAGE_NAME);
+    assert.equal(descriptors, SENTINEL_DESCRIPTORS);
     assert.deepEqual(
       rig.calls.map((call) => call.method),
       ["state"],

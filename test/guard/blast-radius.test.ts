@@ -88,6 +88,7 @@ interface MeasureOverrides {
   readonly sourceCommand?: string;
   readonly cwd?: string | undefined;
   readonly session?: unknown;
+  readonly parent?: symbol;
   readonly signal?: AbortSignal;
 }
 
@@ -103,6 +104,7 @@ async function runBlast(over: MeasureOverrides): ReturnType<typeof measureBlastO
     sourceCommand: over.sourceCommand ?? SOURCE,
     cwd: "cwd" in over ? over.cwd : CWD,
     session: "session" in over ? over.session : { id: "s1" },
+    ...(over.parent === undefined ? {} : { parent: over.parent }),
     signal: over.signal ?? liveSignal(),
   });
 }
@@ -402,6 +404,21 @@ describe("measureBlastOf：任何一步不成立都退回盲问", () => {
     const reading = await runBlast({ shellRaw, policyRaw: policyWithMode("read-only") });
     assert.deepEqual(reading, { command: PROBE, text: " M a.ts" });
     assert.deepEqual(specOf(seen)["sandboxPolicy"], { mode: "read-only" });
+  });
+
+  it("父执行令牌随 session 一并交给策略解析", async () => {
+    const parent = Symbol("parent-token");
+    const shellRaw = fakeShell({ sandboxMode: "read-only", result: OK_RESULT });
+    let request: unknown;
+    const policyRaw = {
+      resolve: (value: unknown) => {
+        request = value;
+        return { mode: "read-only" };
+      },
+    };
+    const reading = await runBlast({ shellRaw, policyRaw, parent });
+    assert.deepEqual(reading, { command: PROBE, text: " M a.ts" });
+    assert.deepEqual(request, { session: { id: "s1" }, parent });
   });
 
   it("执行器自报沙箱而策略读不到时不跑（不回落部署默认）", async () => {

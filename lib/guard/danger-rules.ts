@@ -239,7 +239,7 @@ function consumeToolFlags(
   let i = start;
   for (;;) {
     const flag = words[i];
-    if (flag === undefined || !flag.startsWith("-")) {
+    if (flag?.startsWith("-") !== true) {
       break;
     }
     if (flag === "--") {

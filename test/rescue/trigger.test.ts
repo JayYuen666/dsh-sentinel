@@ -30,7 +30,7 @@ const AGENT_STATUS = "agent/status";
 const AGENT_TURN_STOPPING = "agent/turn-stopping";
 const SESSION_EVENT = "session/event";
 const SESSION_DISPOSED = "session/disposed";
-const REQUEST_ERROR = "agent/request-error";
+const REQUEST_FINISH = "agent/request-finish";
 const SENTINEL_RESCUE_KIND = "sentinel-rescue";
 const SUMMARY_LIMIT = 120;
 /** 失败文案与限速文案：多处引用，写一处。 */
@@ -199,7 +199,7 @@ describe("wireRescue：订阅六路，含 turn-stopping", () => {
     const { listeners } = bindingOf(rigOf());
     assert.deepEqual([...listeners.keys()].toSorted(), [
       AGENT_ERROR,
-      REQUEST_ERROR,
+      REQUEST_FINISH,
       AGENT_STATUS,
       AGENT_TURN_STOPPING,
       SESSION_DISPOSED,
@@ -267,7 +267,7 @@ describe("wireRescue：订阅六路，含 turn-stopping", () => {
     });
     assert.deepEqual(bound.toSorted(), [
       AGENT_ERROR,
-      REQUEST_ERROR,
+      REQUEST_FINISH,
       AGENT_STATUS,
       AGENT_TURN_STOPPING,
       SESSION_DISPOSED,
@@ -756,7 +756,7 @@ describe("wireRescue：撤除", () => {
     assert.equal(label, "sentinel: rescue events");
     assert.deepEqual(disposed.toSorted(), [
       AGENT_ERROR,
-      REQUEST_ERROR,
+      REQUEST_FINISH,
       AGENT_STATUS,
       AGENT_TURN_STOPPING,
       SESSION_DISPOSED,
@@ -1235,18 +1235,21 @@ describe("idle 入口的其余形态", () => {
   });
 });
 
-describe("agent/request-error：请求级阶梯接在监听接口上", () => {
+describe("agent/request-finish：请求级阶梯接在监听接口上", () => {
   it("限速失败经监听接口排出一次补发", async () => {
     const rig = rigOf();
     const { listeners } = bindingOf(rig);
-    const listener = listeners.get(REQUEST_ERROR);
+    const listener = listeners.get(REQUEST_FINISH);
     assert.ok(listener !== undefined);
     const pending: unknown = Reflect.apply(listener, undefined, [
       {
         agent: { session: { id: SESSION_ID } },
-        provider: "deepseek",
         turn: TURN,
-        failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        config: { provider: "deepseek" },
+        reason: {
+          kind: "error",
+          failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        },
       },
       async (): Promise<unknown> => undefined,
     ]);
@@ -1263,13 +1266,16 @@ describe("agent/request-error：请求级阶梯接在监听接口上", () => {
     delete runtime.timeout;
     const hostRig: Rig = { ...rig, runtime };
     const { listeners } = bindingOf(hostRig);
-    const listener = listeners.get(REQUEST_ERROR);
+    const listener = listeners.get(REQUEST_FINISH);
     assert.ok(listener !== undefined);
     const action: unknown = await Reflect.apply(listener, undefined, [
       {
         agent: { session: { id: SESSION_ID } },
-        provider: "deepseek",
-        failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        config: { provider: "deepseek" },
+        reason: {
+          kind: "error",
+          failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        },
       },
       async (): Promise<unknown> => undefined,
     ]);
@@ -1304,10 +1310,13 @@ describe("agent/request-error：请求级阶梯接在监听接口上", () => {
     const { listeners } = bindingOf({ ...rig, runtime });
     fire(
       listeners,
-      REQUEST_ERROR,
+      REQUEST_FINISH,
       {
         agent: { session: { id: SESSION_ID } },
-        failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        reason: {
+          kind: "error",
+          failure: { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
+        },
       },
       () => Promise.resolve(undefined),
     );
@@ -1315,7 +1324,7 @@ describe("agent/request-error：请求级阶梯接在监听接口上", () => {
     assert.ok(
       rig.lines.some((line) =>
         line.includes(
-          "[sentinel] rescue listener failed (agent/request-error): Error: config boom",
+          "[sentinel] rescue listener failed (agent/request-finish): Error: config boom",
         ),
       ),
     );

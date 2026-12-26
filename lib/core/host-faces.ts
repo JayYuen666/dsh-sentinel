@@ -28,15 +28,16 @@ import type { Canonicalize } from "../guard/sandbox-scope.ts";
 import type { LocalRealpath } from "../guard/target-paths.ts";
 
 /**
- * 由 `ctx.tools` 造"这条工具名在这台宿主上注册着吗"的探测入口。
+ * 由 `ctx.tools` 造"这条工具名在当前 Agent 作用域注册着吗"的探测入口。
  *
  * 为什么需要它：默认名单里的 `grep`/`glob` 来自宿主 stock 目录，而 `zg_search`（连同它的
- * `root`/`query`/`fts`/`vector` 参数表）由**另一个插件**注册——这一位逐台不同。点名前先问一句
- * "这台宿主注册着吗"，否则拒绝理由点到的工具模型根本调不到。
+ * `root`/`query`/`fts`/`vector` 参数表）由**另一个插件**注册——这一位逐台、逐会话作用域不同。
+ * 点名前先问一句"当前调用能看到吗"，否则拒绝理由点到的工具模型根本调不到。
  *
- * PTC 根只枚举 `run_code`，程序绑定不在那份枚举里；缺少枚举能力或枚举抛错时同样按 unknown
- * 放行（`TOOLS_UNKNOWN`）。两个方向不对称：多点名一个名字只是让模型白烧一次调用，少点名一个
- * 真存在的工具则是把模型要走的门关上。
+ * 0.4 起优先用 `getRegistration(name, scope)`：它按调用作用域返回登记项，不经过 root 枚举，
+ * 因此 PTC 根下也能看到程序绑定；旧宿主没有这个方法时退回 `get`/`getAll`，两者同样接收 scope。
+ * PTC 根与枚举失败仍按 unknown 放行（`TOOLS_UNKNOWN`）。两个方向不对称：多点名一个名字只是让
+ * 模型白烧一次调用，少点名一个真存在的工具则是把模型要走的门关上。
  * @param raw `ctx.tools` 的原始值（形状由本函数判）
  * @returns 探测入口；探测不了时交回"一律算在"的那一个
  */
@@ -44,25 +45,71 @@ export function toolPresentOf(raw: unknown): ToolPresent {
   if (!isRecord(raw)) {
     return TOOLS_UNKNOWN;
   }
+  const registration: unknown = raw["getRegistration"];
+  if (typeof registration === "function") {
+    return (name: string, scope?: unknown): boolean => {
+      const queryScope = scope === null ? undefined : scope;
+      try {
+        return Reflect.apply(registration, raw, [name, queryScope]) !== undefined;
+      } catch {
+        return true;
+      }
+    };
+  }
   const read: unknown = raw["get"];
   const list: unknown = raw["getAll"];
   if (typeof read !== "function" || typeof list !== "function") {
     return TOOLS_UNKNOWN;
   }
-  let entries: readonly unknown[];
-  try {
-    const listed: unknown = Reflect.apply(list, raw, []);
-    entries = Array.isArray(listed) ? listed : [];
-  } catch {
-    return TOOLS_UNKNOWN;
-  }
-  const first: unknown = entries[0];
-  if (entries.length === 1 && isRecord(first) && first["name"] === "run_code") {
-    return TOOLS_UNKNOWN;
-  }
-  return (name: string): boolean => {
+
+  const objectEntries = new WeakMap<object, readonly unknown[]>();
+  const primitiveEntries = new Map<unknown, readonly unknown[]>();
+  let unscopedEntries: readonly unknown[] | undefined;
+
+  const entriesFor = (key: unknown): readonly unknown[] => {
+    if (key === undefined) {
+      if (unscopedEntries !== undefined) {
+        return unscopedEntries;
+      }
+    } else if (key !== null && typeof key === "object") {
+      const cached = objectEntries.get(key);
+      if (cached !== undefined) {
+        return cached;
+      }
+    } else {
+      const cached = primitiveEntries.get(key);
+      if (cached !== undefined) {
+        return cached;
+      }
+    }
+
+    const listed: unknown = Reflect.apply(list, raw, [key]);
+    const entries: readonly unknown[] = Array.isArray(listed) ? listed : [];
+
+    if (key === undefined) {
+      unscopedEntries = entries;
+    } else if (key !== null && typeof key === "object") {
+      objectEntries.set(key, entries);
+    } else {
+      primitiveEntries.set(key, entries);
+    }
+    return entries;
+  };
+
+  return (name: string, scope?: unknown): boolean => {
+    const queryScope = scope === null ? undefined : scope;
+    let entries: readonly unknown[];
     try {
-      return Reflect.apply(read, raw, [name]) !== undefined;
+      entries = entriesFor(queryScope);
+    } catch {
+      return true;
+    }
+    const first: unknown = entries[0];
+    if (entries.length === 1 && isRecord(first) && first["name"] === "run_code") {
+      return true;
+    }
+    try {
+      return Reflect.apply(read, raw, [name, queryScope]) !== undefined;
     } catch {
       return true;
     }

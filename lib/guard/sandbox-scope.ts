@@ -21,7 +21,7 @@ interface ShellFace {
 
 /** `ctx.sandboxPolicy` 的读取：本包只调 `resolve` 一位。 */
 interface SandboxPolicyFace {
-  resolve: (request?: { session?: unknown }) => unknown;
+  resolve: (request?: { session?: unknown; parent?: symbol }) => unknown;
 }
 
 /** `ctx.shell` 形状守卫。**不探 `sandboxMode` 的具体取值**（本包只问"它有没有报"）。 */
@@ -134,9 +134,17 @@ function writableRootsOf(
 }
 
 /** 两条读取路径共用同一条入参规则：缺失（undefined / null）都按 `{}` 问，不把 null 交给
- *  官方服务（它的形参是 `Session | undefined`）。 */
-function resolvePolicyOf(policyRaw: SandboxPolicyFace, session: unknown): unknown {
-  return policyRaw.resolve(session === undefined || session === null ? {} : { session });
+ *  官方服务（它的形参是 `Session | undefined`）。嵌套工具调用携带的父执行令牌
+ *  必须一并交给宿主，否则读到的档位会漏掉父执行已经获准的升权。 */
+function resolvePolicyOf(policyRaw: SandboxPolicyFace, session: unknown, parent?: symbol): unknown {
+  const named = session ?? undefined;
+  if (named === undefined && parent === undefined) {
+    return policyRaw.resolve({});
+  }
+  return policyRaw.resolve({
+    ...(named === undefined ? {} : { session: named }),
+    ...(parent === undefined ? {} : { parent }),
+  });
 }
 
 /**
@@ -147,15 +155,21 @@ function resolvePolicyOf(policyRaw: SandboxPolicyFace, session: unknown): unknow
  * ? {} : { session })`）：官方在"执行器自报在拦"时**要求** `sandboxPolicy` 在场
  *（否则 bash 工具加载期就抛），所以两个一起读才是完备的判据。
  */
+interface ResolvedPolicyInput {
+  readonly canonicalize: Canonicalize;
+  readonly tempDir: string;
+  readonly platform: NodeJS.Platform;
+  readonly parent?: symbol;
+}
+
 function scopeOfResolvedPolicy(
   policyRaw: SandboxPolicyFace,
   session: unknown,
-  canonicalize: Canonicalize,
-  tempDir: string,
-  platform: NodeJS.Platform,
+  input: ResolvedPolicyInput,
 ): SandboxScope | undefined {
+  const { canonicalize, parent, platform, tempDir } = input;
   let scope: SandboxScope | undefined;
-  const resolved: unknown = resolvePolicyOf(policyRaw, session);
+  const resolved: unknown = resolvePolicyOf(policyRaw, session, parent);
   if (typeof resolved === "object" && resolved !== null) {
     const { mode, workspaceRoot, additionalWritableRoots } = resolved as {
       mode?: unknown;
@@ -182,6 +196,13 @@ export type SandboxTempRoot =
   | string
   | { readonly tempDir: string; readonly platform: NodeJS.Platform };
 
+/** 带父执行令牌的一次沙箱范围读取。 */
+export interface SandboxScopeRead {
+  readonly canonicalize: Canonicalize;
+  readonly tempRoot: SandboxTempRoot;
+  readonly parent?: symbol;
+}
+
 /**
  * 读宿主的沙箱管辖范围。**任何一处读不到就交回 `undefined`**，调用方据此不让出。
  *
@@ -193,10 +214,33 @@ export type SandboxTempRoot =
  * @param shellRaw   `ctx.get("shell")` 的**原始值**（形状由本模块判）。
  * @param policyRaw  `ctx.get("sandboxPolicy")` 的原始值。
  * @param session    会话（逐会话的 `sandbox/mode` 覆盖按它解析）；缺席则用部署默认。
- * @param canonicalize 规范形折法（宿主注入，见模块头）。
- * @param tempRoot   临时区读法：字符串 = 宿主进程平台；对象 = `{ tempDir, platform }`
- *                   （测试注入平台用；lib 不 import `node:os`，目录由调用方给）。
+ * @param read       规范形折法、临时区读法与父执行令牌。
  */
+export function sandboxScopeWithParent(
+  shellRaw: unknown,
+  policyRaw: unknown,
+  session: unknown,
+  read: SandboxScopeRead,
+): SandboxScope | undefined {
+  const tempDir = typeof read.tempRoot === "string" ? read.tempRoot : read.tempRoot.tempDir;
+  const platform = typeof read.tempRoot === "string" ? process.platform : read.tempRoot.platform;
+  let scope: SandboxScope | undefined;
+  if (confiningShellModeOf(shellRaw) !== undefined && isSandboxPolicyFace(policyRaw)) {
+    try {
+      scope = scopeOfResolvedPolicy(policyRaw, session, {
+        canonicalize: read.canonicalize,
+        tempDir,
+        platform,
+        ...(read.parent === undefined ? {} : { parent: read.parent }),
+      });
+    } catch {
+      return undefined as SandboxScope | undefined;
+    }
+  }
+  return scope;
+}
+
+/** 无父令牌的读取入口：等价于 `sandboxScopeWithParent` 的 `read.parent` 缺席形态。 */
 export function sandboxScopeOf(
   shellRaw: unknown,
   policyRaw: unknown,
@@ -204,17 +248,7 @@ export function sandboxScopeOf(
   canonicalize: Canonicalize,
   tempRoot: SandboxTempRoot,
 ): SandboxScope | undefined {
-  const tempDir = typeof tempRoot === "string" ? tempRoot : tempRoot.tempDir;
-  const platform = typeof tempRoot === "string" ? process.platform : tempRoot.platform;
-  let scope: SandboxScope | undefined;
-  if (confiningShellModeOf(shellRaw) !== undefined && isSandboxPolicyFace(policyRaw)) {
-    try {
-      scope = scopeOfResolvedPolicy(policyRaw, session, canonicalize, tempDir, platform);
-    } catch {
-      return undefined as SandboxScope | undefined;
-    }
-  }
-  return scope;
+  return sandboxScopeWithParent(shellRaw, policyRaw, session, { canonicalize, tempRoot });
 }
 
 /**
@@ -282,6 +316,7 @@ export function sandboxModeOf(
   shellRaw: unknown,
   policyRaw: unknown,
   session: unknown,
+  parent?: symbol,
 ): string | undefined {
   const shellMode = isShellFace(shellRaw) ? knownGuardPresetOf(shellRaw.sandboxMode) : undefined;
   let mode: string | undefined;
@@ -289,7 +324,7 @@ export function sandboxModeOf(
     mode = shellMode;
   } else if (shellMode !== undefined && isSandboxPolicyFace(policyRaw)) {
     try {
-      const resolved: unknown = resolvePolicyOf(policyRaw, session);
+      const resolved: unknown = resolvePolicyOf(policyRaw, session, parent);
       if (typeof resolved === "object" && resolved !== null) {
         mode = knownGuardPresetOf((resolved as { mode?: unknown }).mode);
       }

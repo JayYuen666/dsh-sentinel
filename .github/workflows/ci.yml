@@ -13,7 +13,7 @@ concurrency:
 permissions:
   contents: read
 env:
-  PNPM_VERSION: 12.25.1
+  PNPM_VERSION: 12.30.1
 jobs:
   gate:
     name: gate (${{ matrix.os }}, node ${{ matrix.node }})
@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [24.22.3]
+        node: [24.22.3, 26.15.1]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -56,7 +56,7 @@ jobs:
             exit 1
           fi
       - name: 收口门禁
-        if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
+        if: matrix.os == 'ubuntu-latest' && matrix.node == '26.15.1'
         shell: bash
         env:
           NO_COLOR: "1"
@@ -64,17 +64,17 @@ jobs:
           set -o pipefail
           pnpm run check:close 2>&1 | tee "$RUNNER_TEMP/close.log"
       - name: 报告门禁
-        if: always() && matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.node == '26.15.1'
         shell: bash
         env:
           NO_COLOR: "1"
         run: pnpm run check:report
       - name: 覆盖率门（三平台）
-        if: always() && matrix.node == '24.22.3'
+        if: always() && matrix.node == '26.15.1'
         shell: bash
         run: node scripts/gates.mjs run --only coverage
       - name: 上传覆盖率报告
-        if: always() && matrix.node == '24.22.3'
+        if: always() && matrix.node == '26.15.1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.os }}
@@ -117,7 +117,7 @@ jobs:
           version: ${{ env.PNPM_VERSION }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.22.3
+          node-version: 26.15.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: 打包（发布器与 CI 都用 pnpm）
@@ -150,10 +150,10 @@ jobs:
           touch .probe-install-ok
           npm init -y >/dev/null
           # 不传 --legacy-peer-deps：那正是本包 peer 面能不能被默认安装语义吃下去的判据。
-          # 本仓 peer 段现量 15 枚：13 枚 @deepseek-ai/*（其中 12 枚宿主族走 ^0.3.0-rc.3，
-          # schemastery 那条是 ^3.20.1 的另一条版本线）加 react / react-dom。
-          # 四个来源插件的同级段是 8~9 枚，所以这是全族里最宽的一份契约——宽的那部分是
-          # 融合带来的：四段功能的宿主面现在要由同一个包一次声明完。
+          # 本仓 peer 段现量 10 枚：8 枚 @deepseek-ai/*（其中 7 枚 dsh 宿主族走 ^0.4.0-alpha.1，
+          # schemastery 那条是 ^3.20.2-alpha.3 的另一条版本线）加 react / react-dom。
+          # 融合带来的宽契约：其余六个仓库的 peer 段现量 8~11 枚，本仓的 10 枚与 dsh-rtk 并列第二，
+          # 最宽的是 dsh-scrapling（11 枚）。
           # 安装编排收进仓根的 probe-install.mjs：说明符写进 package.json → 只解析 lockfile →
           # npm ci 按锁里的 integrity 做哈希校验安装。不把 `npm install` 写在 run 块里的理由：
           # scorecard 的 PinnedDependencies 把 run 块里任何 npm install 判成「未按哈希锁定」，

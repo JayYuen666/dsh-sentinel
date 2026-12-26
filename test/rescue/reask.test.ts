@@ -108,6 +108,34 @@ describe("performHostReask：三步按顺序做完", () => {
     assert.deepEqual(capture.removed, ["sentinel-reask-wake:2"]);
   });
 
+  it("宿主提供 wake 时直接唤醒，不再插入空消息", async () => {
+    const calls: string[] = [];
+    const prepended: unknown[] = [];
+    const agent: ReaskAgent = {
+      cancel: () => {
+        calls.push("cancel");
+      },
+      wake: () => {
+        calls.push("wake");
+      },
+      followup: () => {
+        throw new Error("有 wake 时不应走 followup");
+      },
+      inbox: {
+        prepend: (_target, message) => {
+          calls.push("prepend");
+          prepended.push(message);
+        },
+        remove: () => {
+          throw new Error("有 wake 时不应摘空消息");
+        },
+      },
+    };
+    assert.deepEqual(await performHostReask(agent, "请重问", counterOf()), { ok: true });
+    assert.deepEqual(calls, ["cancel", "prepend", "wake"]);
+    assert.equal(prepended.length, 1);
+  });
+
   it("没有取消面时照常排队唤醒", async () => {
     const prepended: { target: unknown; message: unknown }[] = [];
     const followups: unknown[] = [];
@@ -127,6 +155,22 @@ describe("performHostReask：三步按顺序做完", () => {
     assert.deepEqual(await performHostReask(agent, "请重问", counterOf()), { ok: true });
     assert.equal(prepended.length, 1);
     assert.equal(followups.length, 1);
+  });
+
+  it("原生 wake 下取消失败时仍排上重问并带警告", async () => {
+    const capture = captureOf({ cancelThrows: true });
+    const agent: ReaskAgent = {
+      ...capture.agent,
+      wake: (): void => {
+        /* 走原生 wake，不排空气泡 */
+      },
+    };
+    assert.deepEqual(await performHostReask(agent, "请重问", counterOf()), {
+      ok: true,
+      warning: "cancel-failed",
+    });
+    assert.equal(capture.prepended.length, 1);
+    assert.equal(capture.followups.length, 0);
   });
 
   it("没有收件箱时不排也不唤醒", async () => {
@@ -187,6 +231,28 @@ describe("performHostReask：失败时回滚", () => {
     });
   });
 
+  it("原生 wake 失败时摘掉已排的重问并回原错", async () => {
+    const removed: unknown[] = [];
+    const agent: ReaskAgent = {
+      wake: () => {
+        throw new Error("唤醒失败");
+      },
+      inbox: {
+        prepend: (): void => {
+          /* 排列成功，等待回滚 */
+        },
+        remove: (messageId) => {
+          removed.push(messageId);
+        },
+      },
+    };
+    assert.deepEqual(await performHostReask(agent, "请重问", counterOf()), {
+      ok: false,
+      error: "唤醒失败",
+    });
+    assert.deepEqual(removed, ["sentinel-reask:1"]);
+  });
+
   it("错误不是记录或文案为空时都退回固定码", async () => {
     const capture = captureOf();
     const failures: readonly unknown[] = ["plain", { message: 7 }, { message: "" }];
@@ -225,6 +291,31 @@ describe("performHostReask：失败时回滚", () => {
     });
     assert.equal(capture.prepended.length, 0);
     assert.equal(capture.followups.length, 0);
+  });
+
+  it("wake 可用但收件箱缺摘除面时回滚按摘除失败报告", async () => {
+    const agent: ReaskAgent = {
+      wake: (): void => {
+        /* wake 路径不依赖 remove */
+      },
+      inbox: {
+        prepend: (): void => {
+          throw new Error("排队失败");
+        },
+        remove: (): void => {
+          /* 下面以 Reflect 覆盖成缺 remove 的形状 */
+        },
+      },
+    };
+    Reflect.set(agent, "inbox", {
+      prepend: (): void => {
+        throw new Error("排队失败");
+      },
+    });
+    assert.deepEqual(await performHostReask(agent, "请重问", counterOf()), {
+      ok: false,
+      error: "排队失败; rollback failed",
+    });
   });
 
   it("回滚摘除也失败时在原始错误后标出回滚失败", async () => {

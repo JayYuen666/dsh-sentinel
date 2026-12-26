@@ -453,7 +453,8 @@ export function preflightRequestFactory(wiring: PreflightWiring): PreflightReque
           messages: wiring.messages(),
           cwd,
           ledger: wiring.ledgerBox.value,
-          present: wiring.present,
+          // 预检属于当前 Agent 的工具调用；证据查询只按工具名调用，作用域在这里绑定。
+          present: (name) => wiring.present(name, exec.agent),
           zvecIndexed: zvecIndexedOf(cwd),
           fs,
         }

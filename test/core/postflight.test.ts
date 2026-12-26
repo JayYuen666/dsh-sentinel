@@ -430,17 +430,24 @@ describe("预检：引用面随读取结果附加", () => {
 describe("预检：请求工厂", () => {
   it("会话与 fs 都在时按当次实时读取值装配", () => {
     const fsTree = fakeFsOf();
+    const presentScopes: unknown[] = [];
     const factory = preflightRequestFactory({
       ledgerBox: { value: undefined },
       messages: () => MESSAGES_ZH,
-      present: () => true,
+      present: (_name: string, scope?: unknown) => {
+        presentScopes.push(scope);
+        return true;
+      },
       fsBox: { value: fsTree.fs },
       config: () => subsetOf(),
     });
-    const req = factory(execOf("read", { file_path: TARGET }));
+    const exec = execOf("read", { file_path: TARGET });
+    const req = factory(exec);
     assert.ok(req !== undefined);
     assert.equal(req.cwd, undefined);
     assert.deepEqual(req.cfg, subsetOf());
+    req.present("zg_search");
+    assert.deepEqual(presentScopes, [exec.agent]);
   });
 
   it("没有 agent 会话或没有 fs 后端时整趟不参与", () => {

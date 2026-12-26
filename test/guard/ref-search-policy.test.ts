@@ -22,7 +22,7 @@ const STRICT_RULE = "strict-relative";
 describe("refSearchPolicyOf：名单装配", () => {
   it("严格名单里的名字走严格规则，其余走 pattern", () => {
     const policy = refSearchPolicyOf(["grep", STRICT], [STRICT]);
-    assert.deepEqual(toolsByCriterion(policy)["pattern"], ["grep"]);
+    assert.deepEqual(toolsByCriterion(policy).pattern, ["grep"]);
     assert.deepEqual(toolsByCriterion(policy)[STRICT_RULE], [STRICT]);
   });
 
@@ -34,7 +34,7 @@ describe("refSearchPolicyOf：名单装配", () => {
 
   it("空串与重复名被丢掉，名字先 trim 归一", () => {
     const policy = refSearchPolicyOf([" grep ", "grep", "", "  ", STRICT], [" zg_search "]);
-    assert.deepEqual(toolsByCriterion(policy)["pattern"], ["grep"]);
+    assert.deepEqual(toolsByCriterion(policy).pattern, ["grep"]);
     assert.deepEqual(toolsByCriterion(policy)[STRICT_RULE], [STRICT]);
     assert.equal(policy.criteria.size, 2);
   });
@@ -88,7 +88,7 @@ describe("内置默认判据只含 stock 检索工具", () => {
   it("grep/glob 走 pattern；zg_search 留在候选名单里但不无条件入列", () => {
     assert.deepEqual(DEFAULT_REF_SEARCH_TOOLS, ["grep", "glob", STRICT]);
     assert.deepEqual(DEFAULT_REF_SEARCH_STRICT_TOOLS, [STRICT]);
-    assert.deepEqual(toolsByCriterion(DEFAULT_REF_SEARCH_POLICY)["pattern"], ["grep", "glob"]);
+    assert.deepEqual(toolsByCriterion(DEFAULT_REF_SEARCH_POLICY).pattern, ["grep", "glob"]);
     assert.deepEqual(toolsByCriterion(DEFAULT_REF_SEARCH_POLICY)[STRICT_RULE], []);
   });
 });
@@ -97,11 +97,11 @@ describe("refSearchPolicyForHost：按在位收窄判据并携带索引状态", 
   it("stock 始终在列；非 stock 工具只要在位就入列，索引状态原样带进判据", () => {
     const tools = ["grep", "glob", STRICT, "rg_search"];
     const withoutIndex = refSearchPolicyForHost(tools, [STRICT], () => true, false);
-    assert.deepEqual(toolsByCriterion(withoutIndex)["pattern"], ["grep", "glob", "rg_search"]);
+    assert.deepEqual(toolsByCriterion(withoutIndex).pattern, ["grep", "glob", "rg_search"]);
     assert.deepEqual(toolsByCriterion(withoutIndex)[STRICT_RULE], [STRICT]);
     assert.equal(withoutIndex.zvecIndexed, false);
     const withIndex = refSearchPolicyForHost(tools, [STRICT], () => true, true);
-    assert.deepEqual(toolsByCriterion(withIndex)["pattern"], ["grep", "glob", "rg_search"]);
+    assert.deepEqual(toolsByCriterion(withIndex).pattern, ["grep", "glob", "rg_search"]);
     assert.deepEqual(toolsByCriterion(withIndex)[STRICT_RULE], [STRICT]);
     assert.equal(withIndex.zvecIndexed, true);
   });
@@ -109,7 +109,7 @@ describe("refSearchPolicyForHost：按在位收窄判据并携带索引状态", 
   it("不在位的非 stock 工具不入列，索引在位也不放行", () => {
     const tools = ["grep", "glob", STRICT, "rg_search"];
     const policy = refSearchPolicyForHost(tools, [STRICT], (name) => name === "rg_search", true);
-    assert.deepEqual(toolsByCriterion(policy)["pattern"], ["grep", "glob", "rg_search"]);
+    assert.deepEqual(toolsByCriterion(policy).pattern, ["grep", "glob", "rg_search"]);
     assert.deepEqual(toolsByCriterion(policy)[STRICT_RULE], []);
   });
 });

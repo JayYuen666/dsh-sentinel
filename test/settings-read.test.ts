@@ -3,7 +3,12 @@
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 
-import { isSettingsValue, settingsOf, strArray } from "../lib/settings-read.ts";
+import {
+  isSettingsValue,
+  settingsOf,
+  settingsReaderAvailable,
+  strArray,
+} from "../lib/settings-read.ts";
 import { BUILTIN_BASE } from "../lib/settings-schema.ts";
 import { SETTINGS_READER } from "../lib/settings-names.ts";
 import type { SentinelSettings } from "../lib/settings-schema.ts";
@@ -107,5 +112,34 @@ describe("settingsOf：另一个条目的取值接口", () => {
       record.text.includes("设置接口（条目 sentinel-settings）"),
     );
     assert.equal(warnings.length, 2);
+  });
+});
+
+describe("settingsReaderAvailable：条目卸载竞态下的无告警探针", () => {
+  it("接口形状成立时为 true，缺失/形状不符/get 抛错时为 false", () => {
+    assert.equal(
+      settingsReaderAvailable((name) =>
+        name === SETTINGS_READER ? { read: () => BUILTIN_BASE } : undefined,
+      ),
+      true,
+    );
+    assert.equal(settingsReaderAvailable(undefined), false);
+    assert.equal(
+      settingsReaderAvailable(() => ({ read: 7 })),
+      false,
+    );
+    assert.equal(
+      settingsReaderAvailable(() => {
+        throw new TypeError("get boom");
+      }),
+      false,
+    );
+  });
+
+  it("探针本身不读快照、不产生回落告警", () => {
+    const before = logged().length;
+    settingsReaderAvailable(() => ({ read: 7 }));
+    settingsReaderAvailable(() => ({ read: () => BUILTIN_BASE }));
+    assert.equal(logged().length, before);
   });
 });

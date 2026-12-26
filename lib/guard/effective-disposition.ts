@@ -6,7 +6,7 @@ import { SANDBOX_COVERED } from "./danger-rules.ts";
 import type { BashDenialKey, BashVerdict, Fix } from "./danger-rules.ts";
 import { decideRule } from "./mode-policy.ts";
 import type { PolicyFacts, RuleVerdict } from "./mode-policy.ts";
-import { sandboxCoveredFacts, sandboxScopeOf } from "./sandbox-scope.ts";
+import { sandboxCoveredFacts, sandboxScopeWithParent } from "./sandbox-scope.ts";
 import type { Canonicalize, SandboxScope, SandboxTempRoot } from "./sandbox-scope.ts";
 import { asOsPath } from "./path-format.ts";
 import type { OsPath } from "./path-format.ts";
@@ -17,6 +17,8 @@ const HOME_ENV_RE = /^(?:\$HOME|\$\{HOME\})(?=$|[\\/])/u;
 export interface EffectiveDispositionInput {
   readonly facts: PolicyFacts;
   readonly session: unknown;
+  /** 嵌套工具调用的父执行令牌；用于读取父执行获准的临时沙箱升权。 */
+  readonly parent?: symbol;
   readonly cwd: OsPath | undefined;
   /** 这次调用是否真的在宿主文件沙箱之下（MCP、更宽的显式升权、更弱/完全权限下的等值重复
    *  为 false；判据本体见 lib/guard/shell-face.ts）。
@@ -58,6 +60,7 @@ export type DispositionFactory = (
   cwd: string | undefined,
   facts: PolicyFacts,
   sandbox?: boolean,
+  parent?: symbol,
 ) => EffectiveDisposition;
 
 /**
@@ -85,13 +88,11 @@ export function effectiveDispositionOf(input: EffectiveDispositionInput): Effect
     if (!scopeComputed) {
       scopeComputed = true;
       try {
-        scope = sandboxScopeOf(
-          input.shellRaw(),
-          input.policyRaw(),
-          input.session,
-          input.canonicalize,
-          input.tempDir,
-        );
+        scope = sandboxScopeWithParent(input.shellRaw(), input.policyRaw(), input.session, {
+          canonicalize: input.canonicalize,
+          tempRoot: input.tempDir,
+          ...(input.parent === undefined ? {} : { parent: input.parent }),
+        });
       } catch {
         return undefined as SandboxScope | undefined;
       }
@@ -142,10 +143,11 @@ export function effectiveDispositionOf(input: EffectiveDispositionInput): Effect
  * @returns 由 `(session, cwd, facts)` 得到处置器的工厂。
  */
 export function effectiveDispositionFactory(host: EffectiveDispositionHost): DispositionFactory {
-  return (session, cwd, facts, sandbox) =>
+  return (session, cwd, facts, sandbox, parent) =>
     effectiveDispositionOf({
       facts,
       session,
+      ...(parent === undefined ? {} : { parent }),
       ...(sandbox === undefined ? {} : { sandbox }),
       cwd:
         cwd === undefined || cwd.length === 0 || !path.isAbsolute(cwd)

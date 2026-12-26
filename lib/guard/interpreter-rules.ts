@@ -113,7 +113,7 @@ function skipLauncherOptions(words: readonly string[], start: number): number {
   let index = start;
   while (index < words.length) {
     const word = words[index];
-    if (word === undefined || !word.startsWith("-")) {
+    if (word?.startsWith("-") !== true) {
       break;
     }
     if (word === "--") {

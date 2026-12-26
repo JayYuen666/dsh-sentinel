@@ -74,7 +74,7 @@ describe("客户端读面与宿主方法表对齐", () => {
     assert.deepEqual(members.toSorted(), EXPECTED_READER_MEMBERS.toSorted());
   });
 
-  it("命名空间服务键由命名空间派生（两处都写死会让改名只生效一半）", () => {
-    assert.equal(SENTINEL_SERVICE_KEY, `remote.${SENTINEL_NAMESPACE}`);
+  it("线上服务键钉死为 remote:sentinel 字面量（独立于命名空间常量与键构造 helper）", () => {
+    assert.equal(SENTINEL_SERVICE_KEY, "remote:sentinel");
   });
 });

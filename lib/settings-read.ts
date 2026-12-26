@@ -20,6 +20,27 @@ export function isSettingsReader(value: unknown): value is SettingsReader {
   return isRecord(value) && typeof value["read"] === "function";
 }
 
+/**
+ * 设置取值接口此刻是否可用（供事件监听在条目卸载竞态里避读）。
+ *
+ * 设置条目卸载时宿主仍会广播 `settings/document-updated`，而取值接口已随之撤册；
+ * 监听方若此时调用 {@link settingsOf} 会按「接口不可用」落一条误导性的回落告警，
+ * 并读回内置底座。这里只探接口在不在，不读快照、不告警。
+ *
+ * @param get 运行条目上的服务读取投影；替身/畸形上下文可以没有。
+ * @returns 取值接口形状成立时为 true。
+ */
+export function settingsReaderAvailable(get: ((name: string) => unknown) | undefined): boolean {
+  if (get === undefined) {
+    return false;
+  }
+  try {
+    return isSettingsReader(get(SETTINGS_READER));
+  } catch {
+    return false;
+  }
+}
+
 /** 单个设置值的形状：数组字段只收字符串数组，数字字段只收有限数，其余按底座同型。 */
 function sameShape(base: unknown, value: unknown): boolean {
   if (Array.isArray(base)) {

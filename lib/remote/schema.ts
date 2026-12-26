@@ -84,7 +84,7 @@ export interface SentinelRefusal {
   readonly status: 400 | 404 | 409 | 503;
 }
 
-/** 四段计数（`state` 的载荷；与编排层 `SentinelState` 逐字段同形）。 */
+/** 四段计数与最终工具结果（`state` 的载荷；与编排层 `SentinelState` 逐字段同形）。 */
 export interface SentinelStateView {
   readonly guard: { readonly denied: number; readonly byRule: Readonly<Record<string, number>> };
   readonly gate: { readonly runs: number; readonly fails: number };
@@ -94,6 +94,11 @@ export interface SentinelStateView {
     readonly reasks: number;
   };
   readonly lessons: { readonly armed: number; readonly injected: number };
+  readonly results: {
+    readonly total: number;
+    readonly succeeded: number;
+    readonly failed: number;
+  };
   readonly yielded: readonly string[];
   /** 运行期配置里的部署值（非 volatile，宿主不把它们投影到设置表单快照）。 */
   readonly deployment: {
@@ -105,7 +110,7 @@ export interface SentinelStateView {
   };
 }
 
-/** `stats` 的载荷：四段各自的读数（经验段另给规则状态分布与流水条数）。 */
+/** `stats` 的载荷：四段读数与最终工具结果（经验段另给规则状态分布与流水条数）。 */
 export interface SentinelStatsView {
   readonly lessons: {
     readonly rules: Readonly<Record<string, number>>;
@@ -114,6 +119,7 @@ export interface SentinelStatsView {
   readonly guard: SentinelStateView["guard"];
   readonly gate: SentinelStateView["gate"];
   readonly rescue: SentinelStateView["rescue"];
+  readonly results: SentinelStateView["results"];
 }
 
 /** `run` 的入参：只支持门禁一段，且必须点名会话（找不到 agent 就无从取材）。 */

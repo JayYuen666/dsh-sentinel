@@ -80,6 +80,6 @@ SOFTWARE.
 | `@jayyuen66/dsh-plugin-shared` | MIT | 设置卡的组件（`CardForm` / `Section` / `SaveBar`）、构建辅助切面与 `./tool/gates` 门禁引擎。它在宿主里是**单独一条客户端行**且按固定 id 插入，停用后本包的卡片无法激活。 |
 | `zod` | MIT | 设置 schema 的校验。宿主把它列在 `PLATFORM_MODULES` 冻结模块表里，本包必须保持它**外部化**，否则每张卡会内联一份实现并产生第二份 zod 身份。 |
 
-`peerDependencies` 里那一组 `@deepseek-ai/dsh-*` 是**按值导入的宿主包**：它们必须由宿主提供同一份实例，本包只声明范围。它们与 `devDependencies` 里的同名项不是冗余——前者服务宿主实例共享，后者服务本地类型检查；删掉任一侧都会在安装或装载时失效。完整清单以 `package.json` 现量为准，本文件不复述。
+`peerDependencies` 里的宿主包覆盖两类运行期契约：源码按值导入的包（如 `dsh-brand`、`dsh-home-paths`、`dsh-llm`）和随 shared 实际装载的传递模块（`dsh-output-retention` 经 shared 文本模块、`dsh-fs-patch` 经 shared 工具事件模块）。它们必须由宿主提供同一份实例，本包只声明范围。仅类型面、集成测试或 testkit 链使用的宿主包（如 `dsh-agent-loop`、`dsh-sandbox`、`dsh-session-projection`、`dsh-settings`）不列入发布 peer，精确版本仍钉在 `devDependencies`。`cordis.patch.yml` 启用的官方 `fs-observation-policy` 行由宿主元包 `@deepseek-ai/dsh` 自带，本包不导入该包，只按 `devDependencies` 精确钉版供本地装配校验。peer 与 dev 不是冗余：前者服务宿主实例共享，后者服务本地类型检查与测试工具链。完整清单以 `package.json` 现量为准，本文件不复述。
 
 `react` / `react-dom` 是 `peerDependencies` 里的 optional peer：只有客户端那一半需要它们，宿主运行时自带 React 19，本包不随包发一份。

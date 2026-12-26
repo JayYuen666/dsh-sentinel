@@ -172,8 +172,12 @@ describe("armed 规则摘要", () => {
     assert.equal(bodyLines(renderRulesDigest(rules, "p1", zh, -1)).length, 3);
   });
 
-  it("缺 armedAt 的那一条渲染成 ?，其余按 UTC 日期", () => {
-    const digest = renderRulesDigest([card({ armedAt: Date.UTC(2026, 0, 2, 3, 4, 5) })], "p1", zh);
+  it("缺 armedAt 的那一条渲染成 ?，其余按本地日期", () => {
+    const digest = renderRulesDigest(
+      [card({ armedAt: new Date(2026, 0, 2, 3, 4, 5).getTime() })],
+      "p1",
+      zh,
+    );
     assert.match(bodyLines(digest)[0] ?? "", /2026-01-02/u);
     const unknown = renderRulesDigest([card()], "p1", zh);
     assert.match(bodyLines(unknown)[0] ?? "", /\? 生效/u);

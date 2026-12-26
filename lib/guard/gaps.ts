@@ -31,10 +31,10 @@ const probeClauses = (
 ): string[] => {
   const names = toolsByCriterion(policy);
   const clauses: string[] = [];
-  if (names["pattern"].length > 0) {
+  if (names.pattern.length > 0) {
     clauses.push(
       fillTemplate(messages.probePattern, {
-        tools: names["pattern"].join(messages.listSeparator),
+        tools: names.pattern.join(messages.listSeparator),
         root,
         name,
       }),

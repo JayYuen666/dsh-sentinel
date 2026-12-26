@@ -510,7 +510,7 @@
     <g class='rs-copy rs-body'>
       <text x='22' y='98'><tspan class='rs-code'>llm-retry</tspan> is a base line and already covers rate limiting.</text>
 
-      <text x='22' y='133'>Only after it declines does rescue read the error on <tspan class='rs-code'>agent/request-error</tspan>.</text>
+      <text x='22' y='133'>Only after it declines does rescue read the error on <tspan class='rs-code'>agent/request-finish</tspan>.</text>
 
       <text x='22' y='168'>Host owns <tspan class='rs-code'>retryPolicy</tspan>; a profile may remove rate-limit codes there.</text>
 

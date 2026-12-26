@@ -812,7 +812,7 @@ export function refsUnsatisfiable(
 ): boolean {
   const tools = toolsByCriterion(policy);
   return (
-    tools["pattern"].length === 0 &&
+    tools.pattern.length === 0 &&
     tools["strict-relative"].length > 0 &&
     cwd !== undefined &&
     !isAncestorDirOf(cwd, targetN)

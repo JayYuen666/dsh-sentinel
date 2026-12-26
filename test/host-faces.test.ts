@@ -66,6 +66,79 @@ describe("toolPresentOf：枚举得出时按真名判", () => {
     assert.equal(present("zg_search"), true);
     assert.equal(present("glob"), false);
   });
+
+  it("把当前 Agent 作用域传给 getRegistration、getAll 和 get", () => {
+    const scope = { id: "agent-1" };
+    const registrationCalls: unknown[][] = [];
+    const registered = toolPresentOf({
+      getRegistration: (name: string, callScope?: unknown) => {
+        registrationCalls.push([name, callScope]);
+        return name === "zg_search" ? { name } : undefined;
+      },
+    });
+    assert.equal(registered("zg_search", scope), true);
+    assert.equal(registered("bash", scope), false);
+    assert.equal(registered("zg_search", null), true);
+    assert.deepEqual(registrationCalls, [
+      ["zg_search", scope],
+      ["bash", scope],
+      ["zg_search", undefined],
+    ]);
+
+    const legacyCalls: unknown[][] = [];
+    const legacy = toolPresentOf({
+      getAll: (callScope?: unknown) => {
+        legacyCalls.push(["all", callScope]);
+        return [{ name: "bash" }];
+      },
+      get: (name: string, callScope?: unknown) => {
+        legacyCalls.push(["get", name, callScope]);
+        return name === "bash" ? { name } : undefined;
+      },
+    });
+    assert.equal(legacy("bash", scope), true);
+    assert.equal(legacy("zg_search", scope), false);
+    assert.deepEqual(legacyCalls, [
+      ["all", scope],
+      ["get", "bash", scope],
+      ["get", "zg_search", scope],
+    ]);
+
+    const otherScope = { id: "agent-2" };
+    assert.equal(legacy("bash", otherScope), true);
+    assert.deepEqual(legacyCalls.slice(3), [
+      ["all", otherScope],
+      ["get", "bash", otherScope],
+    ]);
+  });
+
+  it("原始值作用域按值缓存，不同作用域分别枚举", () => {
+    const allCalls: unknown[][] = [];
+    const getCalls: unknown[][] = [];
+    const legacy = toolPresentOf({
+      getAll: (scope?: unknown) => {
+        allCalls.push([scope]);
+        return [{ name: "bash" }];
+      },
+      get: (name: string, scope?: unknown) => {
+        getCalls.push([name, scope]);
+        return name === "bash" ? { name } : undefined;
+      },
+    });
+
+    assert.equal(legacy("bash", "agent-a"), true);
+    assert.equal(legacy("bash", "agent-a"), true);
+    assert.equal(legacy("bash", "agent-b"), true);
+    assert.equal(legacy("bash", null), true);
+
+    assert.deepEqual(allCalls, [["agent-a"], ["agent-b"], [undefined]]);
+    assert.deepEqual(getCalls, [
+      ["bash", "agent-a"],
+      ["bash", "agent-a"],
+      ["bash", "agent-b"],
+      ["bash", undefined],
+    ]);
+  });
 });
 
 describe("toolPresentOf：枚举不出来时一律算在", () => {
@@ -83,6 +156,21 @@ describe("toolPresentOf：枚举不出来时一律算在", () => {
   it("ptc 根只枚举出 run_code 时交 TOOLS_UNKNOWN（程序绑定不在枚举里）", () => {
     const present = toolPresentOf(toolsOf(["run_code"]));
     assert.equal(present("glob"), true, "枚举不到的名字必须按在算，不能判 false");
+  });
+
+  it("有 getRegistration 时按登记项判断，PTC 根也能分清有无", () => {
+    const present = toolPresentOf({
+      get: throwing,
+      getAll: throwing,
+      getRegistration: (name: string): unknown => (name === "glob" ? { name: "glob" } : undefined),
+    });
+    assert.equal(present("glob"), true);
+    assert.equal(present("bash"), false);
+  });
+
+  it("getRegistration 抛错时仍按在算", () => {
+    const present = toolPresentOf({ getRegistration: throwing });
+    assert.equal(present("bash"), true);
   });
 
   it("getAll 抛错时交 TOOLS_UNKNOWN", () => {

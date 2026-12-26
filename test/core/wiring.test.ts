@@ -6,17 +6,21 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FileSystem } from "@deepseek-ai/dsh-fs";
+import type { ToolExecutionToken } from "@deepseek-ai/dsh-tools";
 
 import {
   confirmFactory,
   factDenyFactory,
   guardPredicateOf,
+  previewDecisionOf,
   wireReadFaces,
+  wireResultStats,
   wireTools,
 } from "../../lib/core/wiring.ts";
 import type {
   ConfirmDeps,
   FactDenyDeps,
+  GuardPredicateDeps,
   SessionScoped,
   WiringHost,
 } from "../../lib/core/wiring.ts";
@@ -47,6 +51,8 @@ const EVENT_DISPOSED = "session/disposed";
 const EVENT_OBSERVED = "fs/observed";
 const EFFECT_READER = "sentinel: tool-ledger reader";
 const EFFECT_DERIVED = "sentinel: derived ledgers";
+const GIT_RESET_HARD = "git reset --hard";
+const GIT_STATUS = "git status";
 
 const ABSENT: unknown = undefined;
 const ABSENT_LEDGER: LedgerReader | undefined = undefined;
@@ -108,8 +114,9 @@ const servicesOf =
   (name) =>
     table[name];
 
-const SHELL_FACE = { sandboxMode: "workspace-write" };
-const POLICY_FACE = { resolve: (): { mode: string } => ({ mode: "workspace-write" }) };
+const WORKSPACE_WRITE_MODE = "workspace-write";
+const SHELL_FACE = { sandboxMode: WORKSPACE_WRITE_MODE };
+const POLICY_FACE = { resolve: (): { mode: string } => ({ mode: WORKSPACE_WRITE_MODE }) };
 const NEEDS_APPROVAL = { config: { policy: "never" } };
 
 /** 工具体调用的替身：只记录 confirm 与 guard 真正读到的那几位。 */
@@ -148,6 +155,14 @@ const denyDepsOf = (over: Partial<FactDenyDeps> = {}): FactDenyDeps => ({
   ...over,
 });
 
+const previewDepsOf = (over: Partial<GuardPredicateDeps> = {}): GuardPredicateDeps => ({
+  ...denyDepsOf(),
+  canonicalize: (value: string): string => value,
+  tempDir: "/tmp",
+  realpath: (target: string): string => target,
+  ...over,
+});
+
 const scopedOf = (): SessionScoped => ({
   ledgerBox: { value: ABSENT_LEDGER },
   fsBox: { value: ABSENT_FS },
@@ -172,7 +187,7 @@ const registryOf = (registerResult: unknown): { register: () => unknown } => ({
 });
 
 const denyInputOf = (
-  over: Partial<Pick<FactDenyInput, "targets" | "session" | "args" | "cwd">> = {},
+  over: Partial<Pick<FactDenyInput, "targets" | "session" | "args" | "cwd" | "toolScope">> = {},
 ): FactDenyInput => ({
   name: "edit",
   args: { old_string: "a", new_string: "b" },
@@ -198,6 +213,27 @@ describe("factDenyFactory：写类调用的取证拒绝只回文案", () => {
       undefined,
     );
     assert.equal(factory(denyInputOf({ targets: [] })), undefined);
+  });
+
+  it("把当次 Agent 作用域传给工具探测", () => {
+    const toolScope = { id: "agent-scope" };
+    const seenScopes: unknown[] = [];
+    const factory = factDenyFactory(
+      denyDepsOf({
+        present: (_name: string, scope?: unknown) => {
+          seenScopes.push(scope);
+          return false;
+        },
+      }),
+    );
+    factory(
+      denyInputOf({
+        args: { old_string: "a".repeat(201), new_string: "b" },
+        toolScope,
+      }),
+    );
+    assert.ok(seenScopes.length > 0);
+    assert.ok(seenScopes.every((scope) => scope === toolScope));
   });
 
   it("会话不是记录时按不可判定放行，并留下一条降级日志", () => {
@@ -302,7 +338,7 @@ describe("confirmFactory：读取面密钥闸与 shell 需确认档", () => {
 
   it("没有服务读法时爆炸半径预演照旧发起", async () => {
     const decision = await confirmFactory(confirmDepsOf({ get: undefined }))(
-      execOf("bash", { command: "git reset --hard" }),
+      execOf("bash", { command: GIT_RESET_HARD }),
     );
     assert.ok(decision !== undefined);
     assert.equal(decision.kind, "ask");
@@ -316,7 +352,7 @@ describe("confirmFactory：读取面密钥闸与 shell 需确认档", () => {
 
   it("git 破坏族问一句，可预演的量一趟后仍交回 ask", async () => {
     const decision = await confirmFactory(confirmDepsOf())(
-      execOf("bash", { command: "git reset --hard" }),
+      execOf("bash", { command: GIT_RESET_HARD }),
     );
     assert.ok(decision !== undefined);
     assert.equal(decision.kind, "ask");
@@ -336,6 +372,31 @@ describe("confirmFactory：读取面密钥闸与 shell 需确认档", () => {
     );
     assert.ok(decision !== undefined);
     assert.equal(decision.kind, "ask");
+  });
+
+  it("父执行令牌交给策略解析与爆炸半径预演", async () => {
+    let seen: unknown;
+    // type-escape: 宿主以 branded symbol 标识执行令牌；测试只验证原样透传。
+    const parent = Symbol("parent-token") as ToolExecutionToken;
+    const policy = {
+      resolve: (request: unknown): unknown => {
+        seen = request;
+        return { mode: WORKSPACE_WRITE_MODE };
+      },
+    };
+    const deps = confirmDepsOf({
+      get: servicesOf({ shell: SHELL_FACE, sandboxPolicy: policy }),
+    });
+    const exec = {
+      name: "bash",
+      arguments: { command: GIT_RESET_HARD },
+      signal: SIGNAL,
+      agent: { session: SESSION },
+      parent: { token: parent, host: undefined },
+    } as never;
+    const decision = await confirmFactory(deps)(exec);
+    assert.ok(decision !== undefined);
+    assert.deepEqual((seen as { parent?: unknown } | undefined)?.parent, parent);
   });
 });
 
@@ -366,6 +427,34 @@ describe("wireTools：两条工具事件接到宿主上", () => {
       },
     );
     assert.deepEqual(cap.events, []);
+  });
+});
+
+describe("wireResultStats：tools/result 的最终结果", () => {
+  it("只把布尔的 isError 交给计数回调，畸形载荷不计数", () => {
+    const cap = capturedOf();
+    const seen: boolean[] = [];
+    const event = "tools/result";
+    wireResultStats(hostOf(cap), (isError) => {
+      seen.push(isError);
+    });
+    assert.deepEqual(
+      cap.events.map((entry) => entry.event),
+      [event],
+    );
+    callListener(cap, event, {}, { isError: false });
+    callListener(cap, event, {}, { isError: true });
+    callListener(cap, event, {}, { isError: "yes" });
+    callListener(cap, event, {}, null);
+    assert.deepEqual(seen, [false, true]);
+  });
+
+  it("宿主没有订阅面时静默收工", () => {
+    const seen: boolean[] = [];
+    wireResultStats({}, (isError) => {
+      seen.push(isError);
+    });
+    assert.deepEqual(seen, []);
   });
 });
 
@@ -558,7 +647,7 @@ describe("guardPredicateOf：把写侧事实门灌进守卫", () => {
       tempDir: "/tmp",
       realpath: (target: string): string => target,
     });
-    assert.equal(guard(execOf("bash", { command: "git status" })), undefined);
+    assert.equal(guard(execOf("bash", { command: GIT_STATUS })), undefined);
   });
 
   it("没有设置读法时回落内置底座，仍能判定", () => {
@@ -568,6 +657,50 @@ describe("guardPredicateOf：把写侧事实门灌进守卫", () => {
       tempDir: "/tmp",
       realpath: (target: string): string => target,
     });
-    assert.equal(guard(execOf("bash", { command: "git status" })), undefined);
+    assert.equal(guard(execOf("bash", { command: GIT_STATUS })), undefined);
+  });
+});
+
+describe("previewDecisionOf：复用真实判定链但不执行", () => {
+  it("守卫关闭时直接放行", async () => {
+    const deps = previewDepsOf({
+      get: (name) =>
+        name === SETTINGS_READER ? settingsReaderOf({ guardEnabled: false }) : ABSENT,
+    });
+    assert.deepEqual(await previewDecisionOf(deps, execOf("bash", { command: GIT_RESET_HARD })), {
+      verdict: "allow",
+    });
+  });
+
+  it("参数不是记录时返回宿主同款拒绝文案", async () => {
+    assert.deepEqual(await previewDecisionOf(previewDepsOf(), execOf("bash", 7)), {
+      verdict: "deny",
+      reason: MESSAGES.zh.unreadableArguments,
+    });
+  });
+
+  it("守卫与确认档都放行时返回 allow", async () => {
+    assert.deepEqual(
+      await previewDecisionOf(previewDepsOf(), execOf("bash", { command: GIT_STATUS })),
+      { verdict: "allow" },
+    );
+  });
+
+  it("确认档的拒绝进入预判结果", async () => {
+    const deps = previewDepsOf({
+      get: servicesOf({ shell: SHELL_FACE, sandboxPolicy: POLICY_FACE, approval: NEEDS_APPROVAL }),
+    });
+    const result = await previewDecisionOf(deps, execOf("read", { file_path: SECRET }));
+    assert.equal(result.verdict, "deny");
+    assert.ok(typeof result.reason === "string" && result.reason.length > 0);
+  });
+
+  it("确认档的审批请求进入预判结果并保留理由", async () => {
+    const result = await previewDecisionOf(
+      previewDepsOf(),
+      execOf("bash", { command: GIT_RESET_HARD }),
+    );
+    assert.equal(result.verdict, "ask");
+    assert.ok(typeof result.reason === "string" && result.reason.length > 0);
   });
 });

@@ -1,11 +1,9 @@
 // lib/rescue/reask-host.ts —— 「停下这一轮，把同一句话重问一遍」的宿主侧实现。
 //
 // 三步必须按顺序做完：先 cancel 掉正在跑的回合（否则新消息只是排在它后面），
-// 再把重问消息 prepend 进下一轮队列，最后 followup 一条空唤醒让机器立刻读收件箱。
-//
-// 唤醒消息**本身不是用户的话**：它是空内容的排队提示，发完就从队列里摘掉（`remove`），
-// 否则下一轮会把这条空气泡当成用户的新指令再跑一遍。任何一步抛错都按「整次重问没做成」
-// 回滚并交回错误码——绝不留下一条半截的重问。
+// 再把重问消息 prepend 进下一轮队列，最后唤醒驱动去读收件箱。0.4 宿主提供 `wake()`；
+// 没有它的旧替身仍用一条空 `followup` 唤醒，并在下一轮开始前摘掉，否则空气泡会被当成
+// 用户的新指令。任何一步抛错都按「整次重问没做成」回滚并交回错误码——不留半截重问。
 
 import { isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import { lruPut } from "../guard/lru.ts";
@@ -24,6 +22,7 @@ export interface ReaskAgent {
     options?: { keepInbox?: boolean },
   ) => unknown;
   readonly followup?: (message: unknown) => unknown;
+  readonly wake?: () => unknown;
   readonly inbox?: ReaskInbox | null;
 }
 
@@ -114,7 +113,34 @@ async function cancelOf(agent: ReaskAgent): Promise<"cancel-failed" | undefined>
   return warning;
 }
 
-/** 重问的主体：cancel → prepend → followup（唤醒）→ remove（唤醒）。
+async function removeFromInbox(inbox: unknown, remove: unknown, id: string): Promise<boolean> {
+  if (typeof remove !== "function") {
+    return false;
+  }
+  try {
+    await Reflect.apply(remove, inbox, [id]);
+    return true;
+  } catch {
+    // gates-allow: [silent-catch] 回滚是尽力而为：调用方按返回值决定要不要报告。
+    return false;
+  }
+}
+
+async function rollbackOf(
+  inbox: unknown,
+  remove: unknown,
+  wake: unknown,
+  pair: ReaskPair,
+  error: unknown,
+): Promise<ReaskResult> {
+  const textGone = await removeFromInbox(inbox, remove, pair.textId);
+  const wakeGone =
+    typeof wake === "function" ? true : await removeFromInbox(inbox, remove, pair.wakeId);
+  const message = readableErrorOf(error);
+  return { ok: false, error: textGone && wakeGone ? message : `${message}; rollback failed` };
+}
+
+/** 重问的主体：cancel → prepend → wake；旧宿主没有 wake 时退回空 followup 再 remove。
  *  返回 `{ok:false, error}` 时调用方只记日志，不改会话状态。 */
 export async function performHostReask(
   agent: ReaskAgent,
@@ -122,41 +148,32 @@ export async function performHostReask(
   nextId: () => string,
 ): Promise<ReaskResult> {
   const inbox = isRecord(agent.inbox) ? agent.inbox : undefined;
-  const prepend = inbox?.prepend;
-  const remove = inbox?.remove;
-  // `remove` 也是必需项：没有它，唤醒用的空气泡会留在收件箱里被当成下一条用户指令。
+  const { prepend, remove } = inbox ?? {};
+  const { followup, wake } = agent;
+  const wakeUp = typeof wake === "function" ? wake : followup;
+  // 无 wake 时 `remove` 也是必需项：没有它，唤醒用的空气泡会留在收件箱里。
   if (
     typeof prepend !== "function" ||
-    typeof remove !== "function" ||
-    typeof agent.followup !== "function"
+    typeof wakeUp !== "function" ||
+    (typeof wake !== "function" && typeof remove !== "function")
   ) {
     return { ok: false, error: "inbox-unavailable" };
   }
   const pair = pairOf(nextId, text);
   const warning = await cancelOf(agent);
-  const removeQuietly = async (id: string): Promise<boolean> => {
-    try {
-      await Reflect.apply(remove, inbox, [id]);
-      return true;
-    } catch {
-      // gates-allow: [silent-catch] 回滚是尽力而为：调用方按返回值决定要不要报告。
-      return false;
-    }
-  };
   try {
     await Reflect.apply(prepend, inbox, ["next-turn", pair.textMessage]);
-    await Reflect.apply(agent.followup, agent, [pair.wakeMessage]);
+    await (typeof wake === "function"
+      ? Reflect.apply(wake, agent, [])
+      : Reflect.apply(wakeUp, agent, [pair.wakeMessage]));
   } catch (error) {
     // 排不进去就把已经排进去的两条都摘掉：留一条半截重问比整次失败更难解释。
-    const textGone = await removeQuietly(pair.textId);
-    const wakeGone = await removeQuietly(pair.wakeId);
-    const message = readableErrorOf(error);
-    return {
-      ok: false,
-      error: textGone && wakeGone ? message : `${message}; rollback failed`,
-    };
+    return rollbackOf(inbox, remove, wake, pair, error);
   }
-  const wakeGone = await removeQuietly(pair.wakeId);
+  if (typeof wake === "function") {
+    return warning === undefined ? { ok: true } : { ok: true, warning };
+  }
+  const wakeGone = await removeFromInbox(inbox, remove, pair.wakeId);
   if (warning !== undefined) {
     return { ok: true, warning };
   }

@@ -1,6 +1,6 @@
 // 本包的两处模型可见文案。
 //   1. 常驻 systemPrompt 段（静态、与项目无关）；
-//   2. 每个回合开头注入的 armed 规则摘要（全文注入，不设 token 上限）。
+//   2. 每个回合开头注入的 armed 规则摘要（规则正文完整注入，不设 token 上限；条数上限见 maxInjectedRules）。
 //
 // 文案的语言由调用点注入（入参 messages）：本文件是纯函数，不读设置、不知道当前语言。
 // 规则卡的 statement 因此原样透传——那是用户数据，绝不随界面语言改写。
@@ -113,6 +113,21 @@ export function armedRulesOf(rules: readonly RuleCard[], project: string): RuleC
     .toSorted(compareArmedAt);
 }
 
+/** 按 armedAt 升序排列后，本回合实际会注入的规则（`maxRules > 0` 取最新几条）。 */
+export function shownArmedRules(armed: readonly RuleCard[], maxRules = 0): RuleCard[] {
+  const ordered = armed.toSorted(compareArmedAt);
+  return maxRules > 0 ? ordered.slice(-maxRules) : ordered;
+}
+
+/** 面向用户的日期按宿主本地时区显示，避免 UTC+ 时区把日期显示成前一天。 */
+function localDayOf(time: number): string {
+  const date = new Date(time);
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 /** 已经筛过的 armed 规则摘要。入参顺序不作要求：这里自己按 armedAt 升序排，
  *  「最新 N 条」的语义才不依赖调用方是否先排过。 */
 export function renderArmedDigest(
@@ -121,12 +136,12 @@ export function renderArmedDigest(
   maxRules = 0,
 ): string {
   const ordered = armed.toSorted(compareArmedAt);
-  const shown = maxRules > 0 ? ordered.slice(-maxRules) : ordered;
+  const shown = shownArmedRules(ordered, maxRules);
   const lines: string[] = [messages.digestHeading];
   for (const [index, rule] of shown.entries()) {
     // 越界时间戳会让 toISOString 抛 RangeError：一张坏卡不该让全部注入失败。
     const armedTime = armedTimeOf(rule);
-    const armedDay = armedTime === undefined ? "?" : new Date(armedTime).toISOString().slice(0, 10);
+    const armedDay = armedTime === undefined ? "?" : localDayOf(armedTime);
     lines.push(
       fill(messages.digestRuleLine, {
         index: index + 1,

@@ -28,7 +28,7 @@ export const GATED_EXT =
 
 /** 没有扩展名或扩展名不在上面的构建清单（`makefile` 与 `GNUmakefile` 同样是 Make 的入口）。 */
 export const GATED_NAME =
-  /^(?:GNUmakefile|Makefile|makefile|CMakeLists\.txt|Gemfile|Rakefile|Dockerfile|gradlew|gradlew\.bat|mvnw|mvnw\.cmd|\.rspec|\.eslintrc|\.prettierrc|\.flake8|\.editorconfig|\.clang-tidy|\.cppcheck|\.oxlintrc|\.oxfmtrc|\.pylintrc|pylintrc|checkstyle\.xml|MODULE\.bazel|WORKSPACE|WORKSPACE\.bazel|BUILD\.bazel|\.clang-format)$/u;
+  /^(?:GNUmakefile|Makefile|makefile|CMakeLists\.txt|requirements\.txt|Gemfile|Rakefile|Dockerfile|gradlew|gradlew\.bat|mvnw|mvnw\.cmd|\.rspec|\.eslintrc|\.prettierrc|\.flake8|\.editorconfig|\.clang-tidy|\.cppcheck|\.oxlintrc|\.oxfmtrc|\.pylintrc|pylintrc|checkstyle\.xml|MODULE\.bazel|WORKSPACE|WORKSPACE\.bazel|BUILD\.bazel|\.clang-format)$/u;
 
 /** 默认最多记多少个文件。上限不是性能问题：一回合改几千个文件的极端情形下，
  *  无上限的 Set 会让门禁面自己变成内存问题，而有上限时被淘汰的文件有明确计数。 */

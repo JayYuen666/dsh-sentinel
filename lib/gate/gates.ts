@@ -565,7 +565,7 @@ const AUDIT_RULES: ReadonlyMap<string, AuditExitRule> = new Map([
 
 /** 审计没有跑完的输出特征：网络、registry、鉴权、数据库或工具自身报错。 */
 const AUDIT_INVOCATION_FAILURE =
-  /npm ERR!|ERR_PNPM_|EAI_AGAIN|ECONN(?:REFUSED|RESET)|ENOTFOUND|ETIMEDOUT|ERR_SOCKET|Temporary failure in name resolution|Could not (?:connect|fetch|resolve|retrieve)|Failed to (?:connect|fetch|download|retrieve)|Unable to (?:connect|fetch|download|retrieve)|network (?:error|failure)|registry (?:error|unreachable|failed)|audit (?:failed|could not)|ERROR:\s+(?:Failed|Could not)/iu;
+  /npm ERR!|npm error code E(?:401|403)|\b(?:401|403)\s+(?:Unauthorized|Forbidden)\b|ERR_PNPM_|EAI_AGAIN|ECONN(?:REFUSED|RESET)|ENOTFOUND|ETIMEDOUT|ERR_SOCKET|Temporary failure in name resolution|Could not (?:connect|fetch|resolve|retrieve)|Failed to (?:connect|fetch|download|retrieve)|Unable to (?:connect|fetch|download|retrieve)|network (?:error|failure)|registry (?:error|unreachable|failed)|audit (?:failed|could not)|ERROR:\s+(?:Failed|Could not)/iu;
 
 /** 认出的审计门禁：工具名与它的退出码契约一起返回，避免调用方再查一次表。 */
 interface AuditTool {

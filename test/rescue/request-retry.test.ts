@@ -13,7 +13,7 @@ import {
 } from "../../lib/core/defaults.ts";
 import { BUILTIN_BASE } from "../../lib/settings-schema.ts";
 import {
-  handleRequestError,
+  handleRequestFinish,
   hostOwnsRetry,
   isRequestRetryWorthy,
   pluginLadderWorthy,
@@ -92,7 +92,7 @@ function nextOf(
   };
 }
 
-/** `agent/request-error` 的最小载荷：官方派发会带上这几位。 */
+/** `agent/request-finish` 的最小载荷：官方派发会带上这几位。 */
 function payloadOf(
   failure: Record<string, unknown>,
   retryPolicy?: unknown,
@@ -101,8 +101,8 @@ function payloadOf(
     agent: { session: { id: SESSION_ID } },
     turn: 3,
     step: 1,
-    provider: "deepseek",
-    failure,
+    config: { provider: "deepseek" },
+    reason: { kind: "error", failure },
     ...(retryPolicy === undefined ? {} : { retryPolicy }),
     signal: new AbortController().signal,
   };
@@ -198,11 +198,11 @@ describe("requestBackoffMs：提供方说的等待优先", () => {
   });
 });
 
-describe("handleRequestError：先问下游，再决定要不要接", () => {
+describe("handleRequestFinish：先问下游，再决定要不要接", () => {
   it("下游已经重试时原样采纳，不动阶梯", async () => {
     const rig = rigOf();
     const seen = { count: 0 };
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("retry", seen),
@@ -212,10 +212,55 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
     assert.equal(rig.timers.length, 0);
   });
 
+  it("非失败的结束原因不接手，原样问下游", async () => {
+    const rig = rigOf();
+    const seen = { count: 0 };
+    const action = await handleRequestFinish(
+      rig.deps,
+      {
+        ...payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
+        reason: { kind: "stop" },
+      },
+      nextOf("pass", seen),
+    );
+    assert.equal(action, undefined);
+    assert.equal(seen.count, 1);
+    assert.equal(rig.timers.length, 0);
+  });
+
+  it("中止的失败同样走阶梯", async () => {
+    const rig = rigOf();
+    const failure = { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 };
+    const action = await handleRequestFinish(
+      rig.deps,
+      { ...payloadOf(failure), reason: { kind: "aborted", failure } },
+      nextOf("pass", { count: 0 }),
+    );
+    assert.deepEqual(action, { kind: "retry" });
+    assert.deepEqual(rig.delays, [DEFAULT_REQUEST_RETRY_BACKOFF_MS[0]]);
+  });
+
+  it("下游 retry 自带的 beforeResend 原样交给宿主循环", async () => {
+    const rig = rigOf();
+    let ran = 0;
+    const beforeResend = async (): Promise<void> => {
+      ran += 1;
+    };
+    const action = await handleRequestFinish(
+      rig.deps,
+      payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
+      async (): Promise<unknown> => ({ kind: "retry", beforeResend }),
+    );
+    assert.equal(action?.kind, "retry");
+    await action.beforeResend?.();
+    assert.equal(ran, 1);
+    assert.equal(rig.timers.length, 0);
+  });
+
   it("下游放行 + 官方不吃限速码时才走阶梯", async () => {
     const rig = rigOf();
     const seen = { count: 0 };
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf(
         { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 },
@@ -230,7 +275,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 
   it("官方已经覆盖这个码时把决定权交回去", async () => {
     const rig = rigOf();
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf(
         { code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE },
@@ -244,7 +289,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 
   it("鉴权失败不重试", async () => {
     const rig = rigOf();
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({ code: "AUTH", message: INVALID_KEY, status: 401 }),
       nextOf("pass", { count: 0 }),
@@ -255,23 +300,23 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 
   it("下游抛错按「无决策」处理，阶梯照样接手", async () => {
     const rig = rigOf();
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("throws", { count: 0 }),
     );
     assert.deepEqual(action, { kind: "retry" });
-    assert.ok(rig.lines.some((line) => line.includes("downstream request-error recovery failed")));
+    assert.ok(rig.lines.some((line) => line.includes("downstream request-finish recovery failed")));
   });
 
   it("早退路径也处理下游抛错，不 reject 整条 waterfall", async () => {
     const invalid = rigOf();
     assert.equal(
-      await handleRequestError(invalid.deps, { turn: 1 }, nextOf("throws", { count: 0 })),
+      await handleRequestFinish(invalid.deps, { turn: 1 }, nextOf("throws", { count: 0 })),
       undefined,
     );
     assert.ok(
-      invalid.lines.some((line) => line.includes("downstream request-error recovery failed")),
+      invalid.lines.some((line) => line.includes("downstream request-finish recovery failed")),
     );
 
     const disabled = rigOf();
@@ -280,7 +325,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
       config: () => ({ ...BUILTIN_BASE, rescueEnabled: false }),
     };
     assert.equal(
-      await handleRequestError(
+      await handleRequestFinish(
         disabledDeps,
         payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
         nextOf("throws", { count: 0 }),
@@ -290,7 +335,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 
     const notWorthy = rigOf();
     assert.equal(
-      await handleRequestError(
+      await handleRequestFinish(
         notWorthy.deps,
         payloadOf({ code: "AUTH", message: INVALID_KEY, status: 401 }),
         nextOf("throws", { count: 0 }),
@@ -302,7 +347,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
   it("阶梯用满之后交回终态", async () => {
     const rig = rigOf();
     rig.deps.retries.set(SESSION_ID, 5);
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("pass", { count: 0 }),
@@ -316,7 +361,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
     assert.equal(DEFAULT_REQUEST_RETRY_MAX, 5);
     const last = rigOf();
     last.deps.retries.set(SESSION_ID, 4);
-    const retried = await handleRequestError(
+    const retried = await handleRequestFinish(
       last.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("pass", { count: 0 }),
@@ -327,7 +372,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 
     const spent = rigOf();
     spent.deps.retries.set(SESSION_ID, 5);
-    const stopped = await handleRequestError(
+    const stopped = await handleRequestFinish(
       spent.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("pass", { count: 0 }),
@@ -339,7 +384,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 
   it("没有定时器服务时不排队", async () => {
     const rig = rigOf({ timeout: false });
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("pass", { count: 0 }),
@@ -351,9 +396,29 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
   it("载荷认不出会话时原样交回下游", async () => {
     const rig = rigOf();
     const seen = { count: 0 };
-    const action = await handleRequestError(rig.deps, { turn: 1 }, nextOf("pass", seen));
+    const action = await handleRequestFinish(rig.deps, { turn: 1 }, nextOf("pass", seen));
     assert.equal(action, undefined);
     assert.equal(seen.count, 1);
+  });
+
+  it("会话 id 缺失或 failure 非对象时原样交回下游", async () => {
+    const rig = rigOf();
+    const seen = { count: 0 };
+    const missingSession = {
+      agent: { session: { id: "" } },
+      turn: 1,
+      reason: { kind: "error", failure: {} },
+    };
+    assert.equal(
+      await handleRequestFinish(rig.deps, missingSession, nextOf("pass", seen)),
+      undefined,
+    );
+    const badFailure = {
+      ...payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
+      reason: { kind: "error", failure: "not-an-object" },
+    };
+    assert.equal(await handleRequestFinish(rig.deps, badFailure, nextOf("pass", seen)), undefined);
+    assert.equal(seen.count, 2);
   });
 
   it("中断恢复关掉时不越权重试", async () => {
@@ -363,7 +428,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
       config: () => ({ ...BUILTIN_BASE, rescueEnabled: false }),
     };
     const seen = { count: 0 };
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("pass", seen),
@@ -379,7 +444,7 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
       ...rig.deps,
       config: () => ({ ...BUILTIN_BASE, rescueProviderExcludes: [" DeepSeek "] }),
     };
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       nextOf("pass", { count: 0 }),
@@ -390,14 +455,14 @@ describe("handleRequestError：先问下游，再决定要不要接", () => {
 });
 
 describe("接线与配置面", () => {
-  it("host.ts 注册了 agent/request-error", () => {
+  it("host.ts 注册了 agent/request-finish", () => {
     const source = readFileSync(HOST_SOURCE, "utf8");
     assert.ok(source.includes("wireRescue("));
     const trigger = readFileSync(
       path.join(path.dirname(HOST_SOURCE), "lib/rescue/trigger.ts"),
       "utf8",
     );
-    assert.ok(trigger.includes("agent/request-error"));
+    assert.ok(trigger.includes("agent/request-finish"));
   });
 
   it("配置面不再有请求级重试入口", () => {
@@ -465,7 +530,7 @@ describe("等待期与阶梯末段", () => {
 
   it("提供方要求的等待超过封顶时按终态收束", async () => {
     const rig = rigOf();
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({
         code: "RATE_LIMIT",
@@ -484,7 +549,7 @@ describe("等待期与阶梯末段", () => {
     const rig = rigOf();
     const controller = new AbortController();
     controller.abort();
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       {
         ...payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
@@ -500,7 +565,7 @@ describe("等待期与阶梯末段", () => {
   it("等待中被中止时撤掉定时器并结束", async () => {
     const rig = controlledRigOf();
     const controller = new AbortController();
-    const pending = handleRequestError(
+    const pending = handleRequestFinish(
       rig.deps,
       {
         ...payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
@@ -523,7 +588,7 @@ describe("等待期与阶梯末段", () => {
   it("等待期间名额被后来的请求覆盖时，中止不回退别人的计数", async () => {
     const rig = controlledRigOf();
     const controller = new AbortController();
-    const pending = handleRequestError(
+    const pending = handleRequestFinish(
       rig.deps,
       {
         ...payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
@@ -543,8 +608,8 @@ describe("等待期与阶梯末段", () => {
     const rig = controlledRigOf();
     const payload = payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 });
     delete payload["signal"];
-    delete payload["provider"];
-    const pending = handleRequestError(rig.deps, payload, nextOf("pass", { count: 0 }));
+    delete payload["config"];
+    const pending = handleRequestFinish(rig.deps, payload, nextOf("pass", { count: 0 }));
     await sleep(0);
     const [fire] = rig.timers;
     assert.ok(fire !== undefined);
@@ -555,14 +620,14 @@ describe("等待期与阶梯末段", () => {
   });
 
   it("下游不是函数时按无决策结束", async () => {
-    const action = await handleRequestError(rigOf().deps, { turn: 1 }, 7);
+    const action = await handleRequestFinish(rigOf().deps, { turn: 1 }, 7);
     assert.equal(action, undefined);
   });
 
   it("下游交回非重试记录时不算接手", async () => {
     const rig = rigOf();
     const seen = { count: 0 };
-    const action = await handleRequestError(
+    const action = await handleRequestFinish(
       rig.deps,
       payloadOf({ code: "RATE_LIMIT", message: RATE_LIMIT_MESSAGE, status: 429 }),
       async (): Promise<unknown> => {

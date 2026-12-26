@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Sentinel",
-    "description": "Blocks destructive commands before they run, turns a red gate into this turn’s pending check, resumes an interrupted turn, and turns the evidence into rules that apply to the next one.",
+    "description": "Blocks destructive commands before they run, turns a red gate into this turn’s pending check, resumes an interrupted turn, and turns the evidence into rules that apply to the next one. Also provides read-only status and preview tools.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -32,6 +32,8 @@ The diagrams below are the detail. Each one ships with the package and renders l
 
 ![Twelve namespace methods, refusal codes, per-segment yielding at assembly and privacy](images/namespace-flow.svg)
 
+`state` and `stats` carry `results`: the `total`, `succeeded` and `failed` counts of the final outcomes the host reports on `tools/result`. An outcome with `isError: true` increments `failed`; a call refused during pre-execute is delivered as an error result and is counted. The counters are process-local and restart at zero. They do not attribute a failure to a segment or to a source.
+
 ## Coexisting and retiring the four old plugins
 
 ![Per-segment yielding at assembly, re-assembly to resume, installing before removing, and the four deprecate commands](images/retire-flow.svg)

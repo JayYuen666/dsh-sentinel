@@ -42,6 +42,7 @@ const ONE_SECOND = 1000;
 const STDERR_BYTES = 4096;
 const CHECK_COMMAND = "pnpm check";
 const GATE_FAILED_TEXT = "门禁未通过";
+const REMOTE_HOST_RESULT = { kind: "remote-host" } as const;
 
 /** 记下全部日志行：用例除了结论，还要锁定判据落在哪一档。 */
 function loggerOf(): GateLog & { readonly lines: string[] } {
@@ -986,6 +987,27 @@ describe("runTurnGate：结论与注入", () => {
     assert.equal(shell.requests.length, 0);
   });
 
+  it("会话选中远端执行宿主时跳过本地回合门禁并告警", async () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const log = loggerOf();
+    const runtime = runtimeOf({
+      log,
+      get: servicesOf({
+        shell,
+        workingDirectory: { get: () => root, host: () => ({ id: "ssh-1", cwd: root }) },
+      }),
+      ledger: ledgerOf(path.join(root, "src", "index.ts")),
+    });
+    await runTurnGate(runtime, { agent: capture.agent, turn: 1 });
+    assert.equal(shell.requests.length, 0);
+    assert.equal(
+      log.lines.some((line) => line.includes("remote host ssh-1")),
+      true,
+    );
+  });
+
   it("相对路径缺绝对 cwd 时跳过并告警（不用进程 cwd 回退）", async () => {
     const root = rootOf();
     const capture = agentOf(root);
@@ -1155,6 +1177,81 @@ describe("runGateNow", () => {
       assert.equal(shell.requests.length, 1);
     });
     assert.equal(shell.requests[0]?.workdir, live);
+  });
+
+  it("会话选中远端执行宿主时拒绝手动门禁，不按该目录在本地跑命令", () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const log = loggerOf();
+    const runtime = runtimeOf({
+      log,
+      get: servicesOf({
+        shell,
+        agents: { get: () => capture.agent },
+        workingDirectory: { get: () => root, host: () => ({ id: "ssh-1", cwd: root }) },
+      }),
+    });
+    assert.deepEqual(runGateNow(runtime, SESSION_ID), REMOTE_HOST_RESULT);
+    assert.equal(shell.requests.length, 0);
+    assert.equal(
+      log.lines.some((line) => line.includes("remote host ssh-1")),
+      true,
+    );
+  });
+
+  it("远端宿主探测抛错时按远端处理", () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const runtime = runtimeOf({
+      get: servicesOf({
+        shell,
+        agents: { get: () => capture.agent },
+        workingDirectory: {
+          get: () => root,
+          host: () => {
+            throw new Error("host probe boom");
+          },
+        },
+      }),
+    });
+    assert.deepEqual(runGateNow(runtime, SESSION_ID), REMOTE_HOST_RESULT);
+    assert.equal(shell.requests.length, 0);
+  });
+
+  it("远端宿主探测返回空值时仍按本地目录进入门禁", async () => {
+    const root = rootOf();
+    const capture = agentOf(root);
+    const shell = shellOf([runResult()]);
+    const runtime = runtimeOf({
+      get: servicesOf({
+        shell,
+        agents: { get: () => capture.agent },
+        workingDirectory: { get: () => root, host: () => null },
+      }),
+    });
+    assert.equal(runGateNow(runtime, SESSION_ID).kind, "started");
+    await vi.waitFor(() => {
+      assert.equal(shell.requests.length, 1);
+    });
+  });
+
+  it("远端宿主标识缺失或为空时仍拒绝手动门禁", () => {
+    for (const selected of [{ id: "" }, { id: 7 }]) {
+      const root = rootOf();
+      const capture = agentOf(root);
+      const shell = shellOf([runResult()]);
+      const runtime = runtimeOf({
+        get: servicesOf({
+          shell,
+          agents: { get: () => capture.agent },
+          workingDirectory: { get: () => root, host: () => selected },
+        }),
+      });
+      assert.deepEqual(runGateNow(runtime, SESSION_ID), REMOTE_HOST_RESULT);
+      assert.equal(shell.requests.length, 0);
+    }
   });
 
   it("同根已有批次在跑时回 busy", () => {

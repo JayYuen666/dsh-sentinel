@@ -12,7 +12,7 @@
 // 语义承认：`agent.followup` 是**另起一个新回合**，不是在同一回合里续跑。同回合续跑只能用
 // `agent.steer`，那会改写用户正在等的这一轮；本任务的未完成清单走新回合。
 
-import type { RequestErrorAction } from "@deepseek-ai/dsh-agent";
+import type { RequestFinishAction } from "@deepseek-ai/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import type { ContextFormed, UserMessage } from "@deepseek-ai/dsh-llm";
 import { arrayOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
@@ -33,7 +33,7 @@ import type { MaxTokensLedger } from "./max-tokens.ts";
 import { renderTemplate } from "./messages.ts";
 import type { SentinelRescueMessages } from "./messages.ts";
 import { prefireCheck } from "./prefire.ts";
-import { handleRequestError } from "./request-retry.ts";
+import { handleRequestFinish } from "./request-retry.ts";
 import type { RequestRetryDeps } from "./request-retry.ts";
 import type { PrefireReason } from "./prefire.ts";
 import { rescueKindOf } from "./resume-scheduler.ts";
@@ -782,8 +782,8 @@ export function wireRescue(host: RescueHost, runtime: RescueRuntime): void {
     }
   });
   // waterfall 监听接口：官方的 `next` 由本阶梯决定什么时候问、问完怎么答。
-  bind("agent/request-error", (raw: unknown, next: unknown): Promise<RequestErrorAction> =>
-    handleRequestError(requestDepsOf(runtime), raw, next),
+  bind("agent/request-finish", (raw: unknown, next: unknown): Promise<RequestFinishAction> =>
+    handleRequestFinish(requestDepsOf(runtime), raw, next),
   );
   if (disposed.length === 0) {
     return;

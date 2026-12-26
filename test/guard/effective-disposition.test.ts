@@ -29,6 +29,7 @@ const BYPASS_FIX: Fix = { role: "bypassFlag", offending: ["--force"] };
 const throwingShell = (): unknown => {
   throw new Error("shell unavailable");
 };
+const workspaceShell = (): unknown => ({ sandboxMode: WORKSPACE_MODE });
 const absentPolicy = (): unknown => undefined;
 const ABSENT_WORD: string | undefined = undefined;
 const passThrough = (absolutePath: string): string | undefined => absolutePath;
@@ -261,5 +262,24 @@ describe("按调用求值的工厂", () => {
   it("传入沙箱开关时原样带上", () => {
     const disposition = effectiveDispositionFactory(host)(undefined, "/work", FACTS, false);
     assert.equal(disposition.coveredFactsOf("nestedShellUnconfirmed", undefined).mode, "unknown");
+  });
+
+  it("父令牌与 session 一并交给逐调用沙箱解析", () => {
+    const seen: unknown[] = [];
+    const parent = Symbol("parent-token");
+    const session = { id: "s-parent" };
+    const policyRaw = (): unknown => ({
+      resolve: (request?: { session?: unknown; parent?: symbol }) => {
+        seen.push(request);
+        return { mode: WORKSPACE_MODE, workspaceRoot: "/ws" };
+      },
+    });
+    const disposition = effectiveDispositionFactory({
+      ...host,
+      shellRaw: workspaceShell,
+      policyRaw,
+    })(session, "/work", FACTS, true, parent);
+    disposition.coveredFactsOf("rmrf", ABSOLUTE_FIX);
+    assert.deepEqual(seen, [{ session, parent }]);
   });
 });

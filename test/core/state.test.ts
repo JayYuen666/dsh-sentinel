@@ -162,6 +162,17 @@ describe("createSentinelCounters：四段上报", () => {
     assert.deepEqual(counters.state().lessons, { armed: 5, injected: 0 });
   });
 
+  it("最终工具结果按 isError 累计成功与失败，取出的快照不被后续结果改写", () => {
+    const counters = createSentinelCounters({ guardOf: () => ({ denied: 0, byRule: {} }) });
+    counters.noteResult(false);
+    counters.noteResult(true);
+    const snapshot = counters.state().results;
+    counters.noteResult(true);
+    counters.noteResult(false);
+    assert.deepEqual(snapshot, { total: 2, succeeded: 1, failed: 1 });
+    assert.deepEqual(counters.state().results, { total: 4, succeeded: 2, failed: 2 });
+  });
+
   it("让出段每次实时读取，中途变化立刻反映", () => {
     let yielded: readonly SentinelSegment[] = [];
     const counters = createSentinelCounters({

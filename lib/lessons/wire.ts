@@ -15,6 +15,7 @@ import { LOCALE_SETTINGS_NAMESPACE, isRecord } from "@jayyuen66/dsh-plugin-share
 
 import { SENTINEL_SOURCE } from "../guard/lesson-report.ts";
 import type { SentinelSettings } from "../settings-schema.ts";
+import { settingsReaderAvailable } from "../settings-read.ts";
 import { digestCreatedLine, runDigest } from "./digest.ts";
 import type { DigestStream, LlmService, ModelSelection } from "./digest.ts";
 import { LessonDb } from "./lesson-db.ts";
@@ -33,6 +34,7 @@ import {
   armedRulesOf,
   renderArmedDigest,
   renderSectionText,
+  shownArmedRules,
 } from "./prompt.ts";
 import type { RuleRemoteActionView } from "./rules-shape.ts";
 
@@ -84,7 +86,7 @@ interface SessionBucket {
   readonly passed: Set<string>;
 }
 
-interface LessonsRuntime {
+export interface LessonsRuntime {
   readonly deps: LessonsDeps;
   readonly get: (name: string) => unknown;
   readonly db: LessonDb | null;
@@ -679,36 +681,38 @@ async function eventsIn(observation: Record<string, unknown>): Promise<readonly 
   const { data } = observation;
   const readEvents = methodOn(data, "readEvents");
   if (readEvents === null) {
-    return [];
+    throw new TypeError("session event reader unavailable");
   }
   const events = await readEvents();
-  return Array.isArray(events) ? events.filter((raw) => isSessionEvent(raw)) : [];
+  if (!Array.isArray(events)) {
+    throw new TypeError("session event reader returned a non-array");
+  }
+  return events.filter((raw) => isSessionEvent(raw));
 }
 
+type EventsRead =
+  | { readonly ok: true; readonly events: readonly SessionEvent[] }
+  | { readonly ok: false; readonly error: string };
+
 /** 会话事件流的冷读：租约必须归还，否则缓存被 pin 住不释放。 */
-async function eventsOf(
-  runtime: LessonsRuntime,
-  sessionId: string,
-): Promise<readonly SessionEvent[]> {
+async function eventsOf(runtime: LessonsRuntime, sessionId: string): Promise<EventsRead> {
   const query = sessionQueryOf(runtime.get("sessionQuery"));
   if (query === null) {
-    return [];
+    return { ok: false, error: "sessionQuery service unavailable" };
   }
   let observation: unknown;
   try {
     observation = await query.observe(brandString<SessionId>(sessionId));
   } catch (error) {
-    console.warn(`[sentinel] lesson session read failed: ${reasonOf(error)}`);
-    return [];
+    return { ok: false, error: reasonOf(error) };
   }
   if (!isRecord(observation)) {
-    return [];
+    return { ok: false, error: "session observation unavailable" };
   }
   try {
-    return await eventsIn(observation);
+    return { ok: true, events: await eventsIn(observation) };
   } catch (error) {
-    console.warn(`[sentinel] lesson session read failed: ${reasonOf(error)}`);
-    return [];
+    return { ok: false, error: reasonOf(error) };
   } finally {
     release(observation);
   }
@@ -846,11 +850,20 @@ async function digestMessageOf(
   if (!isRootSession(header)) {
     return undefined as UserMessage | undefined;
   }
-  const events = await eventsOf(runtime, session.id);
+  const rules = runtime.store.rules();
+  if (!rules.some((rule) => rule.status === "armed")) {
+    bucketOf(runtime, session.id, deriveProject(headerCwd));
+    return undefined as UserMessage | undefined;
+  }
+  const read = await eventsOf(runtime, session.id);
+  if (!read.ok) {
+    console.warn(`[sentinel] lesson session read failed: ${read.error}`);
+  }
+  const events = read.ok ? read.events : [];
   const project = deriveProject(foldCwd(headerCwd, events));
   bucketOf(runtime, session.id, project);
   const messages = runtime.deps.messages();
-  const armed = armedRulesOf(runtime.store.rules(), project);
+  const armed = armedRulesOf(rules, project);
   if (armed.length === 0) {
     return undefined as UserMessage | undefined;
   }
@@ -858,14 +871,17 @@ async function digestMessageOf(
     return undefined as UserMessage | undefined;
   }
   const digest = renderArmedDigest(armed, messages, settings.maxInjectedRules);
+  const shown = shownArmedRules(armed, settings.maxInjectedRules);
   const prior = priorDigestOf(session, events);
   const replacement = `${messages.digestReplacesEarlier}\n\n${digest}`;
   const message = createUserMessage({
     content: [{ type: "text", text: prior.logged ? replacement : digest }],
     source: { kind: LESSON_SOURCE_KIND, form: "instructions" },
   });
-  runtime.deps.noteLessons?.(armed.length, armed.length);
-  console.info(`[sentinel] injected ${String(armed.length)} armed rule(s) for project ${project}`);
+  runtime.deps.noteLessons?.(armed.length, shown.length);
+  console.info(
+    `[sentinel] injected ${String(shown.length)}/${String(armed.length)} armed rule(s) for project ${project}`,
+  );
   return message;
 }
 
@@ -1302,7 +1318,15 @@ async function digestHandler(
   if (llm === null) {
     return { kind: "error", text: messages.digestRejectedNoLlm };
   }
-  const events = await eventsOf(runtime, session.id);
+  const read = await eventsOf(runtime, session.id);
+  if (!read.ok) {
+    console.warn(`[sentinel] lesson session read failed: ${read.error}`);
+    return {
+      kind: "error",
+      text: fill(messages.digestFailed, { reason: `unreadable session events: ${read.error}` }),
+    };
+  }
+  const { events } = read;
   const cwd = foldCwd(isRecord(session.header) ? session.header["cwd"] : undefined, events);
   const extra = strOf(invocation["rawInput"]) ?? undefined;
   try {
@@ -1369,7 +1393,7 @@ async function decayOnce(runtime: LessonsRuntime): Promise<void> {
 }
 
 /** 衰减定时器：跑完一轮再排下一轮，卸载时先撤定时器再等在跑的那一轮。 */
-function wireDecayTimer(host: LessonsHost, runtime: LessonsRuntime): void {
+export function wireDecayTimer(host: LessonsHost, runtime: LessonsRuntime): void {
   const timer = timerOf(runtime.get("timer"));
   if (timer === null) {
     return;
@@ -1428,6 +1452,12 @@ function wireDecayTimer(host: LessonsHost, runtime: LessonsRuntime): void {
       },
     };
     const off = onOf(host, SETTINGS_UPDATED_EVENT, (..._args: unknown[]) => {
+      // 设置条目卸载时设置服务仍会广播文档更新；残缺宿主也可能没有 get。
+      // 两种情形下取值接口都不可读，直接跳过，不读快照、不触发回落告警。
+      // get 缺失由 settingsReaderAvailable 内部判空，不能在外面再用 !== undefined 短路。
+      if (!settingsReaderAvailable(host.get)) {
+        return;
+      }
       const next = intervalOf();
       if (next === intervalMs) {
         return;

@@ -516,6 +516,7 @@ const STATE_VIEW: SentinelStateView = {
   gate: { runs: 4, fails: 1 },
   rescue: { resumptions: 5, maxTokensContinues: 6, reasks: 7 },
   lessons: { armed: 8, injected: 9 },
+  results: { total: 10, succeeded: 6, failed: 4 },
   yielded: ["lessons", "gate"],
   deployment: {
     maxRootDepth: 4,
@@ -708,6 +709,9 @@ describe("总览页挂载面", () => {
       "kpiRescueReasks",
       "kpiLessonsArmed",
       "kpiLessonsInjected",
+      "kpiResultsTotal",
+      "kpiResultsSucceeded",
+      "kpiResultsFailed",
     ] as const) {
       assert.ok(textOf().includes(tZh(label)), `${label} 已渲染`);
     }

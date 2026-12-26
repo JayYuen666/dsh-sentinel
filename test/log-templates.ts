@@ -74,7 +74,7 @@ export const LOG_TEMPLATES: readonly string[] = Object.freeze([
   "[sentinel] rescue todo steered (",
   "[sentinel] rescue todo handled by steer (",
   "[sentinel] rescue todo list still has ",
-  "[sentinel] downstream request-error recovery failed: ",
+  "[sentinel] downstream request-finish recovery failed: ",
   "[sentinel] request retry ladder ended (",
   "[sentinel] request retry ladder skipped (",
   "[sentinel] previous settle failed; the next one still runs:",
@@ -137,4 +137,5 @@ export const LOG_TEMPLATES: readonly string[] = Object.freeze([
   "[sentinel] lesson decay timer registration returned no disposer; decay will not repeat",
   "[sentinel] ledger permission check failed (",
   "[sentinel] stale lock grave cannot be cleaned: ",
+  "[sentinel] skills registration skipped: ",
 ]);

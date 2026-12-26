@@ -11,6 +11,7 @@ import {
   isRecord,
   parseOrThrow,
   remoteMounterOf,
+  remoteServiceKey,
 } from "@jayyuen66/dsh-plugin-shared/client";
 import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/client";
 import { z } from "zod";
@@ -40,8 +41,8 @@ import type { RuleDetailReplyOrFailure, RuleView } from "../lib/lessons/rules-sh
 /** 本包的 bundle 包名：descriptor 的 id 前缀与 `plugins.bundle.config` 的槽 key 都用它。 */
 export const SENTINEL_PACKAGE_NAME = "@jayyuen66/dsh-sentinel";
 
-/** 宿主网关挂上来的命名空间服务键（`remote.` + 命名空间）。 */
-export const SENTINEL_SERVICE_KEY = `remote.${SENTINEL_NAMESPACE}`;
+/** 宿主网关挂上来的命名空间服务键（`remote:` + 命名空间），构造收口到 shared。 */
+export const SENTINEL_SERVICE_KEY = remoteServiceKey(SENTINEL_NAMESPACE);
 
 /* ── 请求形状 ── */
 
@@ -200,6 +201,7 @@ const STATE_SHAPE: z.ZodType<SentinelStateView> = z.object({
   gate: z.object({ runs: COUNT, fails: COUNT }),
   rescue: z.object({ resumptions: COUNT, maxTokensContinues: COUNT, reasks: COUNT }),
   lessons: z.object({ armed: COUNT, injected: COUNT }),
+  results: z.object({ total: COUNT, succeeded: COUNT, failed: COUNT }),
   yielded: z.array(TEXT),
   deployment: z.object({
     maxRootDepth: COUNT,
@@ -215,6 +217,7 @@ const STATS_SHAPE: z.ZodType<SentinelStatsView> = z.object({
   guard: z.object({ denied: COUNT, byRule: COUNT_RECORD }),
   gate: z.object({ runs: COUNT, fails: COUNT }),
   rescue: z.object({ resumptions: COUNT, maxTokensContinues: COUNT, reasks: COUNT }),
+  results: z.object({ total: COUNT, succeeded: COUNT, failed: COUNT }),
 });
 
 const REFUSAL_SHAPE: z.ZodType<SentinelRefusal> = z.object({

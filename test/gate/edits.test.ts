@@ -131,6 +131,12 @@ describe("编辑扩展名判据", () => {
       assert.equal(GATED_NAME.test(name), false, name);
     }
   });
+
+  it("requirements.txt 作为依赖清单进面，普通 txt 仍免检", () => {
+    assert.equal(GATED_NAME.test("requirements.txt"), true);
+    assert.equal(GATED_NAME.test("requirements-dev.txt"), false);
+    assert.equal(GATED_NAME.test("notes.txt"), false);
+  });
 });
 
 describe("editAccumulator", () => {

@@ -19,12 +19,15 @@ import type { DigestCreatedRule, DigestResult } from "../../lib/lessons/digest.t
 import {
   lessonPaths,
   tunablesOf,
+  wireDecayTimer,
   wireLessons,
   type LessonsDeps,
   type LessonsDisposer,
   type LessonsHost,
+  type LessonsRuntime,
 } from "../../lib/lessons/wire.ts";
 import { isRecord, LOCALE_SETTINGS_NAMESPACE } from "@jayyuen66/dsh-plugin-shared/tool";
+import { SETTINGS_READER } from "../../lib/settings-names.ts";
 import { loggedText } from "../setup-logs.ts";
 
 const SETTLE_FAILED = "lesson settle failed";
@@ -92,11 +95,45 @@ interface HostOptions {
   readonly existingOnThrow?: unknown;
 }
 
+const OBSERVE_BOOM = "observe boom";
+
+interface SessionQueryRig {
+  readonly service: Record<string, unknown>;
+  readonly disposed: { count: number };
+}
+
+function sessionQueryRigOf(
+  options: { events?: readonly unknown[]; throws?: boolean; raw?: unknown } = {},
+): SessionQueryRig {
+  const disposed = { count: 0 };
+  const service: Record<string, unknown> = {
+    observeSession: (): unknown => {
+      if (options.throws === true) {
+        return Promise.reject(new Error(OBSERVE_BOOM));
+      }
+      if (options.raw !== undefined) {
+        return Promise.resolve(options.raw);
+      }
+      const observation: Record<string, unknown> = {
+        data: { readEvents: async () => options.events ?? [] },
+        [Symbol.dispose]: (): void => {
+          disposed.count += 1;
+        },
+      };
+      return Promise.resolve(observation);
+    },
+  };
+  return { service, disposed };
+}
+
 function rigOf(options: HostOptions = {}): HostRig {
   const listeners = new Map<string, ((...args: unknown[]) => unknown)[]>();
   const effects: EffectRecord[] = [];
   const provided = new Map<string, unknown>();
   const services = new Map<string, unknown>(Object.entries(options.services ?? {}));
+  if (services.has("commands") && !services.has("sessionQuery")) {
+    services.set("sessionQuery", sessionQueryRigOf().service);
+  }
   const on = (event: string, listener: (...args: unknown[]) => unknown): (() => void) => {
     const bucket = listeners.get(event);
     if (bucket === undefined) {
@@ -468,7 +505,6 @@ const SESSION_DISPOSED = "session/disposed";
 const AGENT_PRE_STEP = "agent/pre-step";
 const LOAD_BOOM = "load boom";
 const SAVE_BOOM = "save boom";
-const OBSERVE_BOOM = "observe boom";
 const PENDING_BOOM = "pending boom";
 const SETTLE_BOOM = "settle boom";
 
@@ -666,35 +702,6 @@ function agentRigOf(
     ...(options.model === undefined ? {} : { model: options.model }),
   };
   return { agent };
-}
-
-interface SessionQueryRig {
-  readonly service: Record<string, unknown>;
-  readonly disposed: { count: number };
-}
-
-function sessionQueryRigOf(
-  options: { events?: readonly unknown[]; throws?: boolean; raw?: unknown } = {},
-): SessionQueryRig {
-  const disposed = { count: 0 };
-  const service: Record<string, unknown> = {
-    observeSession: (): unknown => {
-      if (options.throws === true) {
-        return Promise.reject(new Error(OBSERVE_BOOM));
-      }
-      if (options.raw !== undefined) {
-        return Promise.resolve(options.raw);
-      }
-      const observation: Record<string, unknown> = {
-        data: { readEvents: async () => options.events ?? [] },
-        [Symbol.dispose]: (): void => {
-          disposed.count += 1;
-        },
-      };
-      return Promise.resolve(observation);
-    },
-  };
-  return { service, disposed };
 }
 
 function injectedText(message: unknown): string {
@@ -1257,6 +1264,47 @@ describe("lib/lessons/wire 的规则注入", () => {
     );
   });
 
+  it("没有 armed 规则时不冷读会话事件", async () => {
+    const db = dbRigOf({ cards: [] });
+    dbCtl.open = () => db.db;
+    let observed = 0;
+    const service = {
+      observeSession: (): Promise<unknown> => {
+        observed += 1;
+        return Promise.resolve({});
+      },
+    };
+    const rig = rigOf({ services: { sessionQuery: service } });
+    const deps = depsOf();
+    wireLessons(rig.host, deps.deps);
+    const decision = await preStepOf(rig, agentRigOf().agent);
+    assert.equal(decision.kind, "enter");
+    assert.equal(observed, 0, "无 armed 规则时不应读取整个事件流");
+    assert.deepEqual(deps.injected, []);
+  });
+
+  it("maxInjectedRules 截断时记下实际注入条数", async () => {
+    const cards = [1, 2, 3].map((index) =>
+      cardOf({
+        id: `rule-${String(index)}`,
+        statement: `规则 ${String(index)}`,
+        armedAt: NOW + index,
+      }),
+    );
+    const db = dbRigOf({ cards });
+    dbCtl.open = () => db.db;
+    const rig = rigOf({ services: { sessionQuery: sessionQueryRigOf().service } });
+    const deps = depsOf(settingsOf({ maxInjectedRules: 2 }));
+    wireLessons(rig.host, deps.deps);
+    const decision = await preStepOf(rig, agentRigOf().agent);
+    const [message] = lessonMessagesOf(decision);
+    assert.ok(message !== undefined);
+    assert.match(injectedText(message), /规则 3/u);
+    assert.equal(injectedText(message).includes("规则 1"), false);
+    assert.deepEqual(deps.armed, [3]);
+    assert.deepEqual(deps.injected, [2]);
+  });
+
   it("本步消息已带本包摘要时不再加一份", async () => {
     const db = dbRigOf({ cards: [cardOf()] });
     dbCtl.open = () => db.db;
@@ -1358,6 +1406,30 @@ describe("lib/lessons/wire 的规则注入", () => {
     wireLessons(leakyRig.host, depsOf().deps);
     await preStepOf(leakyRig, agentRigOf().agent);
     assert.equal(leaked.count, 1, "归还失败也要试过一次");
+  });
+
+  it("armed 规则注入时读事件失败仍按会话头目录注入并记日志", async () => {
+    const db = dbRigOf({ cards: [cardOf()] });
+    dbCtl.open = () => db.db;
+    const throwing = sessionQueryRigOf({ throws: true });
+    const rig = rigOf({ services: { sessionQuery: throwing.service } });
+    const deps = depsOf();
+    wireLessons(rig.host, deps.deps);
+    const decision = await preStepOf(rig, agentRigOf().agent);
+    assert.equal(lessonMessagesOf(decision).length, 1, "读事件失败仍能注入 armed 规则");
+    assert.equal(loggedText().includes("[sentinel] lesson session read failed:"), true);
+    assert.deepEqual(deps.injected, [1]);
+  });
+
+  it("全局有 armed 规则但当前项目没有规则时不注入", async () => {
+    const db = dbRigOf({ cards: [cardOf({ project: "another-project" })] });
+    dbCtl.open = () => db.db;
+    const rig = rigOf({ services: { sessionQuery: sessionQueryRigOf().service } });
+    const deps = depsOf();
+    wireLessons(rig.host, deps.deps);
+    const decision = await preStepOf(rig, agentRigOf().agent);
+    assert.equal(lessonMessagesOf(decision).length, 0);
+    assert.deepEqual(deps.injected, []);
   });
 
   it("注入总开关关闭时连事件面都不读", async () => {
@@ -1809,6 +1881,27 @@ describe("lib/lessons/wire 的 /lessons-digest", () => {
     assert.ok(call !== undefined, "必须真发一次提炼");
     assert.deepEqual(call[1].header, { cwd: "/h" });
     assert.equal(call[4].cwd, "/h");
+  });
+
+  it("会话事件读取失败时不让提炼拿空表继续", async () => {
+    const command = commandRigOf();
+    const query = sessionQueryRigOf({ throws: true });
+    const rig = rigOf({
+      services: {
+        commands: command.service,
+        llm: llmRigOf([]),
+        sessionQuery: query.service,
+      },
+    });
+    wireLessons(rig.host, depsOf().deps);
+    const reply = await commandReplyOf(command, { agent: agentRigOf().agent });
+    assert.equal(reply["kind"], "error");
+    assert.equal(
+      reply["text"],
+      fill(LESSON_MESSAGES.zh.digestFailed, {
+        reason: `unreadable session events: ${OBSERVE_BOOM}`,
+      }),
+    );
   });
 
   it("非 Error 的拒绝值也按文案处理", async () => {
@@ -2382,8 +2475,10 @@ describe("lib/lessons/wire 的衰减定时器", () => {
 
   it("改间隔时撤掉在等的一轮并按新间隔重排", async () => {
     const timer = timerRigOf();
-    const rig = rigOf({ services: { timer: timer.service } });
     const settings = settingsOf({ decayIntervalMs: 1000 });
+    const rig = rigOf({
+      services: { timer: timer.service, [SETTINGS_READER]: { read: () => settings } },
+    });
     vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
       demoted: 0,
       undeterminable: 0,
@@ -2402,10 +2497,103 @@ describe("lib/lessons/wire 的衰减定时器", () => {
     await dispose();
   });
 
-  it("本轮在跑时改间隔只记下，跑完按新值排", async () => {
+  it("设置条目已撤时收到文档更新不读快照，也不打回落告警", async () => {
     const timer = timerRigOf();
     const rig = rigOf({ services: { timer: timer.service } });
     const settings = settingsOf({ decayIntervalMs: 1000 });
+    const base = depsOf(settings);
+    let reads = 0;
+    const deps: LessonsDeps = {
+      ...base.deps,
+      config: () => {
+        reads += 1;
+        return settings;
+      },
+    };
+    vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
+      demoted: 0,
+      undeterminable: 0,
+    });
+    wireLessons(rig.host, deps);
+    const dispose = await mountOf(rig, DECAY_EFFECT);
+    await flush();
+    const readsAfterMount = reads;
+    await emit(rig, SETTINGS_UPDATED_EVENT, "other", 2);
+    assert.equal(reads, readsAfterMount, "接口已撤：事件回调不再读配置快照");
+    assert.equal(loggedText().includes("设置接口（条目 sentinel-settings）不可用"), false);
+    assert.equal(timer.disposed.count, 0, "接口不可读时不动在等的那一轮");
+    await dispose();
+    assert.equal(timer.disposed.count, 1, "卸载仍撤掉定时器");
+  });
+
+  it("宿主没有 get 时设置更新事件短路：不读间隔、不重排，卸载仍释放定时器", async () => {
+    const timer = timerRigOf();
+    const rig = rigOf({ get: false });
+    const settings = settingsOf({ decayIntervalMs: 1000 });
+    let reads = 0;
+    const runtimeFace = {
+      get: (name: string): unknown => (name === "timer" ? timer.service : undefined),
+      deps: {
+        config: (): SentinelSettings => {
+          reads += 1;
+          return settings;
+        },
+      },
+      store: {
+        runDecay: async (): Promise<{ demoted: number; undeterminable: number }> => ({
+          demoted: 0,
+          undeterminable: 0,
+        }),
+      },
+    };
+    // 衰减定时器只经 get、deps.config、store.runDecay 三个面取值，其余运行期字段本用例不触达。
+    // type-escape: 替身只实现这几位。
+    const runtime = runtimeFace as unknown as LessonsRuntime;
+    wireDecayTimer(rig.host, runtime);
+    const dispose = await mountOf(rig, DECAY_EFFECT);
+    await flush();
+    assert.deepEqual(timer.delays, [1000]);
+    const readsAfterMount = reads;
+    Object.assign(settings, { decayIntervalMs: 2000 });
+    await emit(rig, SETTINGS_UPDATED_EVENT, "other", 2);
+    assert.equal(reads, readsAfterMount, "宿主没有 get：设置更新事件不得再读配置间隔");
+    assert.deepEqual(timer.delays, [1000], "读不到新间隔时不得按新值重排");
+    assert.equal(timer.disposed.count, 0, "短路的设置更新不得撤掉在等的那一轮");
+    assert.equal(
+      loggedText().includes("设置接口（条目 sentinel-settings）不可用"),
+      false,
+      "残缺宿主不产生设置条目缺失的回落告警",
+    );
+    await dispose();
+    assert.equal(timer.disposed.count, 1, "卸载时仍释放定时器");
+  });
+
+  it("取值接口在线时事件路径按新间隔重排", async () => {
+    const timer = timerRigOf();
+    const settings = settingsOf({ decayIntervalMs: 1000 });
+    const rig = rigOf({
+      services: { timer: timer.service, [SETTINGS_READER]: { read: () => settings } },
+    });
+    vi.spyOn(LessonStore.prototype, "runDecay").mockResolvedValue({
+      demoted: 0,
+      undeterminable: 0,
+    });
+    wireLessons(rig.host, depsOf(settings).deps);
+    const dispose = await mountOf(rig, DECAY_EFFECT);
+    await flush();
+    assert.deepEqual(timer.delays, [1000]);
+    Object.assign(settings, { decayIntervalMs: 3000 });
+    await emit(rig, SETTINGS_UPDATED_EVENT, "other", 2);
+    assert.deepEqual(timer.delays, [1000, 3000]);
+    await dispose();
+  });
+
+  it("本轮在跑时改间隔只记下，跑完按新值排", async () => {
+    const timer = timerRigOf();
+    const settings = settingsOf({ decayIntervalMs: 1000 });
+    const rig = rigOf({
+      services: { timer: timer.service, [SETTINGS_READER]: { read: () => settings } },
+    });
     vi.spyOn(LessonStore.prototype, "runDecay").mockImplementation(async () => {
       await sleep(20);
       return { demoted: 0, undeterminable: 0 };

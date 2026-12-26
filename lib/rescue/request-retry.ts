@@ -1,8 +1,9 @@
 // lib/rescue/request-retry.ts —— 请求级重试：官方重试策略放行之后的最后一级限速阶梯。
 //
-// `agent/request-error` 是官方 waterfall：外层 `llm-retry` 先按提供方的策略表态，它不吃这个码
-// 才把决定权交下来。本阶梯只接限速族（429、限流措辞、配额窗口）；5xx / 超时 / 传输中断这些
-// 「瞬时但不是限速」的形状仍归官方，本阶梯不越界去接。
+// `agent/request-finish` 是官方 waterfall：每次模型请求尝试结束都会派发。外层 `llm-retry` 先按
+// 提供方的策略表态，它不吃这个码才把决定权交下来；成功等其它结束原因这里不接。本阶梯只接
+// 失败里的限速族（429、限流措辞、配额窗口）；5xx / 超时 / 传输中断这些「瞬时但不是限速」的
+// 形状仍归官方，本阶梯不越界去接。
 //
 // 「官方吃不吃」读 payload 自带的 `retryPolicy`：那是适配器注册路由时算好的、llm-retry 这一
 // 次真正会用的策略。从设置行反推用户写了什么，既绕路又可能与实际捕获的那份不一致。
@@ -13,7 +14,7 @@
 // 阶梯与上限是固定常量（`lib/core/defaults.ts`），不设设置键：这条腿只在官方策略不吃限速码
 // 时才会真的动起来，额度由常量限定。
 
-import type { RequestErrorAction } from "@deepseek-ai/dsh-agent";
+import type { RequestFinishAction } from "@deepseek-ai/dsh-agent";
 import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 
 import {
@@ -54,7 +55,7 @@ export interface RequestRetryDeps {
   readonly timeout?: (callback: () => void, delayMs: number) => unknown;
 }
 
-/** 从 `agent/request-error` 载荷里取出的那几位。 */
+/** 从 `agent/request-finish` 载荷里取出的那几位。 */
 interface LadderInput {
   readonly sessionId: string;
   readonly provider: string;
@@ -201,27 +202,40 @@ async function sleepWithAbort(
   return aborted;
 }
 
-/** 官方 `next()` 的收窄：只有 `{kind:"retry"}` 算下游已经接手。 */
-function nextOf(raw: unknown): () => Promise<RequestErrorAction> {
+/** 官方 `next()` 的收窄：只有 `{kind:"retry"}` 算下游已经接手，`beforeResend` 原样保留。 */
+function nextOf(raw: unknown): () => Promise<RequestFinishAction> {
   if (typeof raw !== "function") {
     return () => Promise.resolve(undefined);
   }
-  return async (): Promise<RequestErrorAction> => {
+  return async (): Promise<RequestFinishAction> => {
     const action: unknown = await Reflect.apply(raw, undefined, []);
-    return isRecord(action) && action["kind"] === "retry" ? { kind: "retry" } : undefined;
+    let result: RequestFinishAction;
+    if (isRecord(action) && action["kind"] === "retry") {
+      const { beforeResend } = action;
+      result =
+        typeof beforeResend === "function"
+          ? {
+              kind: "retry",
+              beforeResend: async (): Promise<void> => {
+                await Reflect.apply(beforeResend, action, []);
+              },
+            }
+          : { kind: "retry" };
+    }
+    return result;
   };
 }
 
 /** 先问下游：它已经重试就原样采纳，它抛错按「无决策」继续（本阶梯还要接手）。 */
 async function settleDownstream(
   deps: RequestRetryDeps,
-  next: () => Promise<RequestErrorAction>,
-): Promise<RequestErrorAction | null> {
+  next: () => Promise<RequestFinishAction>,
+): Promise<RequestFinishAction | null> {
   try {
     return (await next()) ?? null;
   } catch (error) {
     // gates-allow: [silent-catch] 下游抛错按「无决策」继续：本阶梯还要接手，直接 return 会跳过整段
-    deps.log.error(`[sentinel] downstream request-error recovery failed: ${String(error)}`);
+    deps.log.error(`[sentinel] downstream request-finish recovery failed: ${String(error)}`);
     return null;
   }
 }
@@ -230,11 +244,17 @@ async function settleDownstream(
 function ladderInputOf(raw: unknown): LadderInput | null {
   const agent: unknown = fieldOf(raw, "agent");
   const sessionId = sessionIdOf(fieldOf(agent, "session"));
-  const failure: unknown = fieldOf(raw, "failure");
+  const reason: unknown = fieldOf(raw, "reason");
+  const kind: unknown = fieldOf(reason, "kind");
+  if (kind !== "error" && kind !== "aborted") {
+    return null;
+  }
+  const failure: unknown = fieldOf(reason, "failure");
   if (sessionId === "" || !isRecord(failure)) {
     return null;
   }
-  const provider: unknown = fieldOf(raw, "provider");
+  const callConfig: unknown = fieldOf(raw, "config");
+  const provider: unknown = fieldOf(callConfig, "provider");
   const signal: unknown = fieldOf(raw, "signal");
   return {
     sessionId,
@@ -289,15 +309,15 @@ async function ladderStep(
   return { kind: "retry" };
 }
 
-/** `agent/request-error` 的监听体：唯一能交回 `{kind:"retry"}` 的出口在本阶梯，其余一律让出。 */
-export async function handleRequestError(
+/** `agent/request-finish` 的监听体：唯一能交回 `{kind:"retry"}` 的出口在本阶梯，其余一律让出。 */
+export async function handleRequestFinish(
   deps: RequestRetryDeps,
   raw: unknown,
   nextRaw: unknown,
-): Promise<RequestErrorAction> {
+): Promise<RequestFinishAction> {
   const next = nextOf(nextRaw);
   const input = ladderInputOf(raw);
-  const letDownstream = async (): Promise<RequestErrorAction> =>
+  const letDownstream = async (): Promise<RequestFinishAction> =>
     (await settleDownstream(deps, next)) ?? undefined;
   if (input === null) {
     return letDownstream();

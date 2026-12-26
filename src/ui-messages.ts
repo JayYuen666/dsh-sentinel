@@ -27,6 +27,9 @@ export interface UiMessages {
   readonly kpiRescueReasks: string;
   readonly kpiLessonsArmed: string;
   readonly kpiLessonsInjected: string;
+  readonly kpiResultsTotal: string;
+  readonly kpiResultsSucceeded: string;
+  readonly kpiResultsFailed: string;
   readonly yieldedTitle: string;
   readonly yieldedHint: string;
   readonly yieldedNone: string;
@@ -162,6 +165,9 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
     kpiRescueReasks: "重问",
     kpiLessonsArmed: "生效规则",
     kpiLessonsInjected: "注入次数",
+    kpiResultsTotal: "工具结果",
+    kpiResultsSucceeded: "工具成功",
+    kpiResultsFailed: "工具失败",
     yieldedTitle: "让出的段",
     yieldedHint: "同一宿主里另装同能力插件时，那一段交给它，本包不再出第二份意见。",
     yieldedNone: "四段都在本包手里。",
@@ -292,6 +298,9 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
     kpiRescueReasks: "Re-asks",
     kpiLessonsArmed: "Armed rules",
     kpiLessonsInjected: "Injections",
+    kpiResultsTotal: "Tool results",
+    kpiResultsSucceeded: "Succeeded",
+    kpiResultsFailed: "Failed",
     yieldedTitle: "Yielded segments",
     yieldedHint: "When a plugin with the same capability is installed, that segment is left to it.",
     yieldedNone: "All four segments are served here.",

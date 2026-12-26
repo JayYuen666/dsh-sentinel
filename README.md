@@ -11,8 +11,8 @@
   <a href="https://www.npmjs.com/package/@jayyuen66/dsh-sentinel"><img alt="npm downloads" src="https://img.shields.io/npm/d18m/@jayyuen66/dsh-sentinel?style=flat-square" /></a>
   <a href="https://github.com/JayYuen666/dsh-sentinel/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-sentinel/ci.yml?branch=main&style=flat-square&label=ci" /></a>
   <a href="./LICENSE"><img alt="license MIT" src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" /></a>
-  <a href="https://nodejs.org"><img alt="node >=24.22.3" src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" /></a>
-  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="dsh ^0.3.0-rc.3" src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" /></a>
+  <a href="https://nodejs.org"><img alt="node ^24.22.3 || >=26.13.1" src="https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" /></a>
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="dsh ^0.4.0-alpha.1" src="https://img.shields.io/badge/dsh-%5E0.4.0--alpha.1-658EFF?style=flat-square" /></a>
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="powered by dsh" src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" /></a>
 </p>
 
@@ -47,7 +47,7 @@ The single most important thing about this package is what it does **not** build
 The host already ships three of the four mechanisms this package would otherwise have to build. Rebuilding them would mean two sources of truth for one decision, and the loser would always be the one the user is looking at.
 
 - **The file-read gate is the host’s.** `fs-observation-policy` already refuses an edit of a file the session never read. The bundle patch enables that official row in place instead of implementing a second one. This package keeps the evidence collection, the preflight context and the statistics around it, and adds its own file-level fact gate: edits lacking reference or layer evidence are denied, undeterminable cases pass.
-- **Request retry starts with the host.** `llm-retry` is a base row and already covers rate limiting. Only after it declines does Sentinel add a limited rate-limit ladder on `agent/request-error`; the window is a constant, and it does not retry first.
+- **Request retry starts with the host.** `llm-retry` is a base row and already covers rate limiting. Only after it declines does Sentinel add a limited rate-limit ladder on `agent/request-finish`; the window is a constant, and it does not retry first.
 - **Restart resume is the host’s.** That is `@deepseek-ai/dsh-session-auto-resume`, an optional bundle. When it is installed the overview shows its queue and forwards decisions to it. When it is absent the overview keeps the recovery-queue section and says the official service is not enabled, rather than offering a queue it cannot service.
 - **The dev-server rule is gone entirely.** A dev server that outlives its timeout is `promoteOnTimeout` on the host’s shell tool, so a rule of our own would be a second opinion on a question the host already answers.
 
@@ -63,19 +63,20 @@ Remove with `dsh plugin --profile web remove @jayyuen66/dsh-sentinel`.
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Requirements
 
-**Requires Node.js `>=24.22.3` and host `dsh` `^0.3.0-rc.3`.** The range is read from `engines.dsh`; prereleases inside the window count (`0.3.0` satisfies; `0.4.0-rc.1` does not). A refused host needs `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
+**Requires Node.js `^24.22.3 || >=26.13.1` (24.22.3 or newer in the 24.x line, or 26.13.1 or newer) and host `dsh` `^0.4.0-alpha.1`.** The range is read from `engines.dsh`; prereleases inside the window count (`0.4.0` satisfies; `0.5.0-alpha.1` does not). A refused host needs `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version number in this bullet is not a standing promise.
 
 **Key naming.** Every settings key carries its segment as a prefix — `guardEnabled`, `gateMaxInjectsPerTurn`, `rescueMaxResumes`, `lessonsEnabled` — so a name always says which of the four owns it and no two segments can collide on a shared word like `enabled`. `docs/DETAIL.md` lists every key with its default and its ceiling.
 
-**Package shape:** host packages imported for value stay externalized through peers; artifacts are minified on purpose; no TypeScript declarations ship, because the host loads `host.js`, `settings.js` and `client.js` by package name; `locale/` and `docs/` ship for the plugin page.
+**Package shape:** direct value imports and the shared modules actually loaded (for example output retention and the patch helpers) stay externalized through peers; type-only and testkit packages are pinned in `devDependencies` instead. The official `fs-observation-policy` row enabled by `cordis.patch.yml` is supplied by the host meta package; this package does not import it and only pins it in `devDependencies`. Artifacts are minified on purpose; no TypeScript declarations ship, because the host loads `host.js`, `settings.js` and `client.js` by package name; `locale/` and `docs/` ship for the plugin page.
 
 ## <img src="https://api.iconify.design/lucide/circle-check.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Verify it took
 
-Three checks, in increasing cost:
+Four checks, in increasing cost:
 
 1. `dsh --profile web --dump-config` should end with this package’s layer, `# == @jayyuen66/dsh-sentinel`, plus the `- id: sentinel` row it inserts. That command is not read-only — it rewrites the profile’s assembly file — and the layer line goes to stdout while an unmatched patch target goes to stderr, so a zero exit code on its own proves nothing. Accept either `# == <layer>` or `# == <layer>, patched by <path>`. The `sentinel-settings` row should be listed beside it; if only one of the two appears, that row failed to apply and the runtime half is on its built-in defaults.
 2. Open the settings card. Five sections should render live data, not a skeleton; the detail card under `plugins.bundle.config` draws a one-line subtitle and opens the overview in page view. Change a value, watch Save go from disabled to enabled, click it, and see the write land.
-3. Trigger the behaviour: run a command the guard refuses, or close a turn with a failing check and watch the next turn open with the pending-check message. The counters on the overview section move when either happens.
+3. Trigger the behaviour: run a command the guard refuses, or close a turn with a failing check and watch the next turn open with the pending-check message. The counters on the overview section move when either happens. Each final tool result reported through `tools/result` also increments the tool-result counters; a pre-execute refusal is delivered as an error result, so it counts as failed.
+4. In a model session, ask for `sentinel_status`; it should return the four segment states and counters, including `results`. Use `sentinel_preview` on a hypothetical call and confirm the state and counters stay unchanged.
 
 ## <img src="https://api.iconify.design/lucide/plug.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Enabling it in dsh
 
@@ -84,13 +85,19 @@ Three checks, in increasing cost:
 - **Scope:** one instance lock for the process. Two copies in one profile is a configuration error, not a supported shape.
 - **Defaults and failure:** deployment defaults live in the settings row’s `config:` block; a value saved on the card wins over it. If the settings row fails to apply, only the settings entry goes FAILED — the runtime half falls back to a frozen built-in base and logs a warning.
 
+### Tools and skill exposed to the model
+
+- `sentinel_status` returns the plugin version, whether each of the four segments is `active`, `disabled` or `yielded`, the four segment switches, and a snapshot of the counters, including the host-reported final tool result totals under `results`.
+- `sentinel_preview` takes a hypothetical tool name and argument object and returns `allow`, `ask` or `deny` with a reason. It runs only the guard segment’s decision and approval rules; it does not execute the target tool and writes no counters, lessons or denied-pattern records. It is not registered when the guard segment is disabled or yielded.
+- When the host provides the `skills` service, assembly also registers the runtime skill `dsh-sentinel`, covering the four segments, how to read a denial, the preview tool’s limits and `/lessons-digest`. The skill body enters context only when the model loads it on demand.
+
 ## <img src="https://api.iconify.design/lucide/sliders-horizontal.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Settings
 
 Five sections, in order:
 
 | Section | What lives there |
 |---|---|
-| Overview | Per-segment counters, the yielded-segment list, and the official recovery queue. The four segment switches live on their own segment sections |
+| Overview | Per-segment counters, final tool result totals, the yielded-segment list, and the official recovery queue. The four segment switches live on their own segment sections |
 | Guard | The breaking switch, the judge-cost counter switch, and extra secret and credential patterns |
 | Gate | The gate switch, the per-turn inject quota, the per-batch shared budget, extra pnpm scripts, the security audit switch, and the two deployment values |
 | Rescue | In-turn resume delays and caps, continue delays and caps, and the unfinished-todo policy |
@@ -102,11 +109,11 @@ Plus a detail card under `plugins.bundle.config`, keyed by the package name. Its
 
 ## <img src="https://api.iconify.design/lucide/radio.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data namespace
 
-Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel`, `toggle`, `resume`, `reask`, `rules`, `lessonAction`, `lessonDetail`, `restore`, `restoreDecide`. `restore` is a stream: it forwards the official auto-resume view and takes a `signal` to stop. `reask` stops the running turn and asks the same thing again, deduplicated by the caller's `requestId`. Every refusal comes back as data — `{ok: false, code, status}` — rather than as an exception, so a card can render the reason without catching anything.
+Twelve methods under one namespace, `sentinel`: `state`, `stats`, `run`, `cancel`, `toggle`, `resume`, `reask`, `rules`, `lessonAction`, `lessonDetail`, `restore`, `restoreDecide`. `restore` is a stream: it forwards the official auto-resume view and takes a `signal` to stop. `reask` stops the running turn and asks the same thing again, deduplicated by the caller's `requestId`. Every refusal comes back as data — `{ok: false, code, status}` — rather than as an exception, so a card can render the reason without catching anything. `state` and `stats` carry `results`: the `total`, `succeeded` and `failed` counts of the final outcomes the host reports on `tools/result`. An outcome with `isError: true` increments `failed`. A call refused during pre-execute is delivered as an error result and is counted. These counters are process-local and restart at zero; the counts do not attribute a failure to a segment.
 
 ## <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 
-The `@jayyuen66/dsh-plugin-shared` dependency is declared as `^0.3.6`. That is not decoration: the build scripts use `./tool/gates`, the client uses the card components, and the settings cards call `useInvalidFields.clear({ guard })`. A profile override that pins an older shared leaves the card unable to activate, with `N entries did not activate` and a `does not provide an export named ...` line in the console.
+The `@jayyuen66/dsh-plugin-shared` dependency is declared as `^0.3.8`. That is not decoration: the build scripts use `./tool/gates`, the client uses the card components, and the settings cards call `useInvalidFields.clear({ guard })`. A profile override that pins an older shared leaves the card unable to activate, with `N entries did not activate` and a `does not provide an export named ...` line in the console. This release imports `remoteServiceKey` from `./client`, first exported in shared `0.3.8`; shared `0.3.8` is published and the umbrella catalog carries `^0.3.8`.
 
 ## <img src="https://api.iconify.design/lucide/lock.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data and privacy
 

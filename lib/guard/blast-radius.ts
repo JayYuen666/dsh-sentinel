@@ -193,7 +193,7 @@ function readingOf(result: unknown, command: string): BlastReading | undefined {
 
 /** `ctx.sandboxPolicy` 的读取：与 `lib/guard/sandbox-scope.ts` 同一形状。 */
 interface PolicyFace {
-  resolve: (request?: { session?: unknown }) => unknown;
+  resolve: (request?: { session?: unknown; parent?: symbol }) => unknown;
 }
 
 const isPolicyFace = (value: unknown): value is PolicyFace =>
@@ -231,13 +231,18 @@ function sandboxRequestOf(
   policyRaw: unknown,
   session: unknown,
   shellRaw: ShellRunFace,
+  parent?: symbol,
 ): SandboxRequest {
   const sandboxed = shellRaw.sandboxMode !== undefined;
   if (!isPolicyFace(policyRaw)) {
     return sandboxed ? { ok: false } : { ok: true, request: {} };
   }
   try {
-    const sandboxPolicy = policyRaw.resolve(session === undefined ? {} : { session });
+    const request = {
+      ...(session === undefined ? {} : { session }),
+      ...(parent === undefined ? {} : { parent }),
+    };
+    const sandboxPolicy = policyRaw.resolve(request);
     // 判据要**读到 mode**，不是"解析结果是个对象"：数组、Promise、`{}` 这类没有 mode 的壳
     // 都会过 `typeof === "object"`，而执行器读到 `mode === undefined` 时是按**部署默认**跑的
     // ——那可能比会话当前档位宽松，甚至就是 `danger-full-access`。于是"带上策略"这件事本身
@@ -431,6 +436,8 @@ export interface MeasureBlastOptions {
   readonly cwd: string | undefined;
   /** 会话（逐会话的 sandbox 覆盖按它解析）；缺席用部署默认。 */
   readonly session: unknown;
+  /** 嵌套工具调用的父执行令牌；父执行获准的临时沙箱升权同样约束预演。 */
+  readonly parent?: symbol;
   /** 已与超时合流的取消信号。 */
   readonly signal: AbortSignal;
 }
@@ -478,7 +485,7 @@ async function runBlast(
 export async function measureBlastOf(
   options: MeasureBlastOptions,
 ): Promise<BlastReading | undefined> {
-  const { shellRaw, policyRaw, command, sourceCommand, cwd, session, signal } = options;
+  const { shellRaw, policyRaw, command, sourceCommand, cwd, session, parent, signal } = options;
   let reading: BlastReading | undefined;
   if (
     command !== undefined &&
@@ -490,7 +497,7 @@ export async function measureBlastOf(
       // 形状守卫也在 try 内：宿主服务的属性可能是带抛错的 getter，异常若逃出这里，
       // “任何失败都退回盲问”的边界就不成立。
       if (isShellRunFace(shellRaw)) {
-        const policy = sandboxRequestOf(policyRaw, session, shellRaw);
+        const policy = sandboxRequestOf(policyRaw, session, shellRaw, parent);
         if (policy.ok) {
           reading = await runBlast(shellRaw, policy.request, command, cwd, signal);
         }

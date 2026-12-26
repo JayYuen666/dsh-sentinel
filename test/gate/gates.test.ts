@@ -563,6 +563,37 @@ describe("classifyRun", () => {
     assert.equal(notRunText(outcome).includes("npm audit"), true);
   });
 
+  it("npm audit 退 1 且 npm error 报 E401 鉴权失败时判没跑成", () => {
+    const outcome = classifyRun(
+      MESSAGES,
+      NPM_AUDIT,
+      ONE_SECOND,
+      runResult({
+        exitCode: 1,
+        stderr: stream(
+          "npm error code E401\nnpm error 401 Unauthorized - GET https://registry.npmjs.org/foo",
+        ),
+      }),
+      loggerOf(),
+    );
+    assert.equal(outcome.kind, "not-run");
+    assert.equal(notRunText(outcome).includes("npm audit"), true);
+  });
+
+  it("npm audit 退 1 且输出 403 Forbidden 时判没跑成", () => {
+    const outcome = classifyRun(
+      MESSAGES,
+      NPM_AUDIT,
+      ONE_SECOND,
+      runResult({
+        exitCode: 1,
+        stderr: stream("403 Forbidden - GET https://registry.npmjs.org/foo"),
+      }),
+      loggerOf(),
+    );
+    assert.equal(outcome.kind, "not-run");
+  });
+
   it("pnpm audit 退 1 且报告 advisory 时判代码失败", () => {
     const outcome = classifyRun(
       MESSAGES,
